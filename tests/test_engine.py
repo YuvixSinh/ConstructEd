@@ -103,13 +103,13 @@ def test_replace_links_old_and_new():
 
 @pytest.mark.parametrize("cites", [[], ["b99"], ["b3", "b99"]])
 def test_uncited_or_invented_beliefs_score_zero(cites):
-    m = MarkedAnswer(question_id="q1", supported=True, correct=True, feedback="")
+    m = MarkedAnswer(question_id="q1", supported=True, correct=True, feedback="", earned_points=list(range(5)))
     assert guards.final_mark(taken("q1", cites), m, session().notebook).score == 0
 
 
 def test_doubted_beliefs_and_dont_know_score_zero():
     s = session()
-    m = MarkedAnswer(question_id="q1", supported=True, correct=True, feedback="")
+    m = MarkedAnswer(question_id="q1", supported=True, correct=True, feedback="", earned_points=list(range(5)))
     assert guards.final_mark(taken("q1", dk=True), m, s.notebook).score == 0
     s.notebook[2].status = "doubted"
     assert guards.final_mark(taken("q1"), m, s.notebook).score == 0

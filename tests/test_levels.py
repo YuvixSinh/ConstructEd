@@ -99,7 +99,7 @@ def test_custom_name_and_level_are_used_for_dialogue():
 def test_result_feedback_uses_selected_name():
     s = Session(topic="Adding fractions", bot_name="Nova", state="teaching")
     s.exam, s.notebook = load_exam("fractions")
-    marker = MarkerOut(marks=[MarkedAnswer(question_id=q, supported=True, correct=True, feedback="Pip understood.")
+    marker = MarkerOut(marks=[MarkedAnswer(question_id=q, supported=True, correct=True, feedback="Pip understood.", earned_points=list(range(5)))
                               for q in QS], corrections=[])
     fake = FakeLLM(marker=marker)
     engine.prepare(fake, s)
