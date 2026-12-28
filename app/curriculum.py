@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException
 
 ROOT = Path(__file__).resolve().parents[1]
 SEED = ROOT / "app" / "data" / "curriculum.psv"
+TOPIC_SEED = ROOT / "app" / "data" / "catalogue_topics.psv"
 DB_PATH = Path(os.getenv("CURRICULUM_DB", ROOT / ".local" / "curriculum.sqlite3"))
 LEVELS = ("foundation", "standard", "challenge")
 SUBJECTS = ("maths", "science", "biology", "chemistry", "physics", "computing",
@@ -54,13 +55,22 @@ def normalize(text: str) -> str:
     return re.sub(r"^(?:an? introduction to|introduction to|basics of|explain|what is) ", "", text)
 
 
-def source(subject: str, level: str) -> str:
-    return KS3 if level == "foundation" else (GCSE if level == "standard" else ALEVEL)[subject]
+def source(subject: str, level: str, topic: str = "") -> str:
+    if level == "foundation":
+        name = "science" if subject in SCIENCES else {"maths": "mathematics"}.get(subject, subject)
+        return ("https://www.gov.uk/government/publications/"
+                f"national-curriculum-in-england-{name}-programmes-of-study")
+    if level == "challenge" and subject == "english" and topic in {
+        "Discourse analysis", "Language acquisition", "Language change",
+        "Language and identity", "Language representation", "Language variation",
+    }:
+        return "https://www.gov.uk/government/publications/gce-as-and-a-levels-for-english-language"
+    return (GCSE if level == "standard" else ALEVEL)[subject]
 
 
 def _connect() -> sqlite3.Connection:
     path = Path(DB_PATH)
-    fingerprint = hashlib.sha256(SEED.read_bytes()).hexdigest()
+    fingerprint = hashlib.sha256(SEED.read_bytes() + TOPIC_SEED.read_bytes()).hexdigest()
     key = (str(path.resolve()), fingerprint)
     with _lock:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -93,11 +103,35 @@ def _connect() -> sqlite3.Connection:
                             subject, topic, alias_text, *scopes = row
                             aliases = [a.strip() for a in alias_text.split("~") if a.strip()]
                             for i, level in enumerate(LEVELS):
+                                if topic == "Differentiation" and level != "challenge":
+                                    continue
                                 focus, goals = scopes[i * 2:i * 2 + 2]
                                 objectives = [g.strip() for g in goals.split(";") if g.strip()]
                                 db.execute("INSERT INTO topics VALUES (?, ?, ?, ?, ?, ?, ?)",
                                            (topic, subject, level, focus, json.dumps(objectives),
-                                            json.dumps(aliases), source(subject, level)))
+                                            json.dumps(aliases), source(subject, level, topic)))
+                                for alias in {normalize(topic), *(normalize(a) for a in aliases)}:
+                                    db.execute("INSERT OR IGNORE INTO aliases VALUES (?, ?, ?, ?)",
+                                               (alias, topic, subject, level))
+                    with TOPIC_SEED.open(encoding="utf-8-sig", newline="") as stream:
+                        for row in csv.reader(stream, delimiter="|"):
+                            if not row or row[0].startswith("#"):
+                                continue
+                            subject, levels, topic, alias_text, concept_text = row
+                            aliases = [a.strip() for a in alias_text.split("~") if a.strip()]
+                            concepts = [c.strip() for c in concept_text.split(";") if c.strip()]
+                            for code in levels:
+                                level = {"F": "foundation", "S": "standard", "C": "challenge"}[code]
+                                exists = db.execute(
+                                    "SELECT topic FROM topics WHERE subject=? AND level=?",
+                                    (subject, level)).fetchall()
+                                if any(normalize(r["topic"]) == normalize(topic) for r in exists):
+                                    continue
+                                focus = f"{topic} at {dict(foundation='KS3', standard='GCSE', challenge='A-level')[level]}"
+                                objectives = [f"Explain {c} in the context of {topic}" for c in concepts]
+                                db.execute("INSERT INTO topics VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                           (topic, subject, level, focus, json.dumps(objectives),
+                                            json.dumps(aliases), source(subject, level, topic)))
                                 for alias in {normalize(topic), *(normalize(a) for a in aliases)}:
                                     db.execute("INSERT OR IGNORE INTO aliases VALUES (?, ?, ?, ?)",
                                                (alias, topic, subject, level))
@@ -123,6 +157,9 @@ def lookup(topic: str, subject: str, level: str) -> dict | None:
             WHERE a.alias=? AND a.level=?
         """, (normalize(topic), level)).fetchall()
     preferred = [row for row in rows if row["subject"] == subject]
+    exact = [row for row in preferred or rows if normalize(row["topic"]) == normalize(topic)]
+    if len(exact) == 1:
+        return _public(exact[0])
     if len(preferred) == 1:
         return _public(preferred[0])
     if len(rows) == 1:
@@ -143,8 +180,31 @@ def topics(subject: str, level: str) -> list[dict]:
     return [_public(row) for row in rows]
 
 
+def search(subject: str, level: str, query: str) -> list[dict]:
+    """Rank typed matches against topic names and aliases in the selected catalogue."""
+    term = normalize(query)
+    if not term:
+        return []
+    ranked = []
+    for entry in topics(subject, level):
+        names = [normalize(entry["topic"]), *(normalize(a) for a in entry["aliases"])]
+        scores = []
+        for name in names:
+            if term == name:
+                scores.append(0)
+            elif name.startswith(term):
+                scores.append(1)
+            elif term in name:
+                scores.append(2)
+            elif all(any(word.startswith(part) for word in name.split()) for part in term.split()):
+                scores.append(3)
+        if scores:
+            ranked.append((min(scores), entry["topic"].casefold(), entry))
+    return [entry for _, _, entry in sorted(ranked, key=lambda item: item[:2])[:12]]
+
+
 @router.get("/api/curriculum")
-def catalogue(level: str = "standard", subject: str = "maths"):
+def catalogue(level: str = "standard", subject: str = "maths", q: str | None = None):
     if level not in LEVELS or subject not in SUBJECTS:
         raise HTTPException(422, "Choose a recognised subject and study level.")
-    return {"topics": topics(subject, level)}
+    return {"topics": search(subject, level, q) if q is not None else topics(subject, level)}

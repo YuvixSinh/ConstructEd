@@ -34,7 +34,7 @@ def test_each_subject_has_scoped_content_at_each_level():
     for subject in subjects:
         for level in ("foundation", "standard", "challenge"):
             entries = topics(subject, level)
-            assert 4 <= len(entries) <= 6
+            assert len(entries) >= 15
             for entry in entries:
                 assert entry["focus"] and len(entry["objectives"]) >= 2
                 assert entry["source"].startswith("https://www.gov.uk/")
