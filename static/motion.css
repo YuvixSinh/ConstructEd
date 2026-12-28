@@ -60,6 +60,31 @@ textarea:focus-visible, summary:focus-visible, a:focus-visible {
 .topic-history-group { padding: 12px 0; border-top: 1px solid var(--line); }
 .topic-history-group h3 { margin: 0; color: var(--accent-dark); }
 .profile-note { color: var(--soft); font-size: .8rem; margin: 5px 0 0; }
+.profile-heading, .profile-actions, .dialog-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.profile-heading { justify-content: space-between; }
+.profile-heading h2 { margin-bottom: 0; }
+#profile-status:empty, .dialog-error:empty { display: none; }
+.profile-dialog {
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  color: var(--ink);
+  background: #fff;
+  box-shadow: 0 18px 60px #211c5033;
+}
+.profile-dialog::backdrop { background: #211c5066; }
+.dialog-actions { justify-content: flex-end; margin-top: 20px; }
+.dialog-error { color: #9f1239; }
+.danger { background: #a61b38; color: #fff; font-weight: 600; }
+.danger:hover:not(:disabled) { background: #86152d; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important;

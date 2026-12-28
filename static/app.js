@@ -1,5 +1,6 @@
 import { setFace } from "./face.js";
 import { Pad } from "./canvas.js";
+import { setupProfileControls } from "./profile-controls.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => {
@@ -44,6 +45,7 @@ function lockBotName(name) {
   $("bot-name").value = name;
   $("bot-name").readOnly = true;
   $("bot-name-note").hidden = false;
+  $("profile-actions").hidden = false;
   $("setup-description").textContent = `Choose the next topic to teach ${name}.`;
 }
 function applyBotProfile(data) {
@@ -744,6 +746,14 @@ async function resume() {
     await restoreSessionView();
   } catch { leave(); }
 }
+
+setupProfileControls({
+  api, botProfilePath, applyBotProfile,
+  invalidateProfile: () => { profileFetchRun++; },
+  getName: () => profileName,
+  afterReset: () => { if (session) leave(); loadSavedBrains(); loadLeaderboard(); },
+  afterRename: loadLeaderboard,
+});
 
 $("topic-form").addEventListener("submit", (e) => {
   e.preventDefault();

@@ -48,7 +48,7 @@
         <form id="topic-form" class="card setup-card">
           <div class="section-heading"><span class="section-number">01</span><div><h2>Set up your lesson</h2><p class="small" id="setup-description">Name your learner and choose what to teach.</p></div></div>
           <div class="setup-fields">
-            <div><label for="bot-name">Bot name</label><input id="bot-name" name="bot_name" maxlength="24" value="Pip" autocomplete="off" aria-describedby="bot-name-note" required><p class="profile-note" id="bot-name-note" hidden>Fixed for this bot across lessons.</p></div>
+            <div><label for="bot-name">Bot name</label><input id="bot-name" name="bot_name" maxlength="24" value="Pip" autocomplete="off" aria-describedby="bot-name-note" required><p class="profile-note" id="bot-name-note" hidden>Use Rename bot in your bot's learning section to change this name.</p></div>
             <div><label for="subject">Subject</label><select id="subject" name="subject"><option value="maths">Maths</option><option value="science">Science</option><option value="biology">Biology</option><option value="chemistry">Chemistry</option><option value="physics">Physics</option><option value="computing">Computing</option><option value="english">English</option><option value="history">History</option><option value="geography">Geography</option><option value="other">Other</option></select></div>
             <div><label for="level">Level</label><select id="level" name="level"><option value="foundation">KS3</option><option value="standard" selected>GCSE</option><option value="challenge">A-level</option></select></div>
           </div>
@@ -68,8 +68,15 @@
       </aside>
     </div>
     <section class="card saved-brains" id="saved-brains" aria-labelledby="saved-brains-title" hidden>
-      <h2 id="saved-brains-title">Your bot's learning</h2>
+      <div class="profile-heading">
+        <h2 id="saved-brains-title">Your bot's learning</h2>
+        <div class="profile-actions" id="profile-actions" hidden>
+          <button type="button" class="secondary" id="rename-bot">Rename bot</button>
+          <button type="button" class="secondary" id="reset-memory">Reset topic memory</button>
+        </div>
+      </div>
       <p class="small" id="profile-summary">Explore what your bot has learned by topic.</p>
+      <p class="small" id="profile-status" role="status" aria-live="polite"></p>
       <details class="outline" id="profile-ideas" hidden><summary>Ideas in the brain view</summary><ul id="profile-idea-list"></ul></details>
       <div id="saved-brain-list" aria-live="polite"></div>
     </section>
@@ -186,6 +193,28 @@
     <button type="button" class="primary wide" id="again">Teach something else</button>
   </section>
 </main>
+<dialog id="reset-memory-dialog" class="profile-dialog" aria-labelledby="reset-memory-title" aria-describedby="reset-memory-description">
+  <h2 id="reset-memory-title">Reset topic memory?</h2>
+  <p id="reset-memory-description">This clears all ideas and connections your bot has learned across topics, and removes its current leaderboard entry. Your bot's name and read-only lesson history are preserved. Any active lesson will close.</p>
+  <p id="reset-memory-error" class="dialog-error" role="alert"></p>
+  <div class="dialog-actions">
+    <button type="button" class="secondary" id="reset-memory-cancel" autofocus>Cancel</button>
+    <button type="button" class="danger" id="reset-memory-confirm">Reset topic memory</button>
+  </div>
+</dialog>
+<dialog id="rename-bot-dialog" class="profile-dialog" aria-labelledby="rename-bot-title">
+  <form id="rename-bot-form">
+    <h2 id="rename-bot-title">Rename your bot</h2>
+    <label for="rename-bot-name">Bot name</label>
+    <input id="rename-bot-name" maxlength="24" autocomplete="off" required>
+    <p class="small">Your bot keeps its identity, memory and lesson history.</p>
+    <p id="rename-bot-error" class="dialog-error" role="alert"></p>
+    <div class="dialog-actions">
+      <button type="button" class="secondary" id="rename-bot-cancel">Cancel</button>
+      <button type="submit" class="primary" id="rename-bot-confirm">Save name</button>
+    </div>
+  </form>
+</dialog>
 <script type="module" src="/static/app.js"></script>
 </body>
 </html>
