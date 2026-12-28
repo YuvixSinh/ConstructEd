@@ -31,4 +31,4 @@ This file is the agent entry point and applies to the whole repository. Read it 
 
 Read `docs/frontend-plan.md`, `docs/design-system.md`, `docs/backend-plan.md` and `docs/agent-guide.md` for implementation ownership. Use `docs/feature-catalog.md` to map tasks to acceptance criteria. Repository skills are in `.agents/skills/` and Codex role definitions are in `.codex/agents/`. Use the relevant skill for the active task. The main agent owns integration and shared contracts. Delegate only when requested by the user or applicable instructions.
 
-The application is not scaffolded yet. Follow the ordered board in `docs/tasks.md`. Record actual verification results and keep planned capabilities clearly labelled.
+The website uses Next.js and TypeScript. Follow the ordered board in `docs/tasks.md`. Record actual verification results and keep planned capabilities clearly labelled. Commit each major verified change on `main`.

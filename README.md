@@ -14,6 +14,12 @@ On macOS or Linux, use `npm run app:start` and `npm run app:stop`. The same comm
 
 The launcher writes its process record and logs to `.local/`. It stops only the instance it started. For foreground development, run `npm run dev` and stop it with Ctrl+C.
 
+## Optional live AI
+
+The labelled demo works without an API key. To enable live beginner questions, copy `.env.example` to `.env.local` and set `OPENAI_API_KEY` and `OPENAI_MODEL` to values for an OpenAI model that supports structured responses. Restart the website after changing these values.
+
+Live dialogue sends the learner’s explanation and teaching goal to OpenAI. Provider usage may incur charges. Evidence and scoring remain controlled by the local topic rules. A failed live request preserves the draft and offers retry.
+
 ## Development checks
 
 | Command | Purpose |
@@ -24,7 +30,7 @@ The launcher writes its process record and logs to `.local/`. It stops only the 
 | `npm run build` | Build the production website |
 | `npm run test:e2e` | Run Playwright browser tests |
 
-Playwright requires its browser installation. Run `npx playwright install chromium` before the browser suite if it is not already installed.
+Playwright requires its browser installation. Run `npm run browser:install` before the browser suite. The browser is installed under the ignored `node_modules` directory.
 
 ## Status
 

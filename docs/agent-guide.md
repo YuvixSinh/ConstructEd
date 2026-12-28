@@ -39,4 +39,4 @@ Skill instructions live under `.agents/skills/`. Codex role definitions live und
 
 ## Planning boundaries
 
-These files define roles and workflows. The application and test runner are not yet implemented. The first task is F1. Do not mark future milestones complete based on fixtures or plans alone.
+These files define roles and workflows. Use the work board for current implementation status. Commit each major verified change on `main`. Do not mark future milestones complete based on fixtures or plans alone.

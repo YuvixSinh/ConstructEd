@@ -1,6 +1,24 @@
-# Planned architecture
+# TeachBack architecture
 
-This is the implementation design for the Photosynthesis pilot. The application is not scaffolded yet. Update this document when implemented boundaries change. The [backend plan](backend-plan.md) defines processing rules and test cases. The [frontend plan](frontend-plan.md) defines presentation behavior.
+This document describes the Photosynthesis website and its planned extensions. Update it when boundaries change. The [backend plan](backend-plan.md) defines processing rules and test cases. The [frontend plan](frontend-plan.md) defines presentation behavior.
+
+## Version 1 file map
+
+| Path | Responsibility |
+| --- | --- |
+| `src/app/` | Next.js pages, layouts, styles and route handlers |
+| `src/components/` | Reusable website views, interaction state and browser speech |
+| `src/features/` | Session, evidence, pedagogy and assessment domain behavior |
+| `src/lib/contracts.ts` | Shared request and result types |
+| `src/lib/db/` | Local SQLite repository |
+| `src/lib/ai/` | Optional live dialogue adapter |
+| `src/data/` | Versioned Photosynthesis content |
+| `tests/unit/`, `tests/integration/` | Domain and persistence checks |
+| `tests/components/`, `tests/e2e/` | Component and browser checks |
+| `scripts/` | Start and stop launchers |
+| `.local/` | Local runtime data and logs, excluded from Git |
+
+Version 1 runs locally with SQLite. Shared deployment, reviewed rankings and classroom features remain future work. A hosted deployment needs a persistent repository adapter before learner sessions can be relied on across instances.
 
 ## System shape
 
@@ -73,7 +91,7 @@ Define shared Zod schemas before building dependent screens. Use stable identifi
 
 Evidence states are `unexplored`, `developing`, `demonstrated` and `revisit`. Unexplored items have no learner evidence. Demonstrated edges require evidence of the relationship, not just two named concepts. A correction supersedes the current interpretation while retaining its history.
 
-## Route contract
+## Route contract and extensions
 
 Paths are relative to the app. Define request and response schemas alongside each route. All successful responses include the schema version. Error responses include a stable reason, a readable message and whether a retry is appropriate.
 
