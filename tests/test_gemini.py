@@ -66,3 +66,52 @@ def test_provider_rate_limit_is_friendly(monkeypatch, tmp_path):
     client = adapter.LLM(adapter.Spend("test", 2.5, str(tmp_path / "spend.json")))
     with pytest.raises(adapter.LLMError, match="minute"):
         client.call("chat", "instructions", "hello", Answer)
+
+
+@pytest.mark.parametrize("code", [500, 502, 503, 504])
+def test_transient_provider_error_can_recover(monkeypatch, tmp_path, code):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    calls = []
+
+    def fetch(request, timeout):
+        calls.append(1)
+        if len(calls) == 1:
+            raise HTTPError(request.full_url, code, "unavailable", {}, None)
+        return response()
+
+    monkeypatch.setattr(adapter, "urlopen", fetch)
+    client = adapter.LLM(adapter.Spend("test", 2.5, str(tmp_path / "spend.json")))
+    assert client.call("solver", "instructions", "hello", Answer).answer == "yes"
+    assert len(calls) == 2
+
+
+def test_persistent_provider_unavailability_has_bounded_retries(monkeypatch, tmp_path):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    calls = []
+
+    def unavailable(request, timeout):
+        calls.append(1)
+        raise HTTPError(request.full_url, 503, "unavailable", {}, None)
+
+    monkeypatch.setattr(adapter, "urlopen", unavailable)
+    client = adapter.LLM(adapter.Spend("test", 2.5, str(tmp_path / "spend.json")))
+    with pytest.raises(adapter.LLMError, match="temporarily unavailable"):
+        client.call("solver", "instructions", "hello", Answer)
+    assert len(calls) == 3
+
+
+def test_non_transient_provider_error_is_not_retried(monkeypatch, tmp_path):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    calls = []
+
+    def invalid(request, timeout):
+        calls.append(1)
+        raise HTTPError(request.full_url, 400, "bad request", {}, None)
+
+    monkeypatch.setattr(adapter, "urlopen", invalid)
+    client = adapter.LLM(adapter.Spend("test", 2.5, str(tmp_path / "spend.json")))
+    with pytest.raises(adapter.LLMError):
+        client.call("solver", "instructions", "hello", Answer)
+    assert len(calls) == 1
