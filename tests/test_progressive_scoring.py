@@ -8,6 +8,7 @@ from app import brains, engine, guards, main, memory
 from app.models import (Agreement, Belief, CompareOut, DraftQuestion, ExaminerOut, Mark, MarkedAnswer,
                         RewriteItem, RewriteOut, Session, Sitting, SolvedAnswer, SolverOut)
 from tests.test_engine import FakeLLM, taken
+from tests.fixture_exams import scored_exam, scored_sitting
 
 
 def exam_model(disputed=False):
@@ -58,12 +59,9 @@ def test_best_per_topic_accumulates_without_repeat_farming_and_reset_clears():
     other_bot = memory.ensure_bot(other, "Orbit")
 
     def complete(profile_id, identity, topic, level, score):
-        marks = [Mark(question_id=f"q{i}", answer="Answer", reasoning="", cited_belief_ids=[],
-                      dont_know=False, supported=True, correct=True, score=min(5, max(0, score - 5 * i)),
-                      feedback="") for i in range(10)]
         session = Session(profile_id=profile_id, bot_id=identity["bot_id"], bot_name=identity["bot_name"],
                           topic=topic, subject="maths", level=level, state="results",
-                          after=Sitting(marks=marks, notebook=[]))
+                          exam=scored_exam(topic), after=scored_sitting(score))
         brains.save(session)
 
     with TestClient(main.app) as client:
@@ -87,3 +85,19 @@ def test_best_per_topic_accumulates_without_repeat_farming_and_reset_clears():
         rows = client.get("/api/leaderboard").json()["entries"]
         assert [r["bot_id"] for r in rows] == [other_bot["bot_id"]]
         assert client.get(f"/api/profiles/{profile}/bot").json()["progression"] == []
+
+
+def test_incomplete_or_non_fifty_mark_results_do_not_publish():
+    profile = str(uuid4())
+    bot = memory.ensure_bot(profile, "Nova")
+    exam = scored_exam("Fractions")
+    sitting = scored_sitting(30)
+    sitting.marks.pop()
+    session = Session(profile_id=profile, bot_id=bot["bot_id"], bot_name=bot["bot_name"],
+                      topic="Fractions", subject="maths", state="results", exam=exam, after=sitting)
+    brains.save(session)
+    assert brains.leaderboard()["entries"] == []
+    session.after = scored_sitting(30)
+    session.exam.questions[0].mark_points = ["Only one point"]
+    brains.save(session)
+    assert brains.leaderboard()["entries"] == []
