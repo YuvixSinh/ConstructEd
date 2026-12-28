@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 
 from . import curriculum, guards, prompts
+from .exam_history import signature as exam_signature
 from .llm import LLMError
 from .models import (Belief, ChatOut, CompareOut, Exam, ExaminerOut, Level, Mark, MarkerOut, Message, Question, RewriteOut,
                      Session, Sitting, SolverOut, Subject, TakerOut, UpdaterOut)
@@ -58,7 +59,8 @@ def check_exam(llm, exam: Exam) -> list[dict]:
     return [p for p in pairs if p["question_id"] not in agreed]
 
 
-def write_exam(llm, topic: str, level: Level = "standard", subject: Subject = "other") -> tuple[Exam, list[Belief]]:
+def write_exam(llm, topic: str, level: Level = "standard", subject: Subject = "other",
+               previous: dict | None = None) -> tuple[Exam, list[Belief]]:
     entry = curriculum.lookup(topic, subject, level)
     if entry:
         subject = entry["subject"]
@@ -66,8 +68,18 @@ def write_exam(llm, topic: str, level: Level = "standard", subject: Subject = "o
              block("level", {"id": level, "guidance": LEVEL_GUIDANCE[level]})]
     if entry:
         parts.append(block("curriculum", entry))
-    context = "\n".join(parts)
-    out = llm.call("examiner", prompts.EXAMINER, context, ExaminerOut)
+    previous = previous or {"signatures": set(), "questions": []}
+    if previous["questions"]:
+        parts.append(block("previous_questions", previous["questions"]))
+    for attempt in range(3):
+        context = "\n".join(parts + [block("generation_attempt", attempt + 1)])
+        out = llm.call("examiner", prompts.EXAMINER, context, ExaminerOut)
+        if not out.suitable or not valid_questions(out.questions):
+            break
+        if exam_signature([q.text for q in out.questions]) not in previous["signatures"]:
+            break
+    else:
+        raise LLMError("The AI repeated a previous test. Please try preparing a fresh one.")
     if not out.suitable:
         raise LLMError(out.reason or "I can't write a fair exam on that. Try a more specific topic.")
     if not valid_questions(out.questions):
@@ -94,6 +106,8 @@ def write_exam(llm, topic: str, level: Level = "standard", subject: Subject = "o
     exam.questions = [q for q in exam.questions if q.id not in still_bad]
     if not valid_questions(exam.questions):
         raise LLMError("The AI couldn't verify a complete 50-mark test. Please try again.")
+    if exam_signature([q.text for q in exam.questions]) in previous["signatures"]:
+        raise LLMError("The AI repeated a previous test. Please try preparing a fresh one.")
     return exam, []
 
 
@@ -145,9 +159,12 @@ def sit_exam(llm, exam: Exam, notebook: list[Belief], final: bool, bot_name: str
 
 
 # ---------- session steps ----------
-def prepare(llm, s: Session) -> None:
+def prepare(llm, s: Session, previous: dict | None = None) -> None:
     if s.exam is None:
-        s.exam, _ = write_exam(llm, s.topic, s.level, s.subject)
+        if previous and previous["signatures"]:
+            s.exam, _ = write_exam(llm, s.topic, s.level, s.subject, previous)
+        else:
+            s.exam, _ = write_exam(llm, s.topic, s.level, s.subject)
     if s.exam.curriculum:
         s.subject = s.exam.curriculum.subject
     s.before = sit_exam(llm, s.exam, s.notebook, final=False, bot_name=s.bot_name)

@@ -32,11 +32,12 @@ class FakeLLM:
         if r is None:
             if role == "examiner":
                 exam, _ = load_exam("forces" if "forces" in content.lower() else "fractions")
+                generation = sum(seen_role == "examiner" for seen_role, _ in self.seen)
                 drafts = []
                 for i in range(10):
                     question = exam.questions[i % len(exam.questions)]
                     fields = question.model_dump(exclude={"id"})
-                    fields.update(text=f"{question.text} (example {i + 1})", mark_points=POINTS)
+                    fields.update(text=f"{question.text} (example {i + 1}, set {generation})", mark_points=POINTS)
                     drafts.append(DraftQuestion(**fields))
                 return ExaminerOut(
                     suitable=True, reason="", focus=exam.topic, covers=exam.covers,

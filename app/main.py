@@ -184,7 +184,8 @@ def create(body: NewSession, request: Request, tasks: BackgroundTasks):
                     round_start_messages=len(messages))
         sessions[s.id] = (s, threading.Lock())
         brains.save(s)
-        tasks.add_task(run_step, s, "preparing", engine.prepare)
+        previous = brains.previous_exams(profile_id, topic, subject, body.level)
+        tasks.add_task(run_step, s, "preparing", lambda model, session: engine.prepare(model, session, previous))
         return views.public(s)
 
 

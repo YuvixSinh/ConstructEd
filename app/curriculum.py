@@ -165,14 +165,17 @@ def lookup(topic: str, subject: str, level: str) -> dict | None:
             ON t.topic=a.topic AND t.subject=a.subject AND t.level=a.level
             WHERE a.alias=? AND a.level=?
         """, (normalize(topic), level)).fetchall()
-    preferred = [row for row in rows if row["subject"] == subject]
-    exact = [row for row in preferred or rows if normalize(row["topic"]) == normalize(topic)]
+    if subject == "other":
+        eligible = rows
+    elif subject == "science":
+        eligible = [row for row in rows if row["subject"] in SCIENCES]
+    else:
+        eligible = [row for row in rows if row["subject"] == subject]
+    exact = [row for row in eligible if normalize(row["topic"]) == normalize(topic)]
     if len(exact) == 1:
         return _public(exact[0])
-    if len(preferred) == 1:
-        return _public(preferred[0])
-    if len(rows) == 1:
-        return _public(rows[0])
+    if len(eligible) == 1:
+        return _public(eligible[0])
     return None  # Ambiguous and unlisted topics use the examiner's custom scope.
 
 

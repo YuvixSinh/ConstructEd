@@ -10,7 +10,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 
 from .models import Level, Session
-from . import progress
+from . import exam_history, progress
 
 DB_PATH = Path(os.getenv("BRAINS_DB", Path(__file__).resolve().parents[1] / ".local" / "brains.sqlite3"))
 router = APIRouter()
@@ -34,6 +34,7 @@ def connect() -> sqlite3.Connection:
         );
     """)
     progress.initialize(db)
+    exam_history.initialize(db)
     return db
 
 
@@ -49,10 +50,19 @@ def save(s: Session) -> None:
     with closing(connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         progress.publish(db, s, now)
+        exam_history.record(db, s)
         db.execute("""
             INSERT INTO brains(id, profile_id, snapshot, updated_at) VALUES (?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot, updated_at=excluded.updated_at
         """, (s.brain_id, s.profile_id, s.model_dump_json(), now))
+
+
+def previous_exams(profile_id: str, topic: str, subject: str, level: str) -> dict:
+    from . import memory
+
+    key, _, _, _ = memory.topic_key(topic, subject, level)
+    with closing(connect()) as db:
+        return exam_history.previous(db, profile_id, key)
 
 
 def load(brain_id: str, profile_id: str | None = None) -> Session | None:
