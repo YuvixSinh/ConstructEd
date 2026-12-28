@@ -26,7 +26,7 @@ export function setupTopicSearch(api) {
     input.value = items[index].topic;
     close();
     status.textContent = `Selected ${input.value}.`;
-    input.focus();
+    if (document.activeElement !== input) input.focus();
   }
   async function search() {
     const q = input.value.trim();
@@ -64,13 +64,21 @@ export function setupTopicSearch(api) {
     if (!composing && input.value.trim()) timer = setTimeout(search, 160);
   }
   input.addEventListener("input", schedule);
-  input.addEventListener("focus", schedule);
-  input.addEventListener("blur", close);
+  input.addEventListener("blur", (event) => {
+    // Keep the submit button in place until its click has been delivered.
+    if (!event.relatedTarget?.matches?.('button[type="submit"]')) close();
+  });
+  const form = $("topic-form");
+  form.addEventListener("submit", close);
+  form.addEventListener("focusout", (event) => { if (!form.contains(event.relatedTarget)) close(); });
   input.addEventListener("compositionstart", () => { composing = true; close(); });
   input.addEventListener("compositionend", () => { composing = false; schedule(); });
   input.addEventListener("keydown", (event) => {
     if (event.isComposing) return;
-    if (event.key === "Escape") { close(); return; }
+    if (event.key === "Escape") {
+      if (!list.hidden) event.stopPropagation();
+      close(); return;
+    }
     if (list.hidden || !items.length) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();

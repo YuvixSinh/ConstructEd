@@ -73,9 +73,12 @@ textarea:focus-visible, summary:focus-visible, a:focus-visible {
 .top { flex-wrap: wrap; }
 .brand-mark { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: .5em; background: var(--accent); color: white; }
 .global-bot { margin-left: auto; }
-.global-bot > span { color: var(--soft); font-size: .9rem; }
+.global-bot > span { color: var(--soft); font-size: .9rem; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .global-bot strong { color: var(--ink); overflow-wrap: anywhere; }
 .global-bot button { font-size: .85rem; }
+#setup-description, #brain-hero-label { overflow-wrap: anywhere; }
+.hero-art figcaption { flex-wrap: wrap; }
+.hero-art .art-caption { margin-left: 0; }
 #profile-status { flex-basis: 100%; margin: 0; }
 #profile-status:empty, .dialog-error:empty { display: none; }
 .topic-bests { border-top: 1px solid var(--line); padding: 14px 0; }
@@ -83,22 +86,26 @@ textarea:focus-visible, summary:focus-visible, a:focus-visible {
 .topic-bests li { margin: .3em 0; }
 .mark.partial { color: #845400; }
 .topic-combobox { position: relative; flex: 1; min-width: 0; }
+.landing .topic-row { align-items: flex-start; }
 .topic-options {
-  position: absolute;
-  z-index: 3;
-  top: calc(100% + 5px);
-  left: 0;
-  right: 0;
-  max-height: min(320px, 45vh);
+  position: relative;
+  max-height: min(280px, 35vh);
   overflow: auto;
+  overscroll-behavior: contain;
   list-style: none;
-  margin: 0;
+  margin: 7px 0 0;
   padding: 5px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: white;
   box-shadow: 0 10px 30px #211c5026;
-  animation: panel-arrive .18s ease both;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity .16s ease, transform .16s ease, display .16s allow-discrete;
+}
+.topic-options[hidden] { opacity: 0; transform: translateY(-4px); pointer-events: none; }
+@starting-style {
+  .topic-options:not([hidden]) { opacity: 0; transform: translateY(-4px); }
 }
 .topic-options li { padding: 9px 12px; border-radius: 9px; cursor: pointer; }
 .topic-options li strong, .topic-options li span { display: block; }
@@ -107,6 +114,9 @@ textarea:focus-visible, summary:focus-visible, a:focus-visible {
 select:focus-visible { box-shadow: 0 3px 12px #4f46e52b; }
 @supports (appearance: base-select) {
   select, select::picker(select) { appearance: base-select; }
+  .landing select, .leaderboard-filter select { display: flex; align-items: center; justify-content: space-between; }
+  select::picker-icon { margin-left: auto; transition: rotate .18s ease; }
+  select:open::picker-icon { rotate: 180deg; }
   select::picker(select) {
     border: 1px solid var(--line);
     border-radius: 14px;
