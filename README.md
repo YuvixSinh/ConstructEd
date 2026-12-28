@@ -12,7 +12,7 @@ Use Node.js 22.13 or newer and npm.
 
 On macOS or Linux, use `npm run app:start` and `npm run app:stop`. The same commands work on Windows. Set `TEACHBACK_PORT` before starting to choose another port. Use `npm run app:start -- --no-open` to leave the browser closed.
 
-The launcher writes its process record and logs to `.local/`. It stops only the instance it started. For foreground development, run `npm run dev` and stop it with Ctrl+C.
+The launcher starts the Next.js development server and writes its process record and logs to `.local/`. It stops only the instance it started. For foreground development, run `npm run dev` and stop it with Ctrl+C. To serve a production build, run `npm run build` followed by `npm run start`.
 
 ## Optional live AI
 
@@ -24,7 +24,7 @@ Live dialogue sends the learner’s explanation and teaching goal to OpenAI. Pro
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Run unit and component tests |
+| `npm test` | Run unit, component, integration and launcher tests |
 | `npm run typecheck` | Check TypeScript |
 | `npm run lint` | Run ESLint |
 | `npm run build` | Build the production website |
@@ -43,7 +43,7 @@ Version 1 targets the private Photosynthesis learning loop. See [the work board]
 | [Project plan v2](Project_Plan_v2.md) | Product direction, scope and delivery checkpoints |
 | [Project plan v1](Project_Plan_v1.md) | Original plan retained for reference |
 | [Specification](docs/spec.md) | Current product behavior and acceptance scenarios |
-| [Architecture](docs/architecture.md) | Planned boundaries, contracts and routes |
+| [Architecture](docs/architecture.md) | Implemented boundaries, contracts and routes |
 | [Frontend plan](docs/frontend-plan.md) | Screens, state, accessibility and build order |
 | [Design system](docs/design-system.md) | Color, typography, layout, diagrams and interaction states |
 | [Backend plan](docs/backend-plan.md) | Services, data flow and assessment behavior |
@@ -57,7 +57,7 @@ Version 1 targets the private Photosynthesis learning loop. See [the work board]
 
 ## Architecture
 
-The website uses Next.js, React, TypeScript and Zod. The local session store uses Node.js SQLite. Browser speech is optional and text remains available. Shared deployment and reviewed rankings remain tracked in the work board.
+The website uses Next.js, React, TypeScript and Zod. The local session store uses Node.js SQLite at `.local/teachback.sqlite` by default. Set `TEACHBACK_DB_PATH` to override the file path. Browser speech is optional and text remains available. Shared deployment and reviewed rankings remain tracked in the work board.
 
 Page routes live in `src/app`, reusable views in `src/components`, domain logic in `src/features`, and persistence and shared contracts in `src/lib`. Topic data lives in `src/data`. Tests are grouped under `tests` and launchers under `scripts`.
 

@@ -1,14 +1,16 @@
 # Ordered work board
 
-The [feature catalog](feature-catalog.md) provides stable feature IDs and observable acceptance examples. Tasks below map those IDs to build order. All tasks are pending. Dependencies are cumulative within each section unless listed explicitly. Complete P0 before enabling P1 features.
+The [feature catalog](feature-catalog.md) provides stable feature IDs and observable acceptance examples. Tasks below map those IDs to build order. Backend implementation is available for the local v1 pilot. Unchecked tasks still need their full acceptance gates. Dependencies are cumulative within each section unless listed explicitly. Complete P0 before enabling P1 features.
 
 For feature tasks, write a focused failing test first, verify the expected failure, implement the smallest passing change and refactor. Record commands, results, manual checks and skipped checks with reasons. Setup and documentation tasks may use setup smoke checks instead. Keep acceptance evidence with each completed task.
 
 ## 1. Foundation
 
-- [ ] **F1 — Scaffold and smoke-test the application** · Orchestrator
+- [x] **F1 — Scaffold and smoke-test the application** · Orchestrator
 
   Create Next.js and TypeScript setup, linting, Vitest, React Testing Library and Playwright. Record runtime, install, development, test, lint and build commands in README. Accept when a fresh install, startup and build succeed. No feature implementation is required for this setup task.
+
+  Verification — Dependencies installed during scaffolding. `npm run typecheck` and `npm run build` passed. A production server on an unused loopback port returned home 200 and healthy service metadata. Session creation, turn submission, report, private check retrieval and deletion passed against a temporary SQLite database. The deleted session returned 404. The server was stopped and temporary files removed.
 - [ ] **F2 — Define shared contracts** · Orchestrator · Depends on F1
 
   Define session, turn, evidence, visual event, report, check and publication schemas. Cover valid, invalid and versioned fixtures in schema tests. Agree on phase transitions and response states with frontend and backend before dependent work.
@@ -86,6 +88,26 @@ For feature tasks, write a focused failing test first, verify the expected failu
   Cover OP-06–07. Rehearse the soil misconception and correction, source evidence, transfer and private check. Label deterministic fallback. Document consent, pilot measures, limitations and a two-minute demo script.
 
 ## Release gates
+
+### Backend verification record
+
+The following checks passed in the local workspace.
+
+- `npm test -- --run tests/unit/evidence.test.ts tests/unit/policy.test.ts tests/unit/assessment.test.ts tests/unit/live-dialogue.test.ts tests/integration/session.test.ts tests/integration/live-session.test.ts tests/integration/learning-loop.test.ts` — 7 files, 14 tests passed.
+- `npm run typecheck` — passed.
+- `npm run build` — passed with Next.js 16.5.3 and webpack. Production HTTP smoke passed for home, health, session lifecycle, report and private check.
+- The focused backend ESLint run and `git diff --check` passed.
+
+The full-loop integration test exercises the seven core links, transfer, synthesis, private report and check, targeted reteaching and SQLite close/reopen persistence. Other tests cover retry and stale revisions, hints, concept targeting, evidence excerpts, misconceptions and mocked provider success and failure.
+
+### Backend acceptance still to verify
+
+- **F2/F3** — Shared request schemas and curated Photosynthesis rules are present. Complete versioned response schemas, pack validation and educator review remain open.
+- **T2/T3** — Local create, list, resume, submit and delete are implemented. Run the complete route and persistence failure matrix, including deletion and failed saves, before closing the tasks. Pattern matching covers selected paraphrases only.
+- **L1** — The optional OpenAI adapter passes mocked tests. A real provider call was not made because it requires a configured model and API key. Verify a live session and provider failure handling in a configured environment.
+- **R1–R3** — The deterministic loop and provisional private score pass integration tests. Review transfer and synthesis criteria with educators and complete browser report, source-navigation and accessibility checks.
+- **P1–P4** — Ranked forms, educator approval, shared persistence, public publication and withdrawal are deferred. Keep ranking unavailable until those gates pass.
+- **L3/D1/D2** — Complete manual accessibility, real speech, full browser, production build and demo rehearsal checks. Record their environments, results and any skipped checks before release.
 
 - Private release requires the P0 loop, resume, deletion, text fallback and reproducible private checks to pass.
 - Ranked release additionally requires P1 review, shared persistence, explicit publication and withdrawal checks. Disable ranking when review or comparable forms are missing.
