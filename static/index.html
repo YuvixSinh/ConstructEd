@@ -15,6 +15,12 @@
 <header class="top">
   <button class="brand" id="home" type="button"><span class="brand-mark" aria-hidden="true">✦</span> Got It!</button>
   <span class="top-note">AI teaching studio</span>
+  <div class="global-bot" aria-label="Your persistent bot">
+    <span>Your bot <strong id="header-bot-name">Pip</strong></span>
+    <button type="button" class="secondary" id="rename-bot">Rename bot</button>
+    <button type="button" class="secondary" id="reset-memory" hidden>Reset topic memory</button>
+  </div>
+  <p class="small" id="profile-status" role="status" aria-live="polite"></p>
 </header>
 
 <main id="main">
@@ -40,43 +46,46 @@
           </svg>
         </div>
         <figcaption><span class="art-dot"></span> <span id="brain-hero-label">Learning visualisation</span> <span class="art-caption" id="brain-hero-caption">Illustrative preview</span></figcaption>
-        <div class="brain-filter" id="brain-filter" hidden><label for="brain-topic-filter">Brain view</label><select id="brain-topic-filter"><option value="">All topics</option></select></div>
       </figure>
     </div>
     <div class="landing-grid">
       <div>
         <form id="topic-form" class="card setup-card">
-          <div class="section-heading"><span class="section-number">01</span><div><h2>Set up your lesson</h2><p class="small" id="setup-description">Name your learner and choose what to teach.</p></div></div>
+          <div class="section-heading"><span class="section-number">01</span><div><h2>Set up your lesson</h2><p class="small" id="setup-description">Choose what to teach your bot.</p></div></div>
           <div class="setup-fields">
-            <div><label for="bot-name">Bot name</label><input id="bot-name" name="bot_name" maxlength="24" value="Pip" autocomplete="off" aria-describedby="bot-name-note" required><p class="profile-note" id="bot-name-note" hidden>Use Rename bot in your bot's learning section to change this name.</p></div>
             <div><label for="subject">Subject</label><select id="subject" name="subject"><option value="maths">Maths</option><option value="science">Science</option><option value="biology">Biology</option><option value="chemistry">Chemistry</option><option value="physics">Physics</option><option value="computing">Computing</option><option value="english">English</option><option value="history">History</option><option value="geography">Geography</option><option value="other">Other</option></select></div>
             <div><label for="level">Level</label><select id="level" name="level"><option value="foundation">KS3</option><option value="standard" selected>GCSE</option><option value="challenge">A-level</option></select></div>
           </div>
           <div class="duration-field"><label for="teaching-minutes">Teaching time</label><select id="teaching-minutes" name="teaching_minutes"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option></select></div>
-          <div class="suggestion-field" id="suggestion-field" hidden><label for="topic-suggestion">Suggested topics <span class="small">(optional)</span></label><select id="topic-suggestion"><option value="">Choose a suggestion</option></select><p class="small" id="suggestion-focus" role="status"></p></div>
           <label for="topic">What do you want to teach?</label>
-          <div class="row topic-row"><input id="topic" name="topic" maxlength="80" placeholder="For example, why we have seasons" autocomplete="off"><button class="primary" type="submit">Start lesson <span aria-hidden="true">→</span></button></div>
+          <div class="row topic-row">
+            <div class="topic-combobox">
+              <input id="topic" name="topic" maxlength="80" placeholder="For example, why we have seasons" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="topic-options" aria-expanded="false">
+              <ul id="topic-options" class="topic-options" role="listbox" aria-label="Matching curriculum topics" hidden></ul>
+              <span id="topic-search-status" class="sr" role="status" aria-live="polite"></span>
+            </div>
+            <button class="primary" type="submit">Start lesson <span aria-hidden="true">→</span></button>
+          </div>
           <p class="or">Your bot keeps what you teach across lessons.</p>
         </form>
         <p class="live-off" id="live-off" hidden>Live teaching is unavailable right now. Please check the Gemini configuration or try again later.</p>
         <p class="small privacy-note">In live lessons, your messages and drawings are sent to Gemini to create your bot's replies. Please don't include personal details.</p>
       </div>
       <aside class="card leaderboard" id="sample-leaderboard" aria-labelledby="leaderboard-title">
-        <div class="section-heading"><span class="section-number">02</span><div><h2 id="leaderboard-title">Bot leaderboard</h2><p class="small">Completed knowledge checks</p></div></div>
+        <div class="section-heading"><span class="section-number">02</span><div><h2 id="leaderboard-title">Bot leaderboard</h2><p class="small">Overall points</p></div></div>
+        <p class="small" id="leaderboard-scoring-help">Each topic contributes its best completed score. Improve a topic or teach a new one to earn more points.</p>
         <ol class="rank-list" id="leaderboard-list"></ol>
         <p class="small" id="leaderboard-status" role="status">Loading scores…</p>
       </aside>
     </div>
     <section class="card saved-brains" id="saved-brains" aria-labelledby="saved-brains-title" hidden>
-      <div class="profile-heading">
-        <h2 id="saved-brains-title">Your bot's learning</h2>
-        <div class="profile-actions" id="profile-actions" hidden>
-          <button type="button" class="secondary" id="rename-bot">Rename bot</button>
-          <button type="button" class="secondary" id="reset-memory">Reset topic memory</button>
-        </div>
-      </div>
+      <h2 id="saved-brains-title">Your bot's learning</h2>
       <p class="small" id="profile-summary">Explore what your bot has learned by topic.</p>
-      <p class="small" id="profile-status" role="status" aria-live="polite"></p>
+      <section class="topic-bests" id="profile-topic-bests" aria-labelledby="topic-bests-title" hidden>
+        <h3 id="topic-bests-title">Topic bests</h3>
+        <p class="small" id="profile-points"></p>
+        <ul id="topic-bests-list"></ul>
+      </section>
       <details class="outline" id="profile-ideas" hidden><summary>Ideas in the brain view</summary><ul id="profile-idea-list"></ul></details>
       <div id="saved-brain-list" aria-live="polite"></div>
     </section>
@@ -187,6 +196,7 @@
     <p class="small" data-focus-summary hidden></p>
     <p class="session-context" data-session-context></p>
     <div class="versus" id="versus"></div>
+    <p class="small" id="result-progress" role="status" aria-live="polite"></p>
     <p class="lead" id="result-lead"></p>
     <figure class="brain-figure" id="brain-figure"><div class="brain big" id="brain-results"></div><figcaption class="small" id="brain-caption"></figcaption></figure>
     <div id="result-body"></div>

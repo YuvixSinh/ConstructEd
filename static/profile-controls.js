@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id);
 const validName = /^[\p{L}\p{N}_ '\-]+$/u;
 
 export function setupProfileControls({
-  api, botProfilePath, applyBotProfile, invalidateProfile, getName, afterReset, afterRename,
+  api, botProfilePath, applyBotProfile, invalidateProfile, getName, canEdit, afterReset, afterRename,
 }) {
   let pending = false;
   const reset = $("reset-memory-dialog"), rename = $("rename-bot-dialog");
@@ -20,6 +20,7 @@ export function setupProfileControls({
   ]) {
     opener.addEventListener("click", () => {
       if (pending) return;
+      if (!canEdit()) { status.textContent = "Please wait for the current lesson action to finish."; return; }
       error.textContent = "";
       status.textContent = "";
       if (dialog === rename) {

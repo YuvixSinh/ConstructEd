@@ -23,10 +23,12 @@ def test_landing_has_labelled_bot_and_learning_controls():
     elements = markup()
     ids = {attrs["id"]: (tag, attrs) for tag, attrs in elements if "id" in attrs}
     labels = {attrs.get("for") for tag, attrs in elements if tag == "label"}
-    for control in ("bot-name", "subject", "level", "topic"):
+    for control in ("subject", "level", "topic"):
         assert control in ids
         assert control in labels
-    assert ids["bot-name"][1]["maxlength"] == "24"
+    assert "bot-name" not in ids
+    assert ids["header-bot-name"][0] == "strong"
+    assert ids["rename-bot"][0] == "button"
     assert ids["level"][0] == "select"
     assert ids["subject"][0] == "select"
 
@@ -59,9 +61,10 @@ def test_curriculum_suggestions_are_optional():
     elements = markup()
     ids = {attrs["id"]: (tag, attrs) for tag, attrs in elements if "id" in attrs}
     labels = {attrs.get("for") for tag, attrs in elements if tag == "label"}
-    assert "topic-suggestion" in labels
-    assert ids["topic-suggestion"][0] == "select"
-    assert "required" not in ids["topic-suggestion"][1]
+    assert "topic" in labels
+    assert ids["topic"][0] == "input"
+    assert "required" not in ids["topic"][1]
+    assert "topic-suggestion" not in ids
 
 
 def test_saved_brains_have_a_labelled_region():

@@ -1,6 +1,8 @@
 import { setFace } from "./face.js";
 import { Pad } from "./canvas.js";
 import { setupProfileControls } from "./profile-controls.js";
+import { setupTopicSearch } from "./topic-search.js";
+import { renderTopicBests, renderLeaderboard, renderProgress, questionMark, renderRubric } from "./score-display.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => {
@@ -15,7 +17,6 @@ import("./brain.js").then((m) => { brain = m.createBrain(); if (historySnapshot)
 const drawings = {}; // message id -> picture, kept in this browser tab only
 let session = null, busy = false, run = 0;
 let clockOffset = 0, clockInterval = null, warned = false, expiredAnnounced = false;
-let curriculumRun = 0, suggestions = [];
 let savedBrainsRun = 0;
 let historySnapshot = null;
 let profileReady = false, profileName = null, profileGraph = null, profileTopics = [];
@@ -42,28 +43,17 @@ const botProfilePath = () => `/profiles/${encodeURIComponent(profileId)}/bot`;
 function lockBotName(name) {
   if (!name) return;
   profileName = name;
-  $("bot-name").value = name;
-  $("bot-name").readOnly = true;
-  $("bot-name-note").hidden = false;
-  $("profile-actions").hidden = false;
+  $("header-bot-name").textContent = name;
+  $("reset-memory").hidden = false;
+  if (session) { session.bot_name = name; updateNames(); }
   $("setup-description").textContent = `Choose the next topic to teach ${name}.`;
 }
 function applyBotProfile(data) {
   lockBotName(data.bot_name);
   if (!data.graph) return;
-  const filter = $("brain-topic-filter");
-  const selected = filter.value === "" ? null : profileTopics[Number(filter.value)];
   profileGraph = data.graph;
   profileTopics = Array.isArray(data.topics) ? data.topics : [];
-  const first = el("option", "", "All topics"); first.value = "";
-  filter.replaceChildren(first, ...profileTopics.map((topic, index) => {
-    const option = el("option", "", `${topic.topic} · ${subjectName(topic.subject)} · ${levelName(topic.level)}`);
-    option.value = String(index); return option;
-  }));
-  const index = selected ? profileTopics.findIndex((topic) => topic.topic === selected.topic &&
-    topic.subject === selected.subject && topic.level === selected.level) : -1;
-  if (index >= 0) filter.value = String(index);
-  $("brain-filter").hidden = !profileTopics.length;
+  renderTopicBests(data.progression, subjectName, levelName);
   $("profile-ideas").hidden = !profileGraph.nodes?.length;
   $("profile-summary").textContent = `${profileName} has ${profileGraph.nodes?.length || 0} ideas across ${profileTopics.length} topics.`;
   updateProfileView();
@@ -91,13 +81,6 @@ async function ensureBot(name) {
   }
   return profileName;
 }
-function currentProfileGraph() {
-  if (!profileGraph) return null;
-  const value = $("brain-topic-filter").value;
-  const topic = value === "" ? null : profileTopics[Number(value)];
-  if (!topic) return profileGraph;
-  return graphForTopic(topic.topic, topic.subject, topic.level);
-}
 function graphForTopic(topic, subject, level) {
   if (!profileGraph) return null;
   const nodes = (profileGraph.nodes || []).filter((node) => node.topic === topic &&
@@ -106,7 +89,7 @@ function graphForTopic(topic, subject, level) {
   return { nodes, edges: (profileGraph.edges || []).filter((edge) => ids.has(String(edge.source)) && ids.has(String(edge.target))) };
 }
 function updateProfileView() {
-  const graph = currentProfileGraph();
+  const graph = profileGraph;
   if (!graph) return;
   const nodes = graph.nodes || [], edges = graph.edges || [];
   $("brain-hero-label").textContent = `${profileName || "Your bot"}'s brain`;
@@ -194,10 +177,14 @@ function renderHistoryResults(results) {
   host.replaceChildren();
   if (!results) return;
   host.append(el("p", "", `Before: ${results.before}/${results.total} · After: ${results.after}/${results.total}`));
+  if (results.progression) host.append(el("p", "small", `${results.progression.points_gained} points earned in this check · Topic best: ${results.progression.best_score}/${results.progression.total}`));
   for (const question of results.questions || []) {
     const item = el("details", "question");
-    item.append(el("summary", "", question.text));
+    const mark = questionMark(question);
+    item.append(el("summary", "", `${question.text} · ${mark.label}`));
     if (question.after) item.append(el("p", "", `Answer: ${question.after.answer}`), el("p", "small", question.after.feedback || ""));
+    const rubric = renderRubric(question);
+    if (rubric) item.append(el("p", "small", "Mark scheme"), rubric);
     host.append(item);
   }
 }
@@ -214,40 +201,9 @@ async function loadLeaderboard() {
   try {
     const data = await api("/leaderboard");
     const entries = Array.isArray(data.entries) ? data.entries : [];
-    list.replaceChildren(...entries.map((entry, index) => {
-      const row = el("li"), detail = el("div");
-      detail.append(el("strong", "", entry.bot_name), el("span", "", `${entry.topic} · ${levelName(entry.level)}`));
-      row.append(el("span", "rank", String(index + 1)), detail, el("b", "", `${entry.score}/${entry.total}`));
-      return row;
-    }));
+    renderLeaderboard(entries, subjectName, levelName);
     status.textContent = entries.length ? "" : "No completed knowledge checks yet.";
   } catch { status.textContent = "Leaderboard unavailable right now."; }
-}
-async function loadSuggestions() {
-  const mine = ++curriculumRun;
-  const field = $("suggestion-field"), select = $("topic-suggestion");
-  field.hidden = true;
-  $("suggestion-focus").textContent = "";
-  try {
-    const query = new URLSearchParams({ subject: $("subject").value, level: $("level").value });
-    const data = await api("/curriculum?" + query);
-    if (mine !== curriculumRun) return;
-    suggestions = Array.isArray(data.topics) ? data.topics : [];
-    const first = el("option", "", "Choose a suggestion");
-    first.value = "";
-    select.replaceChildren(first, ...suggestions.map((item, index) => {
-      const option = el("option", "", item.topic);
-      option.value = String(index);
-      return option;
-    }));
-    field.hidden = !suggestions.length;
-  } catch { /* Custom topics remain available if suggestions cannot be loaded. */ }
-}
-function chooseSuggestion() {
-  const value = $("topic-suggestion").value;
-  const item = value === "" ? null : suggestions[Number(value)];
-  $("suggestion-focus").textContent = item?.focus ? "Suggested focus: " + item.focus : "";
-  if (item) $("topic").value = item.topic;
 }
 function acceptSession(next) {
   session = next;
@@ -287,8 +243,7 @@ function startClock() {
   updateClock();
   if (!timeExpired()) clockInterval = setInterval(updateClock, 1000);
 }
-let pendingName = "Pip";
-const botName = () => session?.bot_name || pendingName;
+const botName = () => profileName || "Pip";
 const levelName = (level) => ({ foundation: "KS3", standard: "GCSE", challenge: "A-level" }[level] || "GCSE");
 const subjectName = (subject) => ({ maths: "Maths", science: "Science", biology: "Biology", chemistry: "Chemistry", physics: "Physics", computing: "Computing", english: "English", history: "History", geography: "Geography", other: "Other" }[subject] || "Other");
 const lessonFocus = () => session?.focus || session?.topic || "";
@@ -314,19 +269,13 @@ function updateNames() {
 function showHeroBrain() {
   if (!brain) return;
   const host = $("brain-hero");
-  const graph = currentProfileGraph();
+  const graph = profileGraph;
   if (graph) brain.showGraph(host, graph);
   else brain.show(host, [1, 2, 3, 4, 5].map((n) => ({ id: "b" + n, kind: "idea" })));
   host.classList.add("has-brain");
 }
 function lessonOptions() {
-  pendingName = $("bot-name").value.trim() || "Pip";
-  if (!/^[\p{L}\p{N}_ '\-]+$/u.test(pendingName)) {
-    $("bot-name").setCustomValidity("Use letters, numbers, spaces, apostrophes, hyphens or underscores.");
-    $("bot-name").reportValidity();
-    return null;
-  }
-  return { profile_id: profileId, bot_name: pendingName, subject: $("subject").value, level: $("level").value,
+  return { profile_id: profileId, subject: $("subject").value, level: $("level").value,
     teaching_minutes: Number($("teaching-minutes").value) };
 }
 
@@ -373,7 +322,7 @@ async function begin(body) {
   busy = true;
   showError();
   try {
-    options.bot_name = await ensureBot(options.bot_name);
+    await ensureBot(botName());
     acceptSession(await api("/sessions", { ...options, ...body }));
     updateNames();
     remember(session.id);
@@ -433,8 +382,10 @@ async function waitForLesson() {
     $("curriculum-source").href = curriculum.source;
     $("curriculum-source").hidden = false;
   } else $("curriculum-source").hidden = true;
-  $("meet-format").textContent = `${session.before.total} short questions. Some use the idea in a new situation, so explain why it works, not just what to do.`;
-  $("meet-score").textContent = `${session.before.score} out of ${session.before.total}`;
+  $("meet-format").textContent = session.before.total === 50
+    ? "10 questions worth 5 marks each. Questions can award partial credit. Some apply the idea in a new situation."
+    : `This knowledge check is worth ${session.before.total} marks.`;
+  $("meet-score").textContent = `${session.before.score} out of ${session.before.total} marks`;
   show("meet");
 }
 
@@ -620,6 +571,7 @@ function section(title, intro) {
 }
 function showResults(r) {
   stopClock();
+  renderProgress(r.progression);
   const gained = r.after - r.before, full = r.after === r.total;
   setFace($("result-face"), full ? "gotit" : gained > 0 ? "curious" : "confused", botName());
   $("result-title").textContent = full ? `${botName()} got it!` : gained > 0 ? `${botName()} got some of it` : `${botName()} didn't get it yet`;
@@ -628,7 +580,7 @@ function showResults(r) {
   $("versus").setAttribute("aria-label", `Score before: ${r.before} out of ${r.total}. After: ${r.after} out of ${r.total}.`);
   $("versus").setAttribute("role", "img");
   $("result-lead").textContent = full ? "Your explanation covered everything the exam asked, including new situations."
-    : `Each question ${botName()} missed points to something your explanation left out, or something it got wrong.`;
+    : `Review the marks below to see which explanations ${botName()} could use more fully.`;
   const body = $("result-body");
   body.replaceChildren();
 
@@ -641,7 +593,7 @@ function showResults(r) {
     }
     body.append(s);
   }
-  const missed = r.questions.filter((q) => !q.after.score);
+  const missed = r.questions.filter((q) => !questionMark(q).full);
   if (missed.length) {
     const s = section("What your teaching missed"), ul = el("ul", "gaps");
     for (const q of missed) { const li = el("li"); li.append(el("strong", "", q.text), el("span", "", q.after.feedback)); ul.append(li); }
@@ -661,16 +613,19 @@ function showResults(r) {
   const qs = section("The exam, answer by answer");
   r.questions.forEach((q, i) => {
     const d = el("details", "question"), sum = el("summary");
-    d.open = !q.after.score;
-    sum.append(el("span", "mark " + (q.after.score ? "yes" : "no"), q.after.score ? "✓ Right" : "✗ Missed"), el("span", "qtext", `${i + 1}. ${q.text}`));
+    const mark = questionMark(q);
+    d.open = !mark.full;
+    sum.append(el("span", "mark " + mark.kind, mark.label), el("span", "qtext", `${i + 1}. ${q.text}`));
     if (q.is_transfer) sum.append(el("span", "tag", "New situation"));
     const dl = el("dl");
     const add = (k, ...v) => { const dd = el("dd"); dd.append(...v); dl.append(el("dt", "", k), dd); };
     add("Before", `${q.before.answer}`);
     add("After", el("strong", "", q.after.answer));
-    if (!q.after.score) add("Correct answer", q.correct_answer);
+    if (!mark.full) add("Correct answer", q.correct_answer);
     add("Belief behind it", ...(q.after.beliefs.length ? q.after.beliefs.map(belief) : [`Nothing ${botName()} was taught answers this.`]));
     if (q.after.note && q.after.beliefs.length) add("Note", q.after.note);
+    const rubric = renderRubric(q);
+    if (rubric) add("Mark scheme", rubric);
     d.append(sum, dl);
     qs.append(d);
   });
@@ -750,7 +705,8 @@ async function resume() {
 setupProfileControls({
   api, botProfilePath, applyBotProfile,
   invalidateProfile: () => { profileFetchRun++; },
-  getName: () => profileName,
+  getName: botName,
+  canEdit: () => !busy,
   afterReset: () => { if (session) leave(); loadSavedBrains(); loadLeaderboard(); },
   afterRename: loadLeaderboard,
 });
@@ -761,19 +717,7 @@ $("topic-form").addEventListener("submit", (e) => {
   if (topic.length < 3) return showError("Type a topic to teach, or pick one below.");
   begin({ topic });
 });
-$("bot-name").addEventListener("input", () => $("bot-name").setCustomValidity(""));
-$("subject").addEventListener("change", loadSuggestions);
-$("level").addEventListener("change", loadSuggestions);
-$("topic-suggestion").addEventListener("change", chooseSuggestion);
-$("brain-topic-filter").addEventListener("change", updateProfileView);
-$("topic").addEventListener("input", () => {
-  const value = $("topic-suggestion").value;
-  const selected = value === "" ? null : suggestions[Number(value)];
-  if (selected && $("topic").value !== selected.topic) {
-    $("topic-suggestion").value = "";
-    $("suggestion-focus").textContent = "";
-  }
-});
+setupTopicSearch(api);
 $("begin").addEventListener("click", startTeaching);
 $("chat-form").addEventListener("submit", (e) => { e.preventDefault(); sendText(); });
 $("text").addEventListener("keydown", (e) => {
@@ -806,6 +750,5 @@ api("/health").then((h) => {
 }).catch(() => {});
 resume();
 profileLoad = loadBotProfile().catch(() => { profileLoad = null; });
-loadSuggestions();
 loadSavedBrains();
 loadLeaderboard();

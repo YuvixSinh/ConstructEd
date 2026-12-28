@@ -189,7 +189,7 @@
 }
 .setup-fields {
   display: grid;
-  grid-template-columns: 1.2fr 1fr .9fr;
+  grid-template-columns: 1fr 1fr;
   gap: 12px;
   margin-bottom: 20px;
 }
@@ -256,7 +256,6 @@
   .brain-fallback { max-width: 220px; }
   .landing-grid { margin-top: 14px; gap: 12px; }
   .setup-fields { grid-template-columns: 1fr 1fr; }
-  .setup-fields > div:first-child { grid-column: 1 / -1; }
   .landing .topic-row { flex-direction: column; }
   .landing .topic-row button { width: 100%; }
   .top-note { font-size: .76rem; padding-left: 9px; }
@@ -266,9 +265,8 @@
   .landing .choice { transition: none; }
 }
 
-.duration-field, .suggestion-field { margin-bottom: 16px; }
+.duration-field { margin-bottom: 16px; }
 .duration-field { max-width: 250px; }
-.suggestion-field .small { margin: 5px 0 0; }
 .teaching-actions { display: flex; align-items: center; gap: 12px; }
 .teaching-clock { display: grid; min-width: 105px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
 .teaching-clock span { color: var(--soft); font-size: .72rem; }
