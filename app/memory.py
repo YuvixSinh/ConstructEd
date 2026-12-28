@@ -97,7 +97,7 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
                 db.executemany("INSERT OR IGNORE INTO terms VALUES (?, ?, ?)",
                                [(bot_id, term, node_id) for term in memory_graph._terms(b.text)])
                 changed.append((node_id, b))
-            for message_id in {h.message_id for h in b.history}:
+            for message_id in {h.message_id for h in b.history if h.op in ("add", "strengthen", "replace")}:
                 evidence.setdefault(message_id, []).append(node_id)
 
         memory_graph.link(db, bot_id, key, taught, changed, evidence)

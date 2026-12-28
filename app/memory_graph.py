@@ -4,6 +4,8 @@ from __future__ import annotations
 import hashlib
 import re
 import sqlite3
+from collections import Counter
+from itertools import combinations
 
 _STOP = set("a an and are as at be by for from in is it of on or that the this to was with".split())
 
@@ -30,11 +32,12 @@ def link(db, bot_id, key, taught, changed, evidence):
     # Link co-taught ideas and lexical neighbours. The term index keeps candidate
     # lookup local to this bot rather than comparing every pair of stored ideas.
     active = {_node_id(bot_id, key, b.id) for b in taught if b.status != "replaced"}
+    pairs = Counter()
     for members in evidence.values():
-        for first in members:
-            for second in members:
-                if first in active and second in active and first < second:
-                    _edge(db, bot_id, first, second, 0.65)
+        pairs.update(combinations(sorted(set(members) & active), 2))
+    for (first, second), count in pairs.items():
+        # Repeated shared evidence reinforces a connection without counting a save twice.
+        _edge(db, bot_id, first, second, 1 - 0.35 ** count)
     for node_id, belief in changed:
         terms = _terms(belief.text)
         if not terms or belief.status == "replaced":
