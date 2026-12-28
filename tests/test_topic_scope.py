@@ -13,9 +13,10 @@ def test_examiner_must_return_a_focus_field():
 
 def test_differentiation_is_scoped_and_exposed_to_teacher():
     question = DraftQuestion(text="Find the derivative of x squared.", is_transfer=False,
-                             correct_answer="2x", mark_scheme="One mark for 2x.", misconception_answer=None)
+                             correct_answer="2x", mark_scheme="One mark for 2x.",
+                             mark_points=[f"Point {i}" for i in range(5)])
     output = ExaminerOut(suitable=True, reason="", focus="Differentiating simple powers of x",
-                         covers=["Power rule"], assumed_skills=["Arithmetic"], questions=[question] * 5)
+                         covers=["Power rule"], assumed_skills=["Arithmetic"], questions=[question] * 10)
     llm = FakeLLM(examiner=output,
                   solver=SolverOut(answers=[SolvedAnswer(question_id=q, answer="2x") for q in QS]),
                   compare=CompareOut(results=[Agreement(question_id=q, agree=True, note="") for q in QS]))

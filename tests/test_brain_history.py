@@ -41,8 +41,8 @@ def test_history_and_leaderboard_follow_real_completed_session(monkeypatch):
         assert client.post(f"/api/sessions/{sid}/exam", json={}).status_code == 202
         entries = client.get("/api/leaderboard").json()["entries"]
         assert len(entries) == 1 and entries[0]["bot_name"] == "Nova"
-        assert entries[0]["score"] == entries[0]["total"] == len(QS)
+        assert entries[0]["best_score"] == entries[0]["total"] == 50
         history = client.get(f"/api/profiles/{profile}/history").json()["brains"]
-        assert history[0]["state"] == "results" and history[0]["score"] == len(QS)
+        assert history[0]["state"] == "results" and history[0]["score"] == 50
         assert client.post(f"/api/brains/{brain}/close", params={"profile_id": profile}, json={}).status_code == 200
         assert client.get(f"/api/profiles/{profile}/history").json()["brains"][0]["state"] == "closed"

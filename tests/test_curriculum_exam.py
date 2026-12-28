@@ -11,9 +11,9 @@ def test_exam_uses_catalogue_focus_and_objectives(monkeypatch):
              "level": "challenge", "subject": "maths", "aliases": [], "source": "Test curriculum"}
     monkeypatch.setattr(engine.curriculum, "lookup", lambda topic, subject, level: entry)
     question = DraftQuestion(text="Differentiate x squared", is_transfer=False, correct_answer="2x",
-                             mark_scheme="2x", misconception_answer=None)
+                             mark_scheme="2x", mark_points=[f"Point {i}" for i in range(5)])
     output = ExaminerOut(suitable=True, reason="", focus="A different focus", covers=["Powers"], assumed_skills=[],
-                         questions=[question] * 5)
+                         questions=[question] * 10)
     llm = FakeLLM(examiner=output, solver=SolverOut(answers=[SolvedAnswer(question_id=q, answer="2x") for q in QS]),
                   compare=CompareOut(results=[Agreement(question_id=q, agree=True, note="") for q in QS]))
     exam, _ = engine.write_exam(llm, "Differentiation", "challenge", "maths")

@@ -9,7 +9,8 @@ from app.models import (Agreement, ChatOut, CompareOut, DraftQuestion, ExaminerO
                         UpdaterOut)
 from tests.fixture_exams import load_exam
 
-QS = ["q1", "q2", "q3", "q4", "q5"]
+QS = [f"q{i}" for i in range(1, 11)]
+POINTS = [f"Criterion {i}" for i in range(1, 6)]
 
 
 class FakeLLM:
@@ -26,17 +27,24 @@ class FakeLLM:
         if r is None:
             if role == "examiner":
                 exam, _ = load_exam("forces" if "forces" in content.lower() else "fractions")
+                drafts = []
+                for i in range(10):
+                    question = exam.questions[i % len(exam.questions)]
+                    fields = question.model_dump(exclude={"id"})
+                    fields.update(text=f"{question.text} (example {i + 1})", mark_points=POINTS)
+                    drafts.append(DraftQuestion(**fields))
                 return ExaminerOut(
                     suitable=True, reason="", focus=exam.topic, covers=exam.covers,
                     assumed_skills=exam.assumed_skills,
-                    questions=[DraftQuestion(**q.model_dump(exclude={"id"})) for q in exam.questions],
+                    questions=drafts,
                 )
             r = {"chat": ChatOut(reply="Oh! Why?"),
                  "updater": UpdaterOut(drawing_description=None, changes=[]),
                  "solver": SolverOut(answers=[SolvedAnswer(question_id=q, answer="x") for q in QS]),
                  "compare": CompareOut(results=[Agreement(question_id=q, agree=True, note="") for q in QS]),
                  "taker": TakerOut(answers=[taken(q) for q in QS]),
-                 "marker": MarkerOut(marks=[MarkedAnswer(question_id=q, supported=True, correct=True, feedback="ok") for q in QS], corrections=[])}[role]
+                 "marker": MarkerOut(marks=[MarkedAnswer(question_id=q, supported=True, correct=True, feedback="ok",
+                                                         earned_points=list(range(5))) for q in QS], corrections=[])}[role]
         return r
 
 
@@ -130,16 +138,18 @@ def test_failed_reply_leaves_the_notebook_unchanged():
     assert len(s.notebook) == 3 and not s.messages
 
 
-def test_disputed_questions_are_rewritten_then_dropped():
-    dq = DraftQuestion(text="t", is_transfer=False, correct_answer="a", mark_scheme="m", misconception_answer=None)
+def test_disputed_questions_are_rewritten_and_rechecked():
+    dq = DraftQuestion(text="t", is_transfer=False, correct_answer="a", mark_scheme="m", mark_points=POINTS)
     good = [Agreement(question_id=q, agree=q != "q2", note="") for q in QS]
+    resolved = [Agreement(question_id=q, agree=True, note="") for q in QS]
     fake = FakeLLM(
-        examiner=ExaminerOut(suitable=True, reason="", focus="x", covers=["c"], assumed_skills=[], questions=[dq] * 5),
+        examiner=ExaminerOut(suitable=True, reason="", focus="x", covers=["c"], assumed_skills=[], questions=[dq] * 10),
         solver=SolverOut(answers=[SolvedAnswer(question_id=q, answer="a") for q in QS]),
-        compare=CompareOut(results=good), rewriter=RewriteOut(questions=[RewriteItem(question_id="q2", question=dq)]))
+        compare=[CompareOut(results=good), CompareOut(results=resolved)],
+        rewriter=RewriteOut(questions=[RewriteItem(question_id="q2", question=dq)]))
     exam, _ = engine.write_exam(fake, "x")
-    assert [q.id for q in exam.questions] == ["q1", "q3", "q4", "q5"]
-    assert sum(r == "rewriter" for r, _ in fake.seen) == 2
+    assert [q.id for q in exam.questions] == QS
+    assert sum(r == "rewriter" for r, _ in fake.seen) == 1
 
 
 def test_user_text_cannot_close_a_block():
