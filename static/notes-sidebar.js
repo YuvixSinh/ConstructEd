@@ -34,8 +34,21 @@ function noteCard(note) {
 export function setupNotesSidebar({ api, profileId, subjectName, levelName }) {
   const sidebar = $("notes-sidebar"), toggle = $("notes-toggle"), close = $("notes-close");
   const backdrop = $("notes-backdrop"), tree = $("notes-tree");
+  const compact = matchMedia("(max-width: 999px)");
   let open = false, signature = null;
 
+  function syncViewport() {
+    const modal = open && compact.matches;
+    document.body.classList.toggle("notes-modal", modal);
+    if (modal) {
+      sidebar.setAttribute("role", "dialog");
+      sidebar.setAttribute("aria-modal", "true");
+      if (!sidebar.contains(document.activeElement)) close.focus();
+    } else {
+      sidebar.removeAttribute("role");
+      sidebar.removeAttribute("aria-modal");
+    }
+  }
   function setOpen(value) {
     open = value;
     document.body.classList.toggle("notes-open", value);
@@ -43,13 +56,31 @@ export function setupNotesSidebar({ api, profileId, subjectName, levelName }) {
     sidebar.setAttribute("aria-hidden", String(!value));
     toggle.setAttribute("aria-expanded", String(value));
     backdrop.hidden = !value;
+    syncViewport();
     (value ? close : toggle).focus();
   }
+  compact.addEventListener("change", syncViewport);
   toggle.addEventListener("click", () => setOpen(!open));
   close.addEventListener("click", () => setOpen(false));
   backdrop.addEventListener("click", () => setOpen(false));
   document.addEventListener("keydown", (event) => {
-    if (open && event.key === "Escape" && !document.querySelector("dialog[open]")) setOpen(false);
+    if (!open || document.querySelector("dialog[open]")) return;
+    if (event.key === "Escape") { event.preventDefault(); setOpen(false); return; }
+    if (event.key !== "Tab" || !compact.matches) return;
+    const controls = [...sidebar.querySelectorAll("button:not([disabled]), a[href], summary, input:not([disabled])")]
+      .filter((control) => {
+        for (let parent = control.parentElement; parent && parent !== sidebar; parent = parent.parentElement) {
+          if (parent.matches("details:not([open])") && control !== parent.querySelector(":scope > summary")) return false;
+        }
+        return true;
+      });
+    const first = controls[0], last = controls[controls.length - 1];
+    if (!first) return;
+    if (event.shiftKey && (document.activeElement === first || !sidebar.contains(document.activeElement))) {
+      event.preventDefault(); last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !sidebar.contains(document.activeElement))) {
+      event.preventDefault(); first.focus();
+    }
   });
 
   function addTopic(parent, topic) {

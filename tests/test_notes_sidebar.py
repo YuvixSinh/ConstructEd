@@ -10,6 +10,7 @@ def test_notes_sidebar_has_a_global_toggle_and_close_control():
     assert ids["notes-sidebar"][0] == "aside"
     assert ids["notes-sidebar"][1]["aria-labelledby"] == "notes-title"
     assert ids["notes-close"][0] == "button"
+    assert ids["notes-backdrop"][1]["aria-hidden"] == "true"
     assert "meet-beliefs" not in ids
 
 

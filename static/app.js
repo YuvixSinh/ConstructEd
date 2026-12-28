@@ -200,6 +200,9 @@ function showHistoryBrain() {
 async function loadLeaderboard() {
   const mine = ++leaderboardRun;
   const list = $("leaderboard-list"), status = $("leaderboard-status");
+  list.replaceChildren();
+  list.setAttribute("aria-busy", "true");
+  status.textContent = "Loading scores…";
   try {
     const level = $("leaderboard-level").value;
     const data = await api("/leaderboard" + (level ? `?${new URLSearchParams({ level })}` : ""));
@@ -208,6 +211,7 @@ async function loadLeaderboard() {
     renderLeaderboard(entries, subjectName, levelName);
     status.textContent = entries.length ? "" : level ? "No completed checks at this level yet." : "No completed knowledge checks yet.";
   } catch { if (mine === leaderboardRun) status.textContent = "Leaderboard unavailable right now."; }
+  finally { if (mine === leaderboardRun) list.setAttribute("aria-busy", "false"); }
 }
 function acceptSession(next) {
   session = next;
@@ -742,13 +746,6 @@ $("again").addEventListener("click", leave);
 $("close-lesson").addEventListener("click", closeLesson);
 $("history-back").addEventListener("click", leave);
 $("home").addEventListener("click", () => session?.brain_id ? closeLesson() : leave());
-window.addEventListener("pagehide", (event) => {
-  if (event.persisted || !session?.brain_id) return;
-  const url = `/api/brains/${encodeURIComponent(session.brain_id)}/close${profileQuery()}`;
-  if (!navigator.sendBeacon(url, new Blob(["{}"], { type: "application/json" }))) {
-    fetch(url, { method: "POST", keepalive: true }).catch(() => {});
-  }
-});
 api("/health").then((h) => {
   if (h.live) return;
   $("live-off").hidden = false;
