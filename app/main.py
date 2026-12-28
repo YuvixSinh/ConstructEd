@@ -25,7 +25,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from . import brains, curriculum, engine, views
+from . import brains, curriculum, engine, memory, views
 from .llm import LLM, LLMError, Spend
 from .models import Level, Session, Subject, TeachingMinutes
 
@@ -43,6 +43,7 @@ app = FastAPI(title="Got It!", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.include_router(curriculum.router)
 app.include_router(brains.router)
+app.include_router(memory.router)
 llm = LLM(Spend("live", float(os.getenv("LIVE_BUDGET_USD", "2.50")), str(ROOT / ".spend.json")))
 sessions: dict[str, tuple[Session, threading.Lock]] = {}
 hits: dict[str, deque] = defaultdict(deque)
@@ -87,7 +88,9 @@ def limit(request: Request, kind: str, most: int, seconds: int, message: str) ->
 def find(sid: str) -> tuple[Session, threading.Lock]:
     if sid not in sessions:
         raise HTTPException(404, "This session has expired. Please start again.")
-    return sessions[sid]
+    s, lock = sessions[sid]
+    s.bot_name = memory.ensure_bot(s.profile_id, s.bot_name)["bot_name"]
+    return s, lock
 
 
 def retire_brain(brain_id: str) -> None:
@@ -171,9 +174,18 @@ def create(body: NewSession, request: Request, tasks: BackgroundTasks):
     with profile_lock:
         if len(sessions) >= MAX_SESSIONS:
             raise HTTPException(503, "Pip has too many teachers right now. Please try again soon.")
+        subject = body.subject or "other"
+        match = curriculum.lookup(topic, subject, body.level)
+        if match:
+            subject = match["subject"]
+        bot = memory.ensure_bot(profile_id, body.bot_name)
         retire_profile(profile_id)
-        s = Session(topic=topic, profile_id=profile_id, bot_name=body.bot_name, level=body.level,
-                    subject=body.subject or "other", teaching_minutes=body.teaching_minutes)
+        restored = memory.restore(bot["bot_id"], match["topic"] if match else topic, subject, body.level)
+        notebook = restored["notebook"] if restored else []
+        messages = restored["messages"] if restored else []
+        s = Session(topic=topic, profile_id=profile_id, bot_id=bot["bot_id"], bot_name=bot["bot_name"], level=body.level,
+                    subject=subject, teaching_minutes=body.teaching_minutes, notebook=notebook, messages=messages,
+                    round_start_messages=len(messages))
         sessions[s.id] = (s, threading.Lock())
         brains.save(s)
         tasks.add_task(run_step, s, "preparing", engine.prepare)
@@ -219,7 +231,10 @@ def message(sid: str, body: NewMessage, request: Request):
         image = read_png(body.drawing_png) if body.drawing_png else None
         if not text and not image:
             raise HTTPException(400, "Type something or draw a picture first.")
-        engine.teach(llm, s, text, image)
+        topic = s.exam.curriculum.topic if s.exam and s.exam.curriculum else s.topic
+        recalled = memory.recall(s.bot_id, topic, s.subject, s.level)
+        engine.teach(llm, s, text, image, recalled=recalled)
+        memory.remember(s)
         brains.save(s)
         return views.public(s)
     except LLMError as e:

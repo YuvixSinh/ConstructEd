@@ -119,36 +119,39 @@ def sit_exam(llm, exam: Exam, notebook: list[Belief], final: bool, bot_name: str
 # ---------- session steps ----------
 def prepare(llm, s: Session) -> None:
     if s.exam is None:
-        s.exam, s.notebook = write_exam(llm, s.topic, s.level, s.subject)
+        s.exam, _ = write_exam(llm, s.topic, s.level, s.subject)
     if s.exam.curriculum:
         s.subject = s.exam.curriculum.subject
     s.before = sit_exam(llm, s.exam, s.notebook, final=False, bot_name=s.bot_name)
     s.state = "teaching"
 
 
-def teach(llm, s: Session, text: str, image: str | None = None) -> Message:
+def teach(llm, s: Session, text: str, image: str | None = None, recalled: list[dict] | None = None) -> Message:
     """One teaching turn: update the notebook, then let Pip reply."""
     mid = f"m{len(s.messages) + 1}"
     last = next((m.text for m in reversed(s.messages) if m.role == "pip"), "")
     out = llm.call("updater", prompts.UPDATER, "\n".join([
         block("notebook", notebook_view(s.notebook)), block("pips_last_message", last),
+        block("recalled_context", recalled or []),
         block("teacher_message", text or "(no text, only a drawing)"),
     ]), UpdaterOut, image=image)
 
     draft = s.model_copy(deep=True)  # commit only if Pip's reply also succeeds
     changes = guards.apply_changes(draft, out, mid, text, bool(image))
-    msg = Message(id=mid, role="teacher", text=text, has_drawing=bool(image),
+    msg = Message(id=mid, lesson_id=s.brain_id, role="teacher", text=text, has_drawing=bool(image),
                   drawing_png=image, drawing_description=out.drawing_description if image else None)
     draft.messages.append(msg)
     reply = llm.call("chat", prompts.CHAT.replace("Pip", s.bot_name), "\n".join([
         block("topic", s.topic), block("focus", s.exam.focus if s.exam and s.exam.focus else s.topic),
         block("subject", s.subject), block("study_level", LEVEL_GUIDANCE[s.level]),
+        block("recalled_context", recalled or []),
         block("notebook", notebook_view(draft.notebook)),
         block("just_changed", [{"change": c.op, "before": c.before, "after": c.after} for c in changes] or "nothing"),
         block("conversation", [{"from": m.role, "text": m.text, **({"drawing_shows": m.drawing_description} if m.has_drawing else {})}
                                for m in draft.messages[-12:]]),
     ]), ChatOut)
-    pip = Message(id=f"m{len(draft.messages) + 1}", role="pip", text=reply.reply, face=guards.face_for(changes))
+    pip = Message(id=f"m{len(draft.messages) + 1}", lesson_id=s.brain_id, role="pip", text=reply.reply,
+                  face=guards.face_for(changes))
     s.notebook, s.rejected_changes = draft.notebook, draft.rejected_changes
     s.messages = draft.messages + [pip]
     return pip

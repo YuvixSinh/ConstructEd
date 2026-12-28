@@ -20,21 +20,23 @@ def brain(s: Session) -> list[dict]:
 
 def public(s: Session) -> dict:
     """Before the results: never the exam, the answers, or anything about the misconception."""
-    turns = sum(m.role == "teacher" for m in s.messages)
+    current = s.messages[s.round_start_messages:]
+    turns = sum(m.role == "teacher" for m in current)
     return {
-        "id": s.id, "brain_id": s.brain_id, "mode": s.mode, "state": s.state, "topic": s.topic,
+        "id": s.id, "brain_id": s.brain_id, "bot_id": s.bot_id, "round_start_messages": s.round_start_messages,
+        "mode": s.mode, "state": s.state, "topic": s.topic,
         "error": s.error, "failed_step": s.failed_step,
         "bot_name": s.bot_name, "level": s.level, "subject": s.subject,
         "teaching_minutes": s.teaching_minutes, "teaching_started_at": s.teaching_started_at,
         "teaching_deadline": s.teaching_deadline, "server_time": time.time(),
         "focus": (s.exam.focus or s.exam.topic) if s.exam else None,
         "curriculum": s.exam.curriculum.model_dump() if s.exam and s.exam.curriculum else None,
-        "beliefs": [],  # New learners start without topic knowledge.
+        "beliefs": [b.text for b in s.before.notebook if b.status == "active"] if s.before else [],
         "before": {"score": s.before.score, "total": len(s.before.marks)} if s.before else None,
         "covers": s.exam.covers if s.before else [],
         "brain": brain(s),
         "messages": [{"id": m.id, "role": m.role, "text": m.text.replace("Pip", s.bot_name) if m.role == "pip" else m.text, "has_drawing": m.has_drawing, "face": m.face}
-                     for m in s.messages],
+                     for m in current],
         "turns_left": MAX_TURNS - turns,
     }
 
@@ -46,12 +48,15 @@ def _source(b: Belief, s: Session) -> dict:
     m = next(m for m in s.messages if m.id == b.source_message_id)
     made = next((h for h in b.history if h.op in ("add", "replace")), None)
     by_drawing = bool(made and made.from_drawing)
+    lesson_id = m.lesson_id or s.brain_id
     return {"kind": "drawing" if by_drawing else "message", "message_id": m.id, "number": _number(m.id, s),
+            "previous": lesson_id != s.brain_id, "lesson_id": lesson_id,
             "quote": made.quote if made else m.text}
 
 
 def _number(message_id: str, s: Session) -> int:
-    return [m.id for m in s.messages if m.role == "teacher"].index(message_id) + 1
+    message = next(m for m in s.messages if m.id == message_id)
+    return [m.id for m in s.messages if m.role == "teacher" and m.lesson_id == message.lesson_id].index(message_id) + 1
 
 
 def results(s: Session) -> dict:
@@ -72,7 +77,7 @@ def results(s: Session) -> dict:
                       "beliefs": [{"text": now[i].text, "source": _source(now[i], s)} for i in m.cited_belief_ids]},
         })
     lessons = []
-    for m in (m for m in s.messages if m.role == "teacher"):
+    for m in (m for m in s.messages[s.round_start_messages:] if m.role == "teacher"):
         seen, changes = set(), []
         for b in s.notebook:
             for h in b.history:
@@ -83,7 +88,7 @@ def results(s: Session) -> dict:
         lessons.append({"id": m.id, "number": _number(m.id, s), "text": m.text, "has_drawing": m.has_drawing,
                         "drawing_png": m.drawing_png, "drawing_description": m.drawing_description, "changes": changes})
     return {
-        "mode": s.mode, "topic": s.topic, "bot_name": s.bot_name, "level": s.level, "subject": s.subject,
+        "mode": s.mode, "topic": s.topic, "bot_id": s.bot_id, "bot_name": s.bot_name, "level": s.level, "subject": s.subject,
         "focus": s.exam.focus or s.exam.topic, "curriculum": s.exam.curriculum.model_dump() if s.exam.curriculum else None,
         "total": len(s.after.marks), "before": s.before.score, "after": s.after.score,
         "questions": questions, "lessons": lessons,

@@ -37,6 +37,12 @@ def connect() -> sqlite3.Connection:
 
 def save(s: Session) -> None:
     """Save actual session progress and publish completed knowledge checks."""
+    from . import memory
+
+    with closing(memory.connect()) as db:
+        bot = db.execute("SELECT bot_id, bot_name FROM bots WHERE profile_id=?", (s.profile_id,)).fetchone()
+    if bot:
+        s.bot_id, s.bot_name = bot["bot_id"], bot["bot_name"]
     now = time.time()
     with closing(connect()) as db, db:
         db.execute("""
@@ -125,9 +131,16 @@ def close(brain_id: str, profile_id: str):
 
 @router.get("/api/leaderboard")
 def leaderboard():
+    from . import memory
+
     with closing(connect()) as db:
         rows = db.execute("""
-            SELECT bot_name, topic, level, score, total, updated_at FROM leaderboard
+            SELECT profile_id, bot_name, topic, level, score, total, updated_at FROM leaderboard
             ORDER BY (1.0 * score / NULLIF(total, 0)) DESC, updated_at DESC LIMIT 50
         """).fetchall()
-    return {"entries": [dict(row) for row in rows]}
+    entries = []
+    for row in rows:
+        bot = memory.ensure_bot(row["profile_id"], row["bot_name"])
+        entries.append({**{k: row[k] for k in ("topic", "level", "score", "total", "updated_at")},
+                        "bot_id": bot["bot_id"], "bot_name": bot["bot_name"]})
+    return {"entries": entries}

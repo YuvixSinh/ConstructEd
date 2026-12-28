@@ -66,6 +66,7 @@ class Exam(BaseModel):
 
 class Message(BaseModel):
     id: str
+    lesson_id: str | None = None
     role: Literal["teacher", "pip"]
     text: str
     has_drawing: bool = False
@@ -106,7 +107,9 @@ class Sitting(BaseModel):
 class Session(BaseModel):
     id: str = Field(default_factory=lambda: uuid.uuid4().hex)
     brain_id: str = Field(default_factory=lambda: uuid.uuid4().hex)
+    bot_id: str = Field(default_factory=lambda: uuid.uuid4().hex)
     profile_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    round_start_messages: int = 0
     created: float = Field(default_factory=time.time)
     mode: Literal["live"] = "live"
     state: Literal["preparing", "teaching", "examining", "results", "error"] = "preparing"
