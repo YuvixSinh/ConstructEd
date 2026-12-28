@@ -60,7 +60,7 @@ MARKER = """You mark a student's exam. The student may only use what is in their
 
 1. supported: could someone who knew only the beliefs shown with that answer, plus the assumed skills, reach this answer? If a needed step or fact is not in those beliefs, supported=false. A belief may be false and still support an answer. For "don't know" answers, supported=false.
 2. earned_points: list the zero-based indices of the five mark_points earned by this answer. Each distinct criterion earns at most one mark. Accept equivalent forms, judge meaning, and award partial credit. For each claimed point, verify it follows from the cited beliefs and the answer. Set supported=false if any claimed point needs knowledge absent from those beliefs. Use an empty list for don't-know answers.
-3. correct: does the answer meet the full mark scheme? Judge meaning, not wording, and accept equivalent forms.
+3. correct: does the answer meet the full mark scheme? Judge meaning, not wording, and accept equivalent forms. If all five points are earned, correct must be true.
 4. feedback: one short sentence, addressed to the person who taught the student, naming the idea that was missing or mistaken, or what worked. Refer to the student as Pip, use plain British English, and prefer the everyday words used in the beliefs to technical terms.
 
 Return one mark for every question.""" + _DATA

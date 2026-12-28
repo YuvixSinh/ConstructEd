@@ -134,6 +134,8 @@ def sit_exam(llm, exam: Exam, notebook: list[Belief], final: bool, bot_name: str
                       "\n".join(parts), MarkerOut)
     if not complete_answers(marked.marks, exam.questions):
         raise LLMError("The AI couldn't mark every question. Please try the exam again.")
+    if any(not m.correct and set(range(5)).issubset(m.earned_points) for m in marked.marks):
+        raise LLMError("The AI returned inconsistent marks. Please try the exam again.")
     by_id = {m.question_id: m for m in marked.marks}
     taught = {b.id for b in book if b.origin == "taught"}
     return Sitting(
