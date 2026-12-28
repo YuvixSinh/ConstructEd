@@ -1,0 +1,70 @@
+/* Motion is restrained and never carries information on its own. */
+@keyframes panel-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes processing-glow {
+  0%, 100% { opacity: .35; }
+  50% { opacity: .75; }
+}
+@keyframes clock-attention {
+  0%, 100% { box-shadow: 0 0 0 0 #d9770620; }
+  50% { box-shadow: 0 0 0 5px #d9770615; }
+}
+@keyframes brain-arrive {
+  from { opacity: .55; }
+  to { opacity: 1; }
+}
+button, select, input, textarea, summary, a {
+  transition: background-color .18s ease, border-color .18s ease,
+    box-shadow .18s ease, color .18s ease, transform .18s ease;
+}
+button:not(:disabled):active { transform: scale(.98); }
+button:focus-visible, select:focus-visible, input:focus-visible,
+textarea:focus-visible, summary:focus-visible, a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled):hover { transform: translateY(-1px); }
+  .primary:not(:disabled):hover { box-shadow: 0 7px 18px #4f46e538; }
+  .saved-brain-row:hover { background: #4f46e507; }
+}
+.screen:not([hidden]) .card, .screen:not([hidden]) .panel {
+  animation: panel-arrive .35s ease both;
+}
+.brain-stage canvas, .brain-figure canvas { animation: brain-arrive .45s ease both; }
+.work[aria-busy="true"] .pip-bar { position: relative; overflow: hidden; }
+.work[aria-busy="true"] .pip-bar::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: processing-glow 1.4s ease-in-out infinite;
+}
+.teaching-clock[data-state="ending"] {
+  color: #854d0e;
+  border-color: #d6a33d;
+  background: #fffbeb;
+  animation: clock-attention 2.2s ease-in-out infinite;
+}
+.teaching-clock[data-state="expired"] {
+  color: #7f1d1d;
+  border-color: #e1a6a6;
+  background: #fff1f1;
+}
+.teaching-clock[data-state="ending"] strong,
+.teaching-clock[data-state="expired"] strong { color: inherit; }
+.time-status:empty { display: block; margin: 0; }
+.topic-history-group { padding: 12px 0; border-top: 1px solid var(--line); }
+.topic-history-group h3 { margin: 0; color: var(--accent-dark); }
+.profile-note { color: var(--soft); font-size: .8rem; margin: 5px 0 0; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

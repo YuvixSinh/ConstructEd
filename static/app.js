@@ -17,6 +17,8 @@ let clockOffset = 0, clockInterval = null, warned = false, expiredAnnounced = fa
 let curriculumRun = 0, suggestions = [];
 let savedBrainsRun = 0;
 let historySnapshot = null;
+let profileReady = false, profileName = null, profileGraph = null, profileTopics = [];
+let profileFetchRun = 0, profileLoad = null, lastProfileRefresh = "";
 function browserProfileId() {
   let id;
   try { id = localStorage.getItem("gotit-profile"); } catch { /* Storage is optional. */ }
@@ -35,6 +37,83 @@ function browserProfileId() {
 }
 const profileId = browserProfileId();
 const profileQuery = () => "?" + new URLSearchParams({ profile_id: profileId });
+const botProfilePath = () => `/profiles/${encodeURIComponent(profileId)}/bot`;
+function lockBotName(name) {
+  if (!name) return;
+  profileName = name;
+  $("bot-name").value = name;
+  $("bot-name").readOnly = true;
+  $("bot-name-note").hidden = false;
+  $("setup-description").textContent = `Choose the next topic to teach ${name}.`;
+}
+function applyBotProfile(data) {
+  lockBotName(data.bot_name);
+  if (!data.graph) return;
+  const filter = $("brain-topic-filter");
+  const selected = filter.value === "" ? null : profileTopics[Number(filter.value)];
+  profileGraph = data.graph;
+  profileTopics = Array.isArray(data.topics) ? data.topics : [];
+  const first = el("option", "", "All topics"); first.value = "";
+  filter.replaceChildren(first, ...profileTopics.map((topic, index) => {
+    const option = el("option", "", `${topic.topic} · ${subjectName(topic.subject)} · ${levelName(topic.level)}`);
+    option.value = String(index); return option;
+  }));
+  const index = selected ? profileTopics.findIndex((topic) => topic.topic === selected.topic &&
+    topic.subject === selected.subject && topic.level === selected.level) : -1;
+  if (index >= 0) filter.value = String(index);
+  $("brain-filter").hidden = !profileTopics.length;
+  $("profile-ideas").hidden = !profileGraph.nodes?.length;
+  $("profile-summary").textContent = `${profileName} has ${profileGraph.nodes?.length || 0} ideas across ${profileTopics.length} topics.`;
+  updateProfileView();
+}
+async function loadBotProfile() {
+  const mine = ++profileFetchRun;
+  try {
+    const data = await api(botProfilePath());
+    if (mine === profileFetchRun) { profileReady = true; applyBotProfile(data); }
+    return data;
+  } catch (e) {
+    if (e.status === 404) { if (mine === profileFetchRun) profileReady = true; return null; }
+    throw e;
+  }
+}
+async function ensureBot(name) {
+  if (!profileReady && profileLoad) await profileLoad;
+  if (!profileReady) await loadBotProfile();
+  if (!profileName) {
+    const data = await api(botProfilePath(), { bot_name: name });
+    profileReady = true;
+    applyBotProfile(data);
+    if (!profileName) throw new Error("The bot could not be created. Please try again.");
+    await loadBotProfile();
+  }
+  return profileName;
+}
+function currentProfileGraph() {
+  if (!profileGraph) return null;
+  const value = $("brain-topic-filter").value;
+  const topic = value === "" ? null : profileTopics[Number(value)];
+  if (!topic) return profileGraph;
+  return graphForTopic(topic.topic, topic.subject, topic.level);
+}
+function graphForTopic(topic, subject, level) {
+  if (!profileGraph) return null;
+  const nodes = (profileGraph.nodes || []).filter((node) => node.topic === topic &&
+    (!node.subject || node.subject === subject) && (!node.level || node.level === level));
+  const ids = new Set(nodes.map((node) => String(node.id)));
+  return { nodes, edges: (profileGraph.edges || []).filter((edge) => ids.has(String(edge.source)) && ids.has(String(edge.target))) };
+}
+function updateProfileView() {
+  const graph = currentProfileGraph();
+  if (!graph) return;
+  const nodes = graph.nodes || [], edges = graph.edges || [];
+  $("brain-hero-label").textContent = `${profileName || "Your bot"}'s brain`;
+  $("brain-hero-caption").textContent = `${nodes.length} ideas · ${edges.length} links`;
+  $("profile-idea-list").replaceChildren(...nodes.map((node) => el("li", "", `${node.text} · ${node.topic}`)));
+  if (!session && !historySnapshot) showHeroBrain();
+  else if (historySnapshot) showHistoryBrain();
+  else if (session && (!$("screen-teach").hidden || !$("screen-results").hidden)) placeBrain();
+}
 async function loadSavedBrains() {
   const mine = ++savedBrainsRun, region = $("saved-brains"), list = $("saved-brain-list");
   region.hidden = false;
@@ -43,7 +122,18 @@ async function loadSavedBrains() {
     const data = await api(`/profiles/${encodeURIComponent(profileId)}/history`);
     if (mine !== savedBrainsRun) return;
     const entries = Array.isArray(data.brains) ? data.brains : [];
-    list.replaceChildren(...(entries.length ? entries.map(savedBrainRow) : [el("p", "small", "No saved brains yet. Start a lesson to create one.")]));
+    if (!entries.length) { list.replaceChildren(el("p", "small", "No lessons yet. Start a lesson to teach your bot.")); return; }
+    const groups = new Map();
+    for (const entry of entries) {
+      const key = `${entry.topic}\n${entry.subject}\n${entry.level}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(entry);
+    }
+    list.replaceChildren(...[...groups.values()].map((lessons) => {
+      const group = el("section", "topic-history-group"), topic = lessons[0];
+      group.append(el("h3", "", topic.topic), el("p", "small", `${subjectName(topic.subject)} · ${levelName(topic.level)} · ${lessons.length} ${lessons.length === 1 ? "lesson" : "lessons"}`), ...lessons.map(savedBrainRow));
+      return group;
+    }));
   } catch { if (mine === savedBrainsRun) list.replaceChildren(el("p", "small", "Learning history could not be loaded. Refresh to try again.")); }
 }
 function savedBrainRow(data) {
@@ -51,7 +141,7 @@ function savedBrainRow(data) {
   info.append(el("strong", "", data.focus || data.topic));
   const score = data.score != null && data.total ? ` · ${data.score}/${data.total}` : "";
   info.append(el("p", "small", `${data.bot_name} · ${subjectName(data.subject)} · ${levelName(data.level)}${score}`));
-  const view = el("button", "secondary", "View brain");
+  const view = el("button", "secondary", "View lesson");
   view.type = "button";
   view.onclick = () => viewHistory(data);
   actions.append(view);
@@ -110,7 +200,12 @@ function renderHistoryResults(results) {
   }
 }
 function showHistoryBrain() {
-  if (brain && historySnapshot?.brain) brain.show($("brain-history"), historySnapshot.brain);
+  if (!brain || !historySnapshot) return;
+  const graph = graphForTopic(historySnapshot.curriculum?.topic || historySnapshot.topic, historySnapshot.subject, historySnapshot.level);
+  if (graph) {
+    brain.showGraph($("brain-history"), graph);
+    $("history-caption").textContent = `Current topic brain for ${historySnapshot.bot_name}: ${graph.nodes.length} ideas and ${graph.edges.length} links. The teaching record below is read-only.`;
+  } else if (historySnapshot.brain) brain.show($("brain-history"), historySnapshot.brain);
 }
 async function loadLeaderboard() {
   const list = $("leaderboard-list"), status = $("leaderboard-status");
@@ -155,6 +250,12 @@ function chooseSuggestion() {
 function acceptSession(next) {
   session = next;
   if (Number.isFinite(next.server_time)) clockOffset = next.server_time * 1000 - Date.now();
+  if (next.bot_name) lockBotName(next.bot_name);
+  const stamp = `${next.bot_id}|${next.state}|${next.messages?.length}|${next.round_start_turns}`;
+  if (next.bot_id && stamp !== lastProfileRefresh) {
+    lastProfileRefresh = stamp;
+    loadBotProfile().catch(() => { lastProfileRefresh = ""; });
+  }
 }
 function secondsLeft() {
   if (session?.teaching_deadline == null) return null;
@@ -167,6 +268,7 @@ function updateClock() {
   if (left === null) return;
   const minutes = Math.floor(left / 60), seconds = left % 60;
   $("teaching-countdown").textContent = `${minutes}:${String(seconds).padStart(2, "0")}`;
+  $("teaching-clock").dataset.state = left === 0 ? "expired" : left <= 60 ? "ending" : "active";
   if (left === 0 && !expiredAnnounced) {
     expiredAnnounced = true;
     $("teaching-time-status").textContent = "Teaching time has ended. Start the knowledge check to see what your bot learned.";
@@ -210,7 +312,9 @@ function updateNames() {
 function showHeroBrain() {
   if (!brain) return;
   const host = $("brain-hero");
-  brain.show(host, [1, 2, 3, 4, 5].map((n) => ({ id: "b" + n, kind: "idea" })));
+  const graph = currentProfileGraph();
+  if (graph) brain.showGraph(host, graph);
+  else brain.show(host, [1, 2, 3, 4, 5].map((n) => ({ id: "b" + n, kind: "idea" })));
   host.classList.add("has-brain");
 }
 function lessonOptions() {
@@ -267,6 +371,7 @@ async function begin(body) {
   busy = true;
   showError();
   try {
+    options.bot_name = await ensureBot(options.bot_name);
     acceptSession(await api("/sessions", { ...options, ...body }));
     updateNames();
     remember(session.id);
@@ -314,6 +419,9 @@ async function waitForLesson() {
   $("meet-ready").hidden = false;
   $("meet-topic").textContent = lessonFocus();
   $("meet-beliefs").replaceChildren(...session.beliefs.map((b) => el("li", "", `“${b}”`)));
+  $("meet-notebook-hint").textContent = session.beliefs.length
+    ? `${botName()} remembers these ideas from earlier lessons. Build on them or clarify them in this lesson.`
+    : `${botName()} starts with an empty notebook for this topic. Teach the ideas and examples it will use in the knowledge check.`;
   const outline = () => session.covers.map((c) => el("li", "", c));
   $("meet-covers").replaceChildren(...outline());
   const curriculum = session.curriculum;
@@ -340,9 +448,13 @@ function brainWords() {
 function placeBrain() {
   if (!session?.brain) return;
   const results = session.state === "results";
-  $("brain-text").textContent = brainWords();
-  $("brain-caption").textContent = `${botName()}'s brain after your lesson: ${brainWords().toLowerCase()}. Connections show how much the bot took in, not whether it's right.`;
-  brain?.show($(results ? "brain-results" : "brain-teach"), session.brain);
+  const host = $(results ? "brain-results" : "brain-teach");
+  const graph = graphForTopic(session.curriculum?.topic || session.topic, session.subject, session.level);
+  const words = graph ? `${graph.nodes.length} ideas · ${graph.edges.length} links` : brainWords();
+  $("brain-text").textContent = words;
+  $("brain-caption").textContent = `${botName()}'s topic brain: ${words.toLowerCase()}. Connections show links between taught ideas.`;
+  if (graph) brain?.showGraph(host, graph);
+  else brain?.show(host, session.brain);
 }
 
 // ---------- teach ----------
@@ -489,6 +601,7 @@ async function finishExam() {
   showResults(await api(`/sessions/${session.id}/results`));
 }
 function source(s) {
+  if (s.previous) return "From an earlier lesson";
   if (s.kind === "starting") return botName() + " thought this before your lesson";
   return s.kind === "drawing" ? `From your drawing (message ${s.number})` : `From your message ${s.number}`;
 }
@@ -642,6 +755,7 @@ $("bot-name").addEventListener("input", () => $("bot-name").setCustomValidity(""
 $("subject").addEventListener("change", loadSuggestions);
 $("level").addEventListener("change", loadSuggestions);
 $("topic-suggestion").addEventListener("change", chooseSuggestion);
+$("brain-topic-filter").addEventListener("change", updateProfileView);
 $("topic").addEventListener("input", () => {
   const value = $("topic-suggestion").value;
   const selected = value === "" ? null : suggestions[Number(value)];
@@ -681,6 +795,7 @@ api("/health").then((h) => {
   for (const n of $("topic-form").querySelectorAll('button[type="submit"]')) n.disabled = true;
 }).catch(() => {});
 resume();
+profileLoad = loadBotProfile().catch(() => { profileLoad = null; });
 loadSuggestions();
 loadSavedBrains();
 loadLeaderboard();

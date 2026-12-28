@@ -8,6 +8,7 @@
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/landing.css">
+<link rel="stylesheet" href="/static/motion.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -38,15 +39,16 @@
             <g fill="#fff" stroke="#4f46e5" stroke-width="3"><circle cx="92" cy="81" r="5"/><circle cx="114" cy="100" r="5"/><circle cx="138" cy="92" r="5"/><circle cx="196" cy="105" r="5"/><circle cx="235" cy="102" r="5"/><circle cx="187" cy="69" r="5"/></g>
           </svg>
         </div>
-        <figcaption><span class="art-dot"></span> Learning visualisation <span class="art-caption">Illustrative preview</span></figcaption>
+        <figcaption><span class="art-dot"></span> <span id="brain-hero-label">Learning visualisation</span> <span class="art-caption" id="brain-hero-caption">Illustrative preview</span></figcaption>
+        <div class="brain-filter" id="brain-filter" hidden><label for="brain-topic-filter">Brain view</label><select id="brain-topic-filter"><option value="">All topics</option></select></div>
       </figure>
     </div>
     <div class="landing-grid">
       <div>
         <form id="topic-form" class="card setup-card">
-          <div class="section-heading"><span class="section-number">01</span><div><h2>Set up your lesson</h2><p class="small">Choose your learner and what to teach.</p></div></div>
+          <div class="section-heading"><span class="section-number">01</span><div><h2>Set up your lesson</h2><p class="small" id="setup-description">Name your learner and choose what to teach.</p></div></div>
           <div class="setup-fields">
-            <div><label for="bot-name">Bot name</label><input id="bot-name" name="bot_name" maxlength="24" value="Pip" autocomplete="off" required></div>
+            <div><label for="bot-name">Bot name</label><input id="bot-name" name="bot_name" maxlength="24" value="Pip" autocomplete="off" aria-describedby="bot-name-note" required><p class="profile-note" id="bot-name-note" hidden>Fixed for this bot across lessons.</p></div>
             <div><label for="subject">Subject</label><select id="subject" name="subject"><option value="maths">Maths</option><option value="science">Science</option><option value="biology">Biology</option><option value="chemistry">Chemistry</option><option value="physics">Physics</option><option value="computing">Computing</option><option value="english">English</option><option value="history">History</option><option value="geography">Geography</option><option value="other">Other</option></select></div>
             <div><label for="level">Level</label><select id="level" name="level"><option value="foundation">KS3</option><option value="standard" selected>GCSE</option><option value="challenge">A-level</option></select></div>
           </div>
@@ -54,7 +56,7 @@
           <div class="suggestion-field" id="suggestion-field" hidden><label for="topic-suggestion">Suggested topics <span class="small">(optional)</span></label><select id="topic-suggestion"><option value="">Choose a suggestion</option></select><p class="small" id="suggestion-focus" role="status"></p></div>
           <label for="topic">What do you want to teach?</label>
           <div class="row topic-row"><input id="topic" name="topic" maxlength="80" placeholder="For example, why we have seasons" autocomplete="off"><button class="primary" type="submit">Start lesson <span aria-hidden="true">→</span></button></div>
-          <p class="or">Each lesson creates a new bot.</p>
+          <p class="or">Your bot keeps what you teach across lessons.</p>
         </form>
         <p class="live-off" id="live-off" hidden>Live teaching is unavailable right now. Please check the Gemini configuration or try again later.</p>
         <p class="small privacy-note">In live lessons, your messages and drawings are sent to Gemini to create your bot's replies. Please don't include personal details.</p>
@@ -66,8 +68,9 @@
       </aside>
     </div>
     <section class="card saved-brains" id="saved-brains" aria-labelledby="saved-brains-title" hidden>
-      <h2 id="saved-brains-title">Learning history</h2>
-      <p class="small">Explore your saved brains and their knowledge checks.</p>
+      <h2 id="saved-brains-title">Your bot's learning</h2>
+      <p class="small" id="profile-summary">Explore what your bot has learned by topic.</p>
+      <details class="outline" id="profile-ideas" hidden><summary>Ideas in the brain view</summary><ul id="profile-idea-list"></ul></details>
       <div id="saved-brain-list" aria-live="polite"></div>
     </section>
   </section>
@@ -99,7 +102,7 @@
       <div class="card">
         <h2>Starting notebook</h2>
         <ul id="meet-beliefs" class="plain"></ul>
-        <p class="hint"><span data-bot-name>Pip</span> starts with an empty topic notebook. Teach the ideas and examples it will use in the knowledge check.</p>
+        <p class="hint" id="meet-notebook-hint"></p>
       </div>
       <div class="card score-card">
         <p><span data-bot-name>Pip</span> has just sat a short exam, before any teaching.</p>
@@ -130,7 +133,7 @@
         <details class="outline"><summary>What's on the exam?</summary><ul id="teach-covers" class="covers"></ul></details>
       </div>
       <div class="teaching-actions">
-        <div class="teaching-clock"><span>Teaching time left</span><strong id="teaching-countdown" role="timer" aria-live="off" aria-label="Teaching time left">10:00</strong></div>
+        <div class="teaching-clock" id="teaching-clock" data-state="active"><span>Teaching time left</span><strong id="teaching-countdown" role="timer" aria-live="off" aria-label="Teaching time left">10:00</strong></div>
         <button type="button" class="primary" id="ready">Ready for the exam</button>
         <button type="button" class="secondary" id="close-lesson">Save &amp; close</button>
       </div>

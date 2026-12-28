@@ -93,6 +93,46 @@ export function createBrain() {
     return m;
   });
   const wires = new Map(); // "from-to" -> wire
+  const graphBody = new THREE.Group();
+  graphBody.visible = false;
+  body.add(graphBody);
+  let graphNodes = [], graphSignature = "";
+  function graphPosition(id) {
+    let seed = 2166136261;
+    for (const char of String(id)) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619) >>> 0;
+    const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    const direction = new THREE.Vector3(random() * 2 - 1, random() * 1.6 - .6, random() * 2 - 1).normalize();
+    return cortex(direction)[0].multiplyScalar(.64 + random() * .28);
+  }
+  function renderGraph(graph) {
+    const signature = JSON.stringify(graph);
+    if (signature === graphSignature) return;
+    graphSignature = signature;
+    for (const child of [...graphBody.children]) {
+      graphBody.remove(child);
+      if (child.geometry !== dot) child.geometry.dispose();
+      child.material.dispose();
+    }
+    graphNodes = [];
+    const positions = new Map();
+    for (const item of graph.nodes || []) {
+      const position = graphPosition(item.id);
+      const tint = item.status === "doubted" ? DOUBT : item.status === "replaced" ? FACT : INK;
+      const mesh = new THREE.Mesh(dot, new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: .95, depthTest: false }));
+      const size = .025 + .02 * Math.max(0, Math.min(1, Number(item.activation) || 0));
+      mesh.position.copy(position); mesh.scale.setScalar(size); mesh.renderOrder = 3;
+      graphBody.add(mesh); graphNodes.push({ mesh, size }); positions.set(String(item.id), position);
+    }
+    for (const edge of graph.edges || []) {
+      const a = positions.get(String(edge.source)), b = positions.get(String(edge.target));
+      if (!a || !b || a.equals(b)) continue;
+      const middle = a.clone().add(b).multiplyScalar(.54);
+      const weight = Math.max(0, Math.min(1, Number(edge.weight) || 0));
+      const geometry = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, middle, b), 12, .004 + weight * .005, 5);
+      const material = new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: .3 + weight * .5, depthTest: false });
+      const line = new THREE.Mesh(geometry, material); line.renderOrder = 2; graphBody.add(line);
+    }
+  }
   function wire(i, j) {
     const a = spots[i], b = spots[j], mid = a.clone().add(b).multiplyScalar(.5).multiplyScalar(1.08);
     const g = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 16, .0085, 6);
@@ -135,6 +175,9 @@ export function createBrain() {
       const beat = u.goal > .02 && !still.matches ? 1 + .1 * Math.sin(now / 420 + i) : 1;
       c.scale.setScalar(u.size * beat); c.material.color.lerp(u.tint, k); c.material.opacity += (u.fade - c.material.opacity) * k;
     });
+    if (graphBody.visible && !still.matches) graphNodes.forEach(({ mesh, size }, i) => {
+      mesh.scale.setScalar(size * (1 + .05 * Math.sin(now / 550 + i)));
+    });
     for (const [key, w] of wires) {
       const u = w.userData;
       u.grown = still.matches ? u.goal : u.grown + Math.sign(u.goal - u.grown) * Math.min(Math.abs(u.goal - u.grown), dt * .9);
@@ -159,10 +202,22 @@ export function createBrain() {
   node.addEventListener("pointermove", (e) => { if (drag !== null) { turn += (e.clientX - drag) * .012; drag = e.clientX; draw(); } });
   for (const end of ["pointerup", "pointercancel"]) node.addEventListener(end, () => { drag = null; draw(); });
 
+  function place(where) {
+    if (host !== where) { host = where; sized.disconnect(); where.append(node); sized.observe(where); fit(); }
+  }
   return {
     show(where, items) {
-      if (host !== where) { host = where; sized.disconnect(); where.append(node); sized.observe(where); fit(); }
+      place(where);
+      graphBody.visible = false;
+      cells.forEach((cell) => { cell.visible = true; });
+      for (const wire of wires.values()) wire.visible = true;
       learn(items); draw();
+    },
+    showGraph(where, graph) {
+      place(where);
+      cells.forEach((cell) => { cell.visible = false; });
+      for (const wire of wires.values()) wire.visible = false;
+      renderGraph(graph); graphBody.visible = true; draw();
     },
   };
 }
