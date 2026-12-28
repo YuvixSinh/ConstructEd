@@ -3,7 +3,7 @@ import pytest
 
 from app import engine
 from app.models import Agreement, CompareOut, DraftQuestion, ExaminerOut, SolvedAnswer, SolverOut
-from tests.test_engine import FakeLLM, QS
+from tests.test_engine import FakeLLM, QS, distinct_drafts
 
 
 def test_exam_uses_catalogue_focus_and_objectives(monkeypatch):
@@ -13,7 +13,7 @@ def test_exam_uses_catalogue_focus_and_objectives(monkeypatch):
     question = DraftQuestion(text="Differentiate x squared", is_transfer=False, correct_answer="2x",
                              mark_scheme="2x", mark_points=[f"Point {i}" for i in range(5)])
     output = ExaminerOut(suitable=True, reason="", focus="A different focus", covers=["Powers"], assumed_skills=[],
-                         questions=[question] * 10)
+                         questions=distinct_drafts(question))
     llm = FakeLLM(examiner=output, solver=SolverOut(answers=[SolvedAnswer(question_id=q, answer="2x") for q in QS]),
                   compare=CompareOut(results=[Agreement(question_id=q, agree=True, note="") for q in QS]))
     exam, _ = engine.write_exam(llm, "Differentiation", "challenge", "maths")

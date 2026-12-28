@@ -13,6 +13,11 @@ QS = [f"q{i}" for i in range(1, 11)]
 POINTS = [f"Criterion {i}" for i in range(1, 6)]
 
 
+def distinct_drafts(question):
+    return [question.model_copy(update={"text": f"{question.text} (exercise {i})"})
+            for i in range(1, 11)]
+
+
 class FakeLLM:
     """Returns queued or default replies and records exactly what each role was shown."""
 
@@ -143,7 +148,7 @@ def test_disputed_questions_are_rewritten_and_rechecked():
     good = [Agreement(question_id=q, agree=q != "q2", note="") for q in QS]
     resolved = [Agreement(question_id=q, agree=True, note="") for q in QS]
     fake = FakeLLM(
-        examiner=ExaminerOut(suitable=True, reason="", focus="x", covers=["c"], assumed_skills=[], questions=[dq] * 10),
+        examiner=ExaminerOut(suitable=True, reason="", focus="x", covers=["c"], assumed_skills=[], questions=distinct_drafts(dq)),
         solver=SolverOut(answers=[SolvedAnswer(question_id=q, answer="a") for q in QS]),
         compare=[CompareOut(results=good), CompareOut(results=resolved)],
         rewriter=RewriteOut(questions=[RewriteItem(question_id="q2", question=dq)]))
