@@ -4,8 +4,16 @@ import { closeSync, openSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import {
-  clearState, delay, isRunning, localDir, logFile, matchesHealth,
-  parsePort, readState, root, stateFile,
+  clearState,
+  delay,
+  isRunning,
+  localDir,
+  logFile,
+  matchesHealth,
+  parsePort,
+  readState,
+  root,
+  stateFile,
 } from "./launcher-state.mjs";
 import { stopProcessTree } from "./process-control.mjs";
 
@@ -15,9 +23,12 @@ const noOpen = process.argv.includes("--no-open");
 function openBrowser(port) {
   if (noOpen) return;
   const url = `http://127.0.0.1:${port}`;
-  const [command, args] = process.platform === "win32"
-    ? ["cmd.exe", ["/d", "/c", "start", "", url]]
-    : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
+  const [command, args] =
+    process.platform === "win32"
+      ? ["cmd.exe", ["/d", "/c", "start", "", url]]
+      : process.platform === "darwin"
+        ? ["open", [url]]
+        : ["xdg-open", [url]];
   const browser = spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true });
   browser.on("error", () => console.log(`Open ${url} in your browser.`));
   browser.unref();
@@ -33,7 +44,9 @@ async function start() {
       return;
     }
     if (isRunning(existing.pid)) {
-      throw new Error("The recorded app process is still running but is not responding. Check .local/teachback.log.");
+      throw new Error(
+        "The recorded app process is still running but is not responding. Check .local/teachback.log.",
+      );
     }
     await clearState();
   }
@@ -42,13 +55,17 @@ async function start() {
   await mkdir(localDir, { recursive: true });
   const log = openSync(logFile, "a");
   const instanceId = randomUUID();
-  const child = spawn(process.execPath, [next, "dev", "--webpack", "--hostname", "127.0.0.1", "--port", String(port)], {
-    cwd: root,
-    detached: true,
-    windowsHide: true,
-    stdio: ["ignore", log, log],
-    env: { ...process.env, TEACHBACK_INSTANCE_ID: instanceId },
-  });
+  const child = spawn(
+    process.execPath,
+    [next, "dev", "--webpack", "--hostname", "127.0.0.1", "--port", String(port)],
+    {
+      cwd: root,
+      detached: true,
+      windowsHide: true,
+      stdio: ["ignore", log, log],
+      env: { ...process.env, TEACHBACK_INSTANCE_ID: instanceId },
+    },
+  );
   closeSync(log);
   await new Promise((resolve, reject) => {
     child.once("spawn", resolve);
@@ -79,4 +96,7 @@ async function start() {
   throw new Error("TeachBack did not start. Check .local/teachback.log and the requested port.");
 }
 
-start().catch((error) => { console.error(error.message); process.exitCode = 1; });
+start().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

@@ -13,11 +13,16 @@ async function stop() {
     return;
   }
   if (!(await matchesHealth(state))) {
-    throw new Error("The recorded process could not be verified. Check .local/teachback.log before stopping it manually.");
+    throw new Error(
+      "The recorded process could not be verified. Check .local/teachback.log before stopping it manually.",
+    );
   }
   await stopProcessTree(state.pid);
   await clearState();
   console.log("TeachBack stopped.");
 }
 
-stop().catch((error) => { console.error(error.message); process.exitCode = 1; });
+stop().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

@@ -18,9 +18,16 @@ export function parsePort(value) {
 }
 
 export function isInstanceState(value) {
-  return !!value && Number.isSafeInteger(value.pid) && value.pid > 0
-    && Number.isInteger(value.port) && value.port > 0 && value.port <= 65535
-    && typeof value.instanceId === "string" && value.instanceId.length > 0;
+  return (
+    !!value &&
+    Number.isSafeInteger(value.pid) &&
+    value.pid > 0 &&
+    Number.isInteger(value.port) &&
+    value.port > 0 &&
+    value.port <= 65535 &&
+    typeof value.instanceId === "string" &&
+    value.instanceId.length > 0
+  );
 }
 
 export async function readState() {
@@ -30,13 +37,20 @@ export async function readState() {
     return state;
   } catch (error) {
     if (error.code === "ENOENT") return null;
-    throw new Error("Cannot read .local/instance.json. Inspect the running app before removing this file.", { cause: error });
+    throw new Error(
+      "Cannot read .local/instance.json. Inspect the running app before removing this file.",
+      { cause: error },
+    );
   }
 }
 
 export function isRunning(pid) {
-  try { process.kill(pid, 0); return true; }
-  catch (error) { return error.code === "EPERM"; }
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
 }
 
 export async function matchesHealth(state) {
@@ -46,7 +60,9 @@ export async function matchesHealth(state) {
     });
     const data = await response.json();
     return response.ok && data.instanceId === state.instanceId;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 export async function clearState() {
