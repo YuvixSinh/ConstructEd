@@ -52,3 +52,21 @@ def set_bot(profile_id: str, body: BotName):
     with closing(brains.connect()) as db, db:
         db.execute("UPDATE leaderboard SET bot_name=? WHERE profile_id=?", (body.bot_name, profile_id))
     return profile_bot(profile_id)
+
+
+@router.post("/api/profiles/{profile_id}/bot/reset")
+def reset_bot(profile_id: str):
+    from . import brains, main, memory
+
+    # Finish retiring in-flight lessons before clearing the stored notebook.
+    with main.profile_lock:
+        bot = profile_bot(profile_id)
+        main.retire_profile(profile_id)
+        bot_id = bot["bot_id"]
+        with memory._lock, closing(memory.connect()) as db, db:
+            db.execute("DELETE FROM terms WHERE bot_id=?", (bot_id,))
+            db.execute("DELETE FROM edges WHERE bot_id=?", (bot_id,))
+            db.execute("DELETE FROM nodes WHERE bot_id=?", (bot_id,))
+            db.execute("DELETE FROM topics WHERE bot_id=?", (bot_id,))
+        brains.clear_leaderboard(profile_id)
+        return profile_bot(profile_id)

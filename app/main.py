@@ -113,8 +113,10 @@ def ensure_active(s: Session) -> None:
 
 
 def tidy() -> None:
-    for sid in [k for k, (s, _) in list(sessions.items()) if s.created < time.time() - SESSION_LIFE]:
-        sessions.pop(sid, None)
+    for s, _ in list(sessions.values()):
+        if s.created < time.time() - SESSION_LIFE:
+            retire_brain(s.brain_id)
+            brains.mark_closed(s.brain_id)
     with hits_lock:
         for key in [k for k, q in hits.items() if not q or q[-1] < time.time() - 3600]:
             del hits[key]

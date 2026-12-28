@@ -78,6 +78,12 @@ def mark_closed(brain_id: str) -> None:
     with closing(connect()) as db, db:
         db.execute("UPDATE brains SET closed=1 WHERE id=?", (brain_id,))
 
+
+def clear_leaderboard(profile_id: str) -> None:
+    with closing(connect()) as db, db:
+        db.execute("DELETE FROM leaderboard WHERE profile_id=?", (profile_id,))
+
+
 def summary(s: Session, updated_at: float, closed: bool) -> dict:
     return {
         "brain_id": s.brain_id, "bot_name": s.bot_name, "topic": s.topic,
