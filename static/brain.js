@@ -1,5 +1,6 @@
 // Pip's brain in 3D. Ideas with a reason light up connected neurons; bare facts light up one lone neuron.
 import * as THREE from "./vendor/three.module.min.js";
+import { prepareGraph } from "./graph-data.js";
 
 const INK = new THREE.Color("#4f46e5"), FACT = new THREE.Color("#e08a00"), DOUBT = new THREE.Color("#c2410c"), IDLE = new THREE.Color("#b9b6dc");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -52,7 +53,9 @@ function shell(detail, place) {
 export function createBrain() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" }); // throws without WebGL
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.domElement.setAttribute("aria-hidden", "true"); // the caption beside it says the same thing
+  renderer.domElement.setAttribute("role", "img");
+  renderer.domElement.setAttribute("aria-label", "Interactive 3D brain. Use left and right arrow keys to rotate.");
+  renderer.domElement.tabIndex = 0;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .1, 20), body = new THREE.Group();
   camera.position.set(0, .35, 4.3); camera.lookAt(0, -.05, 0);
   scene.add(body, new THREE.HemisphereLight("#ffffff", "#b8b2ff", 2.1));
@@ -96,7 +99,8 @@ export function createBrain() {
   const graphBody = new THREE.Group();
   graphBody.visible = false;
   body.add(graphBody);
-  let graphNodes = [], graphSignature = "";
+  const graphDot = new THREE.SphereGeometry(1, 8, 6);
+  let graphSignature = "";
   function graphPosition(id) {
     let seed = 2166136261;
     for (const char of String(id)) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619) >>> 0;
@@ -105,32 +109,59 @@ export function createBrain() {
     return cortex(direction)[0].multiplyScalar(.64 + random() * .28);
   }
   function renderGraph(graph) {
-    const signature = JSON.stringify(graph);
+    const view = prepareGraph(graph);
+    const signature = JSON.stringify([
+      view.nodes.map((n) => [n.id, n.status, n.activation]),
+      view.edges.map((e) => [e.source, e.target, e.weight]),
+    ]);
     if (signature === graphSignature) return;
     graphSignature = signature;
     for (const child of [...graphBody.children]) {
       graphBody.remove(child);
-      if (child.geometry !== dot) child.geometry.dispose();
+      child.dispose?.();
+      if (child.geometry !== graphDot) child.geometry.dispose();
       child.material.dispose();
     }
-    graphNodes = [];
     const positions = new Map();
-    for (const item of graph.nodes || []) {
-      const position = graphPosition(item.id);
-      const tint = item.status === "doubted" ? DOUBT : item.status === "replaced" ? FACT : INK;
-      const mesh = new THREE.Mesh(dot, new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: .95, depthTest: false }));
-      const size = .025 + .02 * Math.max(0, Math.min(1, Number(item.activation) || 0));
-      mesh.position.copy(position); mesh.scale.setScalar(size); mesh.renderOrder = 3;
-      graphBody.add(mesh); graphNodes.push({ mesh, size }); positions.set(String(item.id), position);
+    if (view.nodes.length) {
+      const material = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .95, depthTest: false });
+      const mesh = new THREE.InstancedMesh(graphDot, material, view.nodes.length), transform = new THREE.Object3D();
+      mesh.renderOrder = 3;
+      view.nodes.forEach((item, index) => {
+        const position = graphPosition(item.id);
+        const tint = item.status === "doubted" ? DOUBT : item.status === "replaced" ? FACT : INK;
+        const size = .025 + .02 * Math.max(0, Math.min(1, Number(item.activation) || 0));
+        transform.position.copy(position); transform.scale.setScalar(size); transform.updateMatrix();
+        mesh.setMatrixAt(index, transform.matrix); mesh.setColorAt(index, tint);
+        positions.set(String(item.id), position);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
+      graphBody.add(mesh);
     }
-    for (const edge of graph.edges || []) {
+    const vertices = [], colors = [], color = new THREE.Color();
+    for (const edge of view.edges) {
       const a = positions.get(String(edge.source)), b = positions.get(String(edge.target));
       if (!a || !b || a.equals(b)) continue;
       const middle = a.clone().add(b).multiplyScalar(.54);
       const weight = Math.max(0, Math.min(1, Number(edge.weight) || 0));
-      const geometry = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, middle, b), 12, .004 + weight * .005, 5);
-      const material = new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: .3 + weight * .5, depthTest: false });
-      const line = new THREE.Mesh(geometry, material); line.renderOrder = 2; graphBody.add(line);
+      color.copy(IDLE).lerp(INK, weight);
+      const point = (t) => a.clone().multiplyScalar((1 - t) ** 2)
+        .addScaledVector(middle, 2 * (1 - t) * t).addScaledVector(b, t * t);
+      for (let i = 0; i < 5; i++) {
+        point(i / 5).toArray(vertices, vertices.length);
+        point((i + 1) / 5).toArray(vertices, vertices.length);
+        colors.push(color.r, color.g, color.b, color.r, color.g, color.b);
+      }
+    }
+    if (vertices.length) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+      geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+      const line = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
+        vertexColors: true, transparent: true, opacity: .85, depthTest: false,
+      }));
+      line.renderOrder = 2; graphBody.add(line);
     }
   }
   function wire(i, j) {
@@ -164,21 +195,19 @@ export function createBrain() {
   let host = null, visible = false, frame = 0, last = 0, turn = -.65, drag = null;
   function tick(now) {
     frame = 0;
+    if (graphBody.visible && !still.matches && now - last < 32) { draw(); return; }
     const dt = Math.min(.05, (now - last) / 1000 || .016), k = still.matches ? 1 : 1 - Math.exp(-dt * 4);
     last = now;
     if (!still.matches && drag === null) turn += dt * .22;
     body.rotation.y = turn;
     let moving = false;
-    cells.forEach((c, i) => {
+    if (!graphBody.visible) cells.forEach((c, i) => {
       const u = c.userData;
       u.size += (u.goal - u.size) * k; moving ||= Math.abs(u.goal - u.size) > 1e-4;
       const beat = u.goal > .02 && !still.matches ? 1 + .1 * Math.sin(now / 420 + i) : 1;
       c.scale.setScalar(u.size * beat); c.material.color.lerp(u.tint, k); c.material.opacity += (u.fade - c.material.opacity) * k;
     });
-    if (graphBody.visible && !still.matches) graphNodes.forEach(({ mesh, size }, i) => {
-      mesh.scale.setScalar(size * (1 + .05 * Math.sin(now / 550 + i)));
-    });
-    for (const [key, w] of wires) {
+    if (!graphBody.visible) for (const [key, w] of wires) {
       const u = w.userData;
       u.grown = still.matches ? u.goal : u.grown + Math.sign(u.goal - u.grown) * Math.min(Math.abs(u.goal - u.grown), dt * .9);
       w.geometry.setDrawRange(0, Math.floor((u.count * u.grown) / 36) * 36);
@@ -197,10 +226,17 @@ export function createBrain() {
   seen.observe(renderer.domElement);
   const sized = new ResizeObserver(fit);
   document.addEventListener("visibilitychange", draw);
+  still.addEventListener("change", draw);
   const node = renderer.domElement;
   node.addEventListener("pointerdown", (e) => { drag = e.clientX; node.setPointerCapture(e.pointerId); });
   node.addEventListener("pointermove", (e) => { if (drag !== null) { turn += (e.clientX - drag) * .012; drag = e.clientX; draw(); } });
   for (const end of ["pointerup", "pointercancel"]) node.addEventListener(end, () => { drag = null; draw(); });
+  node.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    turn += event.key === "ArrowLeft" ? -.25 : .25;
+    draw();
+  });
 
   function place(where) {
     if (host !== where) { host = where; sized.disconnect(); where.append(node); sized.observe(where); fit(); }

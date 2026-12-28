@@ -3,6 +3,7 @@ import { Pad } from "./canvas.js";
 import { setupProfileControls } from "./profile-controls.js";
 import { setupTopicSearch } from "./topic-search.js";
 import { setupNotesSidebar } from "./notes-sidebar.js";
+import { prepareGraph, graphSummary } from "./graph-data.js";
 import { renderTopicBests, renderLeaderboard, renderProgress, questionMark, renderRubric } from "./score-display.js";
 
 const $ = (id) => document.getElementById(id);
@@ -13,8 +14,12 @@ const el = (tag, cls, text) => {
   return n;
 };
 const pad = new Pad($("canvas"));
-let brain = null; // the 3D brain is extra: without WebGL the captions still tell the story
-import("./brain.js").then((m) => { brain = m.createBrain(); if (historySnapshot) showHistoryBrain(); else session ? placeBrain() : showHeroBrain(); }).catch(() => document.body.classList.add("no-brain"));
+let brain = null, brainUnavailable = false;
+import("./brain.js").then((m) => { brain = m.createBrain(); if (historySnapshot) showHistoryBrain(); else session ? placeBrain() : showHeroBrain(); }).catch(() => {
+  brain = null; brainUnavailable = true; document.body.classList.add("no-brain");
+  if (profileGraph) updateProfileView();
+  else $("brain-hero-caption").textContent = "Illustrative preview · 3D unavailable";
+});
 const drawings = {}; // message id -> picture, kept in this browser tab only
 let session = null, busy = false, run = 0;
 let clockOffset = 0, clockInterval = null, warned = false, expiredAnnounced = false;
@@ -90,12 +95,19 @@ function graphForTopic(topic, subject, level) {
   const ids = new Set(nodes.map((node) => String(node.id)));
   return { nodes, edges: (profileGraph.edges || []).filter((edge) => ids.has(String(edge.source)) && ids.has(String(edge.target))) };
 }
+function brainCaption(graph) {
+  if (!brainUnavailable) return graphSummary(prepareGraph(graph));
+  return `${graph.nodes?.length || 0} stored ideas · ${graph.edges?.length || 0} links · 3D unavailable`;
+}
 function updateProfileView() {
   const graph = profileGraph;
   if (!graph) return;
-  const nodes = graph.nodes || [], edges = graph.edges || [];
   $("brain-hero-label").textContent = `${profileName || "Your bot"}'s brain`;
-  $("brain-hero-caption").textContent = `${nodes.length} ideas · ${edges.length} links`;
+  $("brain-hero-caption").textContent = brainCaption(graph);
+  $("brain-legend").hidden = false;
+  $("brain-legend").textContent = brainUnavailable
+    ? "The illustration is a fallback. Browse notes for your stored ideas and their evidence."
+    : "Positions are illustrative. Larger dots show higher activation, and darker links show stronger associations. Purple dots are active, orange dots are doubted, and amber dots are replaced. Large views prioritise higher activation and stronger links. Browse notes for the ideas.";
   if (!session && !historySnapshot) showHeroBrain();
   else if (historySnapshot) showHistoryBrain();
   else if (session && (!$("screen-teach").hidden || !$("screen-results").hidden)) placeBrain();
@@ -190,12 +202,12 @@ function renderHistoryResults(results) {
   }
 }
 function showHistoryBrain() {
-  if (!brain || !historySnapshot) return;
+  if (!historySnapshot) return;
   const graph = graphForTopic(historySnapshot.curriculum?.topic || historySnapshot.topic, historySnapshot.subject, historySnapshot.level);
   if (graph) {
-    brain.showGraph($("brain-history"), graph);
-    $("history-caption").textContent = `Current topic brain for ${historySnapshot.bot_name}: ${graph.nodes.length} ideas and ${graph.edges.length} links. The teaching record below is read-only.`;
-  } else if (historySnapshot.brain) brain.show($("brain-history"), historySnapshot.brain);
+    brain?.showGraph($("brain-history"), graph);
+    $("history-caption").textContent = `Current topic brain for ${historySnapshot.bot_name}: ${brainCaption(graph)}. The teaching record below is read-only.`;
+  } else $("history-caption").textContent = "Stored graph unavailable. The teaching record below is read-only.";
 }
 async function loadLeaderboard() {
   const mine = ++leaderboardRun;
@@ -397,24 +409,15 @@ async function waitForLesson() {
 }
 
 // ---------- Pip's brain ----------
-function brainWords() {
-  const n = (k) => session.brain.filter((b) => b.kind === k).length, parts = [];
-  const count = (x, one, many) => x && parts.push(`${x} ${x === 1 ? one : many}`);
-  count(n("idea"), "connected idea", "connected ideas");
-  count(n("fact"), "lone fact", "lone facts");
-  count(n("doubted"), "doubt", "doubts");
-  return parts.join(", ") || "Nothing new learned yet";
-}
 function placeBrain() {
   if (!session?.brain) return;
   const results = session.state === "results";
   const host = $(results ? "brain-results" : "brain-teach");
   const graph = graphForTopic(session.curriculum?.topic || session.topic, session.subject, session.level);
-  const words = graph ? `${graph.nodes.length} ideas · ${graph.edges.length} links` : brainWords();
+  const words = graph ? brainCaption(graph) : "Stored graph loading or unavailable";
   $("brain-text").textContent = words;
   $("brain-caption").textContent = `${botName()}'s topic brain: ${words.toLowerCase()}. Connections show links between taught ideas.`;
   if (graph) brain?.showGraph(host, graph);
-  else brain?.show(host, session.brain);
 }
 
 // ---------- teach ----------
