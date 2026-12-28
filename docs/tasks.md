@@ -13,6 +13,9 @@
 - [x] Store taught ideas and weighted associative links, retrieve related context and render the animated graph.
 - [x] Import older lesson snapshots with remapped evidence references.
 - [x] Verify topic isolation, graph retrieval, migration, identity and result-backed leaderboard behaviour with isolated databases and mocked model calls.
+- [x] Generate a fresh knowledge check per new lesson and retain it for that lesson's before and after results.
+- [x] Retry temporary Gemini service failures with bounded delays and verify recovery and exhaustion using mocked responses.
+- [x] Filter topic suggestions by subject and level. Keep the picker in the page layout and verify keyboard, pointer, dismissal and stale-response behavior.
 
 ## Follow-up
 

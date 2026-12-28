@@ -9,9 +9,13 @@ Students learn by teaching their persistent bot with their own explanations and 
 - Let learners name their one persistent bot in the global header and choose a topic, subject, study level and teaching time for each lesson.
 - Offer a searchable topic picker filtered by subject and level, with custom topics still available.
 - Show matching topics directly beneath the text being entered. Keep the bot name in the global header.
+- Filter suggestions by the selected subject and level. Science searches the three sciences and Other searches across subjects. Keep suggestions in the page layout so they never cover Start lesson.
+- Support keyboard and pointer selection. Dismiss suggestions on selection, submission, Escape or leaving the form. Ignore late results after dismissal and preserve custom input.
 - Match recognised topics against the KS3, GCSE and A-level curriculum catalogue. Show the selected scope before teaching.
 - Allow unlisted topics to be scoped by the model. Broad topics are narrowed to a coherent lesson.
 - Generate a fresh 50-mark knowledge check with Gemini for the chosen topic and level. Show the scope because a single check samples only part of a topic.
+- Generate a new check for each new lesson. Keep that check for the lesson's before and after results and for retries within the same lesson.
+- Retry temporary Gemini HTTP 500, 502, 503 and 504 responses up to three attempts with short delays. Show a clear temporary-unavailability message if retries fail. Keep rate-limit and other errors distinct.
 - Show only real completed knowledge-check results on the leaderboard. Sum each topic's best 50-mark result into one entry per browser profile. Repeating a check without improving the best score does not add points.
 
 ## Teaching and history
