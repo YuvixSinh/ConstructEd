@@ -1,108 +1,73 @@
 # Backend implementation plan
 
-## Scope
+## Implemented v1
 
-Build the Photosynthesis pilot as modular services inside Next.js. [Architecture](architecture.md) owns routes, state ownership and shared fields. [Topic content](topic-content.md) proposes C01–C11 and E01–E12 with example fixtures. Review the content with an educator before ranked use.
+The application uses Next.js route handlers, Zod request schemas and a local Node SQLite repository. Node 22.13 or newer is required for the built-in SQLite module. [Architecture](architecture.md) describes the intended module boundaries. [Topic content](topic-content.md) describes the proposed Photosynthesis content.
 
-## Services and dependencies
+The session service owns confirmed turns, evidence, events, phase and revision. The browser owns drafts and preferences. SQLite stores each session as a revisioned JSON record and stores private checks separately. This local repository is not a shared multi-user deployment.
 
-| Service | Inputs | Output |
-| --- | --- | --- |
-| Topic loader | Topic ID and version | Validated concepts, edges, criteria, hints and prompts |
-| Session | Session ID, confirmed turn and expected revision | New confirmed revision and next question |
-| Dialogue adapter | Current question, relevant topic context and learner turn | Candidate claims and short beginner reply |
-| Evidence evaluator | Pack criteria, learner turn, candidate claims and prior evidence | Accepted transitions and rejected candidates with reasons |
-| Question policy | Evidence state, phase, prior questions and learner-selected goal | One question, type and optional hint level |
-| Event builder | Accepted evidence transitions | Stable events referencing the new revision |
-| Reflection | Session revision and optional check | Strengths, revisits and next goal with source references |
-| Assessment | Frozen revision and versioned form | Restricted responses, item outcomes and score |
-| Publication | Eligible result, chosen alias and explicit confirmation | Public listing or a reason it cannot be published |
-| Repository | Typed operations for sessions, checks and publications | Persisted data or a recoverable failure |
+## Dialogue and evidence
 
-Keep domain rules as pure functions where possible. Route handlers translate request and response data. The live adapter proposes information only. It cannot directly change stored evidence, scores or phase. The deterministic adapter returns fixture-based candidates for development and tests.
+- Guided demo sessions use deterministic question selection and evidence evaluation. The evaluator matches curated patterns and records exact source excerpts. It can miss unfamiliar phrasing and requires clarification for ambiguous explanations.
+- Live sessions use the OpenAI Chat Completions API to rephrase a selected beginner question. The server validates the structured response and accepts one short question. Evidence and phase transitions remain deterministic.
+- Configure `OPENAI_API_KEY` and `OPENAI_MODEL` on the server to enable live mode. The model must support structured JSON responses. `GET /api/config` reports whether configuration is present, not whether the provider is reachable.
+- Live requests send the submitted learner text and selected question to the provider. A timeout, unsuccessful response or invalid output returns a recoverable error without saving the turn. Demo sessions remain explicitly labelled.
+- Core links E01, E04, E06, E07, E08, E09 and E12 lead to transfer and synthesis. The learner can select a concept or link for targeted reteaching.
 
-## Session lifecycle
+## Local persistence
 
-1. Create a session with the topic pack version, selected mode and demo/live flag. Record the opening question at revision zero.
-2. Accept confirmed text, client turn ID, expected revision and an optional selected goal. Trim outer whitespace. Reject empty text or a length above the documented limit with a field-level message. Start with a proposed 2,000 character limit and test boundary values.
-3. If this client turn ID was already confirmed in this session, return the original result. If the same ID has different text, request a new submission. If the expected revision is stale, return the current revision and preserve the draft in the UI.
-4. Load the pinned topic pack and current evidence. Evaluate the learner turn against pack criteria. Candidate claims must refer to an exact excerpt of this turn. A named concept alone does not demonstrate an edge.
-5. Select one next question. Prefer a consequential contradiction, then prerequisite, missing link, example, transfer and synthesis. Use the selected goal when prerequisites allow. Avoid repeating an unchanged question more than twice without offering a hint or skip.
-6. Validate the proposed reply and transitions. If a live reply is unusable, use a curated question and mark candidate evidence as unconfirmed. If processing or persistence fails, retain the prior confirmed revision and return a retryable outcome.
-7. Persist the learner turn, partner turn, evidence transitions and events together as one revision. Return the new revision with the next question and status. Resume reads the same confirmed state.
-8. Generate an incomplete report at any point. Reteaching opens a new revision with a selected goal. Prior reports and checks retain their original revision reference.
+The default database is `.local/teachback.sqlite`. Set `TEACHBACK_DB_PATH` to use a different file. The application creates the default directory on demand. A confirmed turn is saved together with its evidence and events. A revision comparison prevents stale submissions from overwriting newer work.
 
-## Evidence rules
+Private checks save the result and revision used for scoring. Reports are generated from the current session on request. Deleting a session also deletes its saved checks. Back up the local file if its contents need to be retained. Define retention and consent policies before using the app beyond local demonstration.
 
-Each criterion has a stable ID, target concept or edge, acceptable paraphrases, required relationship meaning and common contradictory claims. The model may suggest paraphrases, but accepted evidence must satisfy the pack criterion. Include educator-reviewed examples in fixtures.
+## API examples
 
-| Current input | Evidence outcome | Visual consequence |
-| --- | --- | --- |
-| No relevant claim | No transition | No new highlight |
-| Correct term without explanation | Developing concept | Label as developing |
-| Accurate claim meeting a criterion | Demonstrated concept | Highlight with source excerpt |
-| Explicit accurate causal link | Demonstrated edge | Highlight the labelled connection |
-| Contradiction of a criterion | Revisit with source | Show a question marker and gentle prompt |
-| Corrected contradiction | Supersede prior interpretation | Show current evidence and revision history |
-| Ambiguous statement | Ask for clarification | Do not award the uncertain relationship |
+All request and response bodies are JSON. Successful responses wrap the resource in the named property.
 
-Use separate evidence records for concepts and edges. Do not infer a link from two terms in a sentence. Repeated paraphrases do not add duplicate credit. If two claims conflict, keep the edge in revisit until a later explanation resolves the contradiction. A hint alone never supplies learner evidence. Persist the learner's own explanation after help and label the hint context for review.
+Create a guided demo session with `POST /api/sessions`.
 
-Visual events reference the evidence ID, affected concept/edge ID, transition, source turn and revision. Derive Brain, Tree and Map from the same confirmed record. Timeline replay reads historical events and never changes current state.
+```json
+{"topicId":"photosynthesis","mode":"text","environment":"demo"}
+```
 
-## Phase transitions
+The response contains `{"session": ...}`. Use its `id` and `revision` in subsequent requests. List sessions with `GET /api/sessions` and resume one with `GET /api/sessions/:id`.
 
-| From | Condition | To |
-| --- | --- | --- |
-| Teaching | Essential links and a clarification opportunity are addressed | Transfer |
-| Teaching | Learner pauses or ends early | Keep phase and create incomplete report on request |
-| Transfer | New scenario response recorded | Synthesis |
-| Transfer | Response is unclear | Ask one focused follow-up |
-| Synthesis | Concise synthesis recorded and required criteria satisfied | Complete |
-| Synthesis | Important contradiction remains | Teaching with a targeted goal |
-| Complete | Learner chooses reteach | Teaching in a new revision |
-| Any phase | Learner requests private report | Same phase, report references that revision |
+Submit an explanation with `POST /api/sessions/:id/turns`.
 
-A learner need not make a misconception to complete the clarification opportunity. Skipping an unresolved essential item keeps it unexplored or developing. Check eligibility is separate from the session phase. Private practice can show missing links, while ranking requires complete evidence and review.
-## Restricted checks and scoring
+```json
+{"clientTurnId":"turn-1","expectedRevision":0,"text":"Light provides energy for photosynthesis."}
+```
 
-Freeze the exact evidence snapshot and pack version at check start. Select a versioned form with a blueprint covering concepts, causal links, misconception handling and transfer. Each item names required criteria and an expected response structure. Construct an answer from demonstrated evidence only. If a required link is missing, return an explicit insufficient-evidence outcome. Do not use the tutoring model to fill gaps.
+The response contains the updated `session`, including `turns`, `evidence`, `events` and `question`. Use a new client turn ID for a new action. Retry the same ID and text after a failed request. Optional `goalId` selects a concept or relationship. Set `action` to `hint` or `skip` with empty text to request a non-teaching action.
 
-An independent evaluator compares each constructed answer with the form rubric. Start with binary criterion credit for the pilot and report matched criterion IDs. Within each dimension, divide earned criterion points by available points. Multiply by the dimension weight and sum the four values for a score out of 100. Proposed weights are coverage 25, causal links 35, misconception handling 20 and transfer 20. Retain unrounded dimension values and round only the displayed total to one decimal. Review weights, partial credit and equivalent forms with educators before ranked use.
+Generate a current report with `POST /api/sessions/:id/summary` and a body such as `{"revision":1}`. The response contains `report`. Start a private check with `POST /api/assessments`.
 
-A form must have at least one criterion in each weighted dimension. Reject an incomplete form during authoring. Store check ID, session revision, snapshot, topic/form/rubric versions, item outcomes, dimension results, score and mode. Re-running the same snapshot and form must yield the same result. Explain what was demonstrated and what would improve the record.
+```json
+{"sessionId":"SESSION_ID","revision":1,"mode":"practice"}
+```
 
-Practice is unlimited and cannot be published. Demo results cannot rank. Ranked eligibility requires a completed live session, reviewed form and rubric, and the approved attempt policy. The proposed policy is one ranked attempt per topic and level per day, with the season best displayed. Confirm season boundaries and identity handling before enabling publication. Ties share rank. Group by topic, level, season and scoring version. Public entries show only the chosen alias and result metadata. Withdrawal removes the listing and deletion withdraws associated entries.
-
-## Persistence and retention
-
-Use one repository interface with SQLite locally and Supabase Postgres in shared deployment. Version schema migrations and fixtures. Store sessions, turns, evidence, visual events, reports, checks, item outcomes and publications as separate records with stable IDs. Apply a turn revision together. Enforce uniqueness of client turn ID within a session and event ID within a revision. Test the same repository contract against both adapters.
-
-The browser retains a guest resume reference and local interface preferences. Confirmed state belongs to the repository. Document guest expiration, session deletion, public withdrawal, provider processing and retention before live pilot use. Keep raw audio out of storage by default. Confirm speech text before storing it. Do not collect transcript content as analytics.
+The response contains `assessment`. Retrieve it with `GET /api/assessments/:id`. Delete a session with `DELETE /api/sessions/:id`.
 
 ## Failure behavior
 
-| Failure | Backend result | UI consequence |
+Errors contain an `error` object with `code` and `message`. Keep the draft until a successful response.
+
+| Status | Example | Client action |
 | --- | --- | --- |
-| Empty or oversized turn | Validation reason for the text field | Keep draft and show correction |
-| Duplicate confirmed turn | Original result | No duplicate bubble or event |
-| Stale revision | Current revision and refresh instruction | Preserve draft while refreshing |
-| Provider unavailable | Retryable failure | Offer retry or a separate demo session |
-| Invalid candidate response | Curated fallback with no unsupported evidence | Show one question and unchanged learning state |
-| Persistence failure | No new confirmed revision | Keep draft and offer retry |
-| Missing assessment criteria | Insufficient-evidence outcome | Show what to teach next |
-| Ineligible ranked result | Eligibility reason | Offer private practice |
-| Publication fails | No new public entry | Preserve preview and allow retry |
-| Session deleted | Deletion and withdrawal outcome | Clear local resume reference after confirmation |
+| 400 | Invalid fields or empty explanation | Correct the input |
+| 404 | Session or check not found | Return to My sessions |
+| 409 | Stale revision or conflicting turn ID | Refresh the session and retry the draft |
+| 503 | Live mode unavailable or provider failure | Retry or explicitly start a demo session |
+| 500 | Unexpected processing or storage failure | Preserve the draft and retry |
 
-## Test-first build sequence
+## Private scoring
 
-1. **Contracts and topic loader.** Test duplicate IDs, missing edge endpoints, absent criteria and incomplete forms. Validate all proposed topic references.
-2. **Session repository.** Test create, resume, repeated submission, mismatched duplicate, stale revision, rollback on save failure and deletion.
-3. **Evidence and question policy.** Test term-only, accurate link, contradiction, correction, irrelevant text, hint and skip. Check source excerpts and one-question selection.
-4. **Dialogue adapters.** Test deterministic fixtures, invalid structured output and provider failure. Confirm no unsupported state changes.
-5. **Reflection and checks.** Test incomplete reports, frozen revisions, missing links, exact score calculations and repeatability.
-6. **Publication.** Test review gates, practice/demo exclusion, attempt policy, grouping, ties, preview confirmation, withdrawal and deletion.
-7. **Shared deployment.** Run the repository suite against the shared adapter. Verify resume, check, publication and withdrawal end to end using labelled fixtures.
+The provisional rubric assigns 25 points to concept coverage, 35 to causal links, 20 to selected misconception criteria and 20 to transfer. Each dimension awards credit for demonstrated items. The result records the score and supported items for the requested revision. These scores are formative and require educator review before ranked use.
 
-Record commands and results in [the work board](tasks.md) once the test runner exists. Live provider and educator-review checks remain separate from deterministic automated tests.
+## Verification
+
+Run `npm test` for domain and integration tests. The suite covers the full deterministic learning loop, local persistence, repeated turns, targeted reteaching and mocked live success and failure. Run `npx tsc --noEmit` for type checking. A real provider call requires a configured model and key and is outside the automated test suite.
+
+## Deferred work
+
+Shared Supabase persistence, account management, public rankings, reviewed equivalent assessment forms, publication and withdrawal are not implemented. Their proposed design remains in the [feature catalog](feature-catalog.md) and [work board](tasks.md). Review educational criteria, consent and retention before enabling a wider pilot.
