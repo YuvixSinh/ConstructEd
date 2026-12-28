@@ -9,6 +9,10 @@
 - [x] Store actual lesson snapshots and show visual history.
 - [x] Replace sample rankings with completed-session leaderboard entries.
 - [x] Verify the live-only flow with mocked provider responses and restart the local app.
+- [x] Keep one stable bot identity per local profile and restore matching topic memory across lessons.
+- [x] Store taught ideas and weighted associative links, retrieve related context and render the animated graph.
+- [x] Import older lesson snapshots with remapped evidence references.
+- [x] Verify topic isolation, graph retrieval, migration, identity and result-backed leaderboard behaviour with isolated databases and mocked model calls.
 
 ## Follow-up
 
