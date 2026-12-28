@@ -43,20 +43,22 @@ class BudgetExceeded(LLMError):
 class Spend:
     """Running cost per purpose (dev, test, live), saved to a small local file."""
 
+    lock = threading.RLock()  # shared by every tracker, because they share one file
+
     def __init__(self, purpose: str, limit: float, path: str = ".spend.json"):
         self.purpose, self.limit, self.path = purpose, limit, Path(path)
-        self.lock = threading.Lock()
         self.calls: list[dict] = []
 
     def _load(self) -> dict:
         try:
             return json.loads(self.path.read_text())
-        except (OSError, ValueError):
+        except FileNotFoundError:
             return {}
 
     @property
     def total(self) -> float:
-        return self._load().get(self.purpose, 0.0)
+        with self.lock:
+            return self._load().get(self.purpose, 0.0)
 
     def exhausted(self) -> bool:
         return self.total >= self.limit
@@ -69,7 +71,9 @@ class Spend:
         with self.lock:
             data = self._load()
             data[self.purpose] = data.get(self.purpose, 0.0) + cost
-            self.path.write_text(json.dumps(data))
+            fresh = self.path.with_suffix(".tmp")
+            fresh.write_text(json.dumps(data))
+            os.replace(fresh, self.path)  # swap in one step, so the file is never half-written
             self.calls.append({"role": role, "model": model, "in": usage.input_tokens, "cached": cached,
                                "out": usage.output_tokens, "usd": round(cost, 6)})
 

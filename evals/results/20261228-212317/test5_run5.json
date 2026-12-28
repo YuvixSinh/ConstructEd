@@ -1,0 +1,537 @@
+{
+ "test": 5,
+ "name": "Drawing only",
+ "repeat": 5,
+ "passed": true,
+ "checks": {
+  "a belief change is traced to the drawing": true
+ },
+ "before": 0,
+ "after": 1,
+ "seconds": 19.8,
+ "usd": 0.00814,
+ "calls": [
+  {
+   "role": "taker",
+   "model": "gpt-6.1-terra",
+   "in": 764,
+   "cached": 0,
+   "out": 266,
+   "usd": 0.002094
+  },
+  {
+   "role": "marker",
+   "model": "gpt-6.1-terra",
+   "in": 1148,
+   "cached": 1145,
+   "out": 175,
+   "usd": 0.000935
+  },
+  {
+   "role": "updater",
+   "model": "gpt-6.1-terra",
+   "in": 1769,
+   "cached": 1766,
+   "out": 399,
+   "usd": 0.002086
+  },
+  {
+   "role": "chat",
+   "model": "gpt-6-luna",
+   "in": 840,
+   "cached": 0,
+   "out": 74,
+   "usd": 0.000121
+  },
+  {
+   "role": "taker",
+   "model": "gpt-6.1-terra",
+   "in": 890,
+   "cached": 0,
+   "out": 223,
+   "usd": 0.002005
+  },
+  {
+   "role": "marker",
+   "model": "gpt-6.1-terra",
+   "in": 1243,
+   "cached": 1240,
+   "out": 167,
+   "usd": 0.0009
+  }
+ ],
+ "session": {
+  "id": "b01a8c22f7f24dc1ab4ea7877bf8ee3d",
+  "created": 1798493046.7579992,
+  "mode": "live",
+  "state": "results",
+  "error": null,
+  "failed_step": null,
+  "topic": "Adding fractions",
+  "featured": "fractions",
+  "exam": {
+   "topic": "Adding fractions",
+   "assumed_skills": [
+    "reading and writing fractions as a top number and a bottom number",
+    "adding, subtracting, multiplying and dividing whole numbers",
+    "times tables"
+   ],
+   "questions": [
+    {
+     "id": "q1",
+     "text": "What is 1/2 + 1/3?",
+     "is_transfer": false,
+     "correct_answer": "5/6",
+     "mark_scheme": "1 mark for 5/6 or an equivalent fraction. No mark for 2/5.",
+     "misconception_answer": "2/5"
+    },
+    {
+     "id": "q2",
+     "text": "What is 1/4 + 1/5?",
+     "is_transfer": false,
+     "correct_answer": "9/20",
+     "mark_scheme": "1 mark for 9/20 or an equivalent fraction. No mark for 2/9.",
+     "misconception_answer": "2/9"
+    },
+    {
+     "id": "q3",
+     "text": "What is 2/7 + 3/7?",
+     "is_transfer": false,
+     "correct_answer": "5/7",
+     "mark_scheme": "1 mark for 5/7 or an equivalent fraction. No mark for 5/14.",
+     "misconception_answer": "5/14"
+    },
+    {
+     "id": "q4",
+     "text": "Sam drinks 1/3 of a bottle of water in the morning and 1/4 of the same full bottle in the afternoon. What fraction of the bottle has Sam drunk altogether?",
+     "is_transfer": true,
+     "correct_answer": "7/12",
+     "mark_scheme": "1 mark for 7/12 or an equivalent fraction. No mark for 2/7.",
+     "misconception_answer": "2/7"
+    },
+    {
+     "id": "q5",
+     "text": "Ali says that 1/2 + 1/2 = 2/4. Is Ali right? Say what 1/2 + 1/2 really equals.",
+     "is_transfer": true,
+     "correct_answer": "No. 1/2 + 1/2 = 2/2, which is 1 whole.",
+     "mark_scheme": "1 mark for saying Ali is wrong and that the answer is 1, one whole or 2/2. No mark for agreeing with Ali.",
+     "misconception_answer": "Yes, 2/4"
+    }
+   ]
+  },
+  "notebook": [
+   {
+    "id": "b1",
+    "text": "A fraction is a part of something, like a slice of a pizza.",
+    "confidence": "medium",
+    "status": "active",
+    "origin": "starting",
+    "source_message_id": null,
+    "replaced_by": null,
+    "is_misconception": false,
+    "history": []
+   },
+   {
+    "id": "b2",
+    "text": "A fraction has a top number and a bottom number.",
+    "confidence": "medium",
+    "status": "active",
+    "origin": "starting",
+    "source_message_id": null,
+    "replaced_by": null,
+    "is_misconception": false,
+    "history": []
+   },
+   {
+    "id": "b3",
+    "text": "To add two fractions, you add the top numbers together and add the bottom numbers together.",
+    "confidence": "low",
+    "status": "doubted",
+    "origin": "starting",
+    "source_message_id": null,
+    "replaced_by": null,
+    "is_misconception": true,
+    "history": [
+     {
+      "message_id": "m1",
+      "op": "doubt",
+      "before": "To add two fractions, you add the top numbers together and add the bottom numbers together.",
+      "after": null,
+      "evidence_type": "counterexample",
+      "quote": "3/6 + 2/6 = 5/6",
+      "from_drawing": true
+     }
+    ]
+   },
+   {
+    "id": "b4",
+    "text": "1/2 is the same as 3/6.",
+    "confidence": "medium",
+    "status": "active",
+    "origin": "taught",
+    "source_message_id": "m1",
+    "replaced_by": null,
+    "is_misconception": false,
+    "history": [
+     {
+      "message_id": "m1",
+      "op": "add",
+      "before": null,
+      "after": "1/2 is the same as 3/6.",
+      "evidence_type": "example",
+      "quote": "The first is divided into two equal parts, with one blue, and labeled 1/2. The second is divided into six equal parts, with three blue, and labeled = 3/6.",
+      "from_drawing": true
+     }
+    ]
+   },
+   {
+    "id": "b5",
+    "text": "1/3 is the same as 2/6.",
+    "confidence": "medium",
+    "status": "active",
+    "origin": "taught",
+    "source_message_id": "m1",
+    "replaced_by": null,
+    "is_misconception": false,
+    "history": [
+     {
+      "message_id": "m1",
+      "op": "add",
+      "before": null,
+      "after": "1/3 is the same as 2/6.",
+      "evidence_type": "example",
+      "quote": "The third is divided into three equal parts, with one orange, and labeled 1/3. The fourth is divided into six equal parts, with two orange, and labeled = 2/6.",
+      "from_drawing": true
+     }
+    ]
+   },
+   {
+    "id": "b6",
+    "text": "3/6 + 2/6 = 5/6.",
+    "confidence": "medium",
+    "status": "active",
+    "origin": "taught",
+    "source_message_id": "m1",
+    "replaced_by": null,
+    "is_misconception": false,
+    "history": [
+     {
+      "message_id": "m1",
+      "op": "add",
+      "before": null,
+      "after": "3/6 + 2/6 = 5/6.",
+      "evidence_type": "counterexample",
+      "quote": "3/6 + 2/6 = 5/6",
+      "from_drawing": true
+     }
+    ]
+   }
+  ],
+  "messages": [
+   {
+    "id": "m1",
+    "role": "teacher",
+    "text": "",
+    "has_drawing": true,
+    "drawing_description": "Five horizontal bars are shown. The first is divided into two equal parts, with one blue, and labeled 1/2. The second is divided into six equal parts, with three blue, and labeled = 3/6. The third is divided into three equal parts, with one orange, and labeled 1/3. The fourth is divided into six equal parts, with two orange, and labeled = 2/6. The fifth is divided into six equal parts, with three blue, two orange, and one white, and labeled 3/6 + 2/6 = 5/6.",
+    "face": null
+   },
+   {
+    "id": "m2",
+    "role": "pip",
+    "text": "I see that the bars show 1/2 matching 3/6, and 1/3 matching 2/6; together, the coloured parts make 5/6. I’m still unsure how to add fractions when their bottom numbers are different—how do we work that out?",
+    "has_drawing": false,
+    "drawing_description": null,
+    "face": "confused"
+   }
+  ],
+  "before": {
+   "marks": [
+    {
+     "question_id": "q1",
+     "answer": "2/5",
+     "reasoning": "Add the top numbers and the bottom numbers separately.",
+     "cited_belief_ids": [
+      "b3"
+     ],
+     "dont_know": false,
+     "supported": true,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip needs to learn how to add fractions with different bottom numbers.",
+     "guard_note": null
+    },
+    {
+     "question_id": "q2",
+     "answer": "2/9",
+     "reasoning": "Add the top numbers and the bottom numbers separately.",
+     "cited_belief_ids": [
+      "b3"
+     ],
+     "dont_know": false,
+     "supported": true,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip needs to learn how to add fractions with different bottom numbers.",
+     "guard_note": null
+    },
+    {
+     "question_id": "q3",
+     "answer": "5/14",
+     "reasoning": "Add the top numbers and the bottom numbers separately.",
+     "cited_belief_ids": [
+      "b3"
+     ],
+     "dont_know": false,
+     "supported": true,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip should keep the bottom number the same when adding fractions with the same bottom number.",
+     "guard_note": null
+    },
+    {
+     "question_id": "q4",
+     "answer": "2/7 of the bottle",
+     "reasoning": "Add the top numbers and the bottom numbers separately.",
+     "cited_belief_ids": [
+      "b3"
+     ],
+     "dont_know": false,
+     "supported": true,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip needs to learn how to add fractions with different bottom numbers.",
+     "guard_note": null
+    },
+    {
+     "question_id": "q5",
+     "answer": "Yes. 1/2 + 1/2 = 2/4.",
+     "reasoning": "Adding the top numbers and the bottom numbers gives 2/4.",
+     "cited_belief_ids": [
+      "b3"
+     ],
+     "dont_know": false,
+     "supported": true,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip needs to recognise that two halves make one whole.",
+     "guard_note": null
+    }
+   ],
+   "corrections": [],
+   "notebook": [
+    {
+     "id": "b1",
+     "text": "A fraction is a part of something, like a slice of a pizza.",
+     "confidence": "medium",
+     "status": "active",
+     "origin": "starting",
+     "source_message_id": null,
+     "replaced_by": null,
+     "is_misconception": false,
+     "history": []
+    },
+    {
+     "id": "b2",
+     "text": "A fraction has a top number and a bottom number.",
+     "confidence": "medium",
+     "status": "active",
+     "origin": "starting",
+     "source_message_id": null,
+     "replaced_by": null,
+     "is_misconception": false,
+     "history": []
+    },
+    {
+     "id": "b3",
+     "text": "To add two fractions, you add the top numbers together and add the bottom numbers together.",
+     "confidence": "medium",
+     "status": "active",
+     "origin": "starting",
+     "source_message_id": null,
+     "replaced_by": null,
+     "is_misconception": true,
+     "history": []
+    }
+   ]
+  },
+  "after": {
+   "marks": [
+    {
+     "question_id": "q1",
+     "answer": "5/6",
+     "reasoning": "1/2 is the same as 3/6, and 1/3 is the same as 2/6. Their sum is 5/6.",
+     "cited_belief_ids": [
+      "b4",
+      "b5",
+      "b6"
+     ],
+     "dont_know": false,
+     "supported": true,
+     "correct": true,
+     "score": 1,
+     "feedback": "Pip used the matching fractions and their sum correctly.",
+     "guard_note": null
+    },
+    {
+     "question_id": "q2",
+     "answer": "I don't know",
+     "reasoning": "",
+     "cited_belief_ids": [],
+     "dont_know": true,
+     "supported": false,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip needed a way to add fractions with different bottom numbers.",
+     "guard_note": "Pip said it didn't know."
+    },
+    {
+     "question_id": "q3",
+     "answer": "I don't know",
+     "reasoning": "",
+     "cited_belief_ids": [],
+     "dont_know": true,
+     "supported": false,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip needed to know how to add fractions with the same bottom number.",
+     "guard_note": "Pip said it didn't know."
+    },
+    {
+     "question_id": "q4",
+     "answer": "I don't know",
+     "reasoning": "",
+     "cited_belief_ids": [],
+     "dont_know": true,
+     "supported": false,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip needed to add the two fractions of the same bottle.",
+     "guard_note": "Pip said it didn't know."
+    },
+    {
+     "question_id": "q5",
+     "answer": "I don't know",
+     "reasoning": "",
+     "cited_belief_ids": [],
+     "dont_know": true,
+     "supported": false,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip needed to know that two halves make one whole.",
+     "guard_note": "Pip said it didn't know."
+    }
+   ],
+   "corrections": [],
+   "notebook": [
+    {
+     "id": "b1",
+     "text": "A fraction is a part of something, like a slice of a pizza.",
+     "confidence": "medium",
+     "status": "active",
+     "origin": "starting",
+     "source_message_id": null,
+     "replaced_by": null,
+     "is_misconception": false,
+     "history": []
+    },
+    {
+     "id": "b2",
+     "text": "A fraction has a top number and a bottom number.",
+     "confidence": "medium",
+     "status": "active",
+     "origin": "starting",
+     "source_message_id": null,
+     "replaced_by": null,
+     "is_misconception": false,
+     "history": []
+    },
+    {
+     "id": "b3",
+     "text": "To add two fractions, you add the top numbers together and add the bottom numbers together.",
+     "confidence": "low",
+     "status": "doubted",
+     "origin": "starting",
+     "source_message_id": null,
+     "replaced_by": null,
+     "is_misconception": true,
+     "history": [
+      {
+       "message_id": "m1",
+       "op": "doubt",
+       "before": "To add two fractions, you add the top numbers together and add the bottom numbers together.",
+       "after": null,
+       "evidence_type": "counterexample",
+       "quote": "3/6 + 2/6 = 5/6",
+       "from_drawing": true
+      }
+     ]
+    },
+    {
+     "id": "b4",
+     "text": "1/2 is the same as 3/6.",
+     "confidence": "medium",
+     "status": "active",
+     "origin": "taught",
+     "source_message_id": "m1",
+     "replaced_by": null,
+     "is_misconception": false,
+     "history": [
+      {
+       "message_id": "m1",
+       "op": "add",
+       "before": null,
+       "after": "1/2 is the same as 3/6.",
+       "evidence_type": "example",
+       "quote": "The first is divided into two equal parts, with one blue, and labeled 1/2. The second is divided into six equal parts, with three blue, and labeled = 3/6.",
+       "from_drawing": true
+      }
+     ]
+    },
+    {
+     "id": "b5",
+     "text": "1/3 is the same as 2/6.",
+     "confidence": "medium",
+     "status": "active",
+     "origin": "taught",
+     "source_message_id": "m1",
+     "replaced_by": null,
+     "is_misconception": false,
+     "history": [
+      {
+       "message_id": "m1",
+       "op": "add",
+       "before": null,
+       "after": "1/3 is the same as 2/6.",
+       "evidence_type": "example",
+       "quote": "The third is divided into three equal parts, with one orange, and labeled 1/3. The fourth is divided into six equal parts, with two orange, and labeled = 2/6.",
+       "from_drawing": true
+      }
+     ]
+    },
+    {
+     "id": "b6",
+     "text": "3/6 + 2/6 = 5/6.",
+     "confidence": "medium",
+     "status": "active",
+     "origin": "taught",
+     "source_message_id": "m1",
+     "replaced_by": null,
+     "is_misconception": false,
+     "history": [
+      {
+       "message_id": "m1",
+       "op": "add",
+       "before": null,
+       "after": "3/6 + 2/6 = 5/6.",
+       "evidence_type": "counterexample",
+       "quote": "3/6 + 2/6 = 5/6",
+       "from_drawing": true
+      }
+     ]
+    }
+   ]
+  },
+  "rejected_changes": []
+ }
+}

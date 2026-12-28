@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from difflib import SequenceMatcher
 
 from .models import Belief, Change, MarkedAnswer, Mark, Session, TakenAnswer, UpdaterOut
 
@@ -12,9 +13,22 @@ def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", s.translate(_QUOTES).casefold()).strip(" .,!?;:\"'")
 
 
+def _words(s: str) -> list[str]:
+    return re.findall(r"[^\W_]+(?:/\d+)?|[+=*\u00d7\u00f7]", re.sub(r"<\s*/?\s*\w+\s*>", " ", s))
+
+
 def quote_is_real(quote: str, message: str) -> bool:
-    q = _norm(quote)
-    return bool(q) and q in _norm(message)
+    """True if the quote comes from the message. Tolerates markup, spacing and small copying slips."""
+    q, m = _norm(quote), _norm(message)
+    if not q:
+        return False
+    if q in m:
+        return True
+    a, b = _words(q), _words(m)
+    if len(a) < 4:
+        return "".join(a) in "".join(b) if a else False
+    matched = sum(x.size for x in SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks())
+    return matched / len(a) >= 0.9
 
 
 def apply_changes(session: Session, out: UpdaterOut, message_id: str, text: str, has_drawing: bool) -> list[Change]:
@@ -70,6 +84,8 @@ def apply_changes(session: Session, out: UpdaterOut, message_id: str, text: str,
             target.status = "active"
             target.history.append(change)
         elif op == "doubt":
+            if target.status == "doubted":
+                continue
             change.before = target.text
             target.status, target.confidence = "doubted", "low"
             target.history.append(change)

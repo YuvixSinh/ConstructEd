@@ -22,9 +22,10 @@ from app import engine
 from app.llm import LLM, Spend
 from app.models import Session
 
+# No example here reuses the numbers in an exam question.
 GOOD = [
     "The bottom number says how many equal pieces the whole is cut into, so it tells you the size of each piece. The top number says how many of those pieces you have.",
-    "You can't add the tops and the bottoms. Look at 1/2 + 1/2: that is two halves, which makes 1 whole. Adding tops and bottoms would give 2/4, which is only a half, so that way must be wrong.",
+    "You can't add the tops and the bottoms. Look at 3/4 + 1/4: that is four quarters, which makes 1 whole. Adding tops and bottoms would give 4/8, which is only a half, so that way must be wrong.",
     "You can only add pieces that are the same size. If the bottom numbers are the same, add the top numbers and keep the bottom number the same, because the size of the pieces has not changed.",
     "If the bottom numbers are different, first make them the same. Multiply the two bottom numbers to get the new bottom number, and multiply each top number by the other fraction's bottom number. Then add the tops and keep the new bottom. For example 2/3 + 1/5 becomes 10/15 + 3/15 = 13/15.",
 ]

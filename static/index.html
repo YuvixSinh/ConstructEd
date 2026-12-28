@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Got It! Teach Pip, then test what it learned</title>
+<meta name="description" content="Teach a curious AI beginner, then watch it sit an exam using only what you taught it.">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <button class="brand" id="home" type="button">Got It!</button>
+  <span class="pill" id="demo-pill" hidden>Demo: saved responses</span>
+</header>
+
+<main id="main">
+  <noscript><p class="banner">Got It! needs JavaScript to run.</p></noscript>
+  <div class="banner" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" class="link" id="error-action" hidden></button></div>
+
+  <!-- Start -->
+  <section class="screen narrow" id="screen-start">
+    <div class="face big" data-face="curious"></div>
+    <h1 tabindex="-1">Do you really get it?</h1>
+    <p class="lead">Teach a topic to Pip, a curious beginner. Then Pip sits an exam using only what you taught it. Its mistakes show you the gaps in your explanation.</p>
+    <form id="topic-form" class="card">
+      <label for="topic">What do you want to teach?</label>
+      <div class="row">
+        <input id="topic" name="topic" maxlength="80" placeholder="For example, why we have seasons" autocomplete="off">
+        <button class="primary" type="submit">Start</button>
+      </div>
+      <p class="or">or pick a ready-made topic</p>
+      <div class="choices">
+        <button type="button" class="choice" data-featured="fractions"><strong>Adding fractions</strong><span>Maths</span></button>
+        <button type="button" class="choice" data-featured="forces"><strong>Forces and motion</strong><span>Physics</span></button>
+      </div>
+    </form>
+    <p class="live-off" id="live-off" hidden>Live teaching is unavailable right now, but the demo still works.</p>
+    <button type="button" class="secondary" id="start-demo">Watch how it works with a saved demo</button>
+    <p class="small">Your messages and drawings are sent to an AI service (OpenAI) to create Pip's replies. Please don't include personal details.</p>
+  </section>
+
+  <!-- Meet -->
+  <section class="screen narrow" id="screen-meet" hidden>
+    <div class="face big" data-face="curious" id="meet-face"></div>
+    <div id="meet-wait">
+      <h1 tabindex="-1">Pip is getting ready</h1>
+      <p class="lead" id="wait-text" role="status"></p>
+      <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>
+    <div id="meet-ready" hidden>
+      <h1 tabindex="-1">Hi, I'm Pip!</h1>
+      <p class="lead">You're going to teach me about <strong id="meet-topic"></strong>.</p>
+      <div class="card">
+        <h2>What Pip already thinks</h2>
+        <ul id="meet-beliefs" class="plain"></ul>
+        <p class="hint">Pip also has at least one idea it hasn't mentioned. See if you can find it.</p>
+      </div>
+      <div class="card score-card">
+        <p>Pip has just sat a short exam, before any teaching.</p>
+        <p class="score"><span id="meet-score"></span></p>
+        <p class="small">You'll see the questions after the lesson.</p>
+      </div>
+      <button type="button" class="primary wide" id="begin">Start teaching</button>
+    </div>
+  </section>
+
+  <!-- Teach -->
+  <section class="screen" id="screen-teach" hidden>
+    <div class="teach-head">
+      <div>
+        <h1 tabindex="-1" id="teach-title"></h1>
+        <p class="small" id="turns"></p>
+      </div>
+      <button type="button" class="primary" id="ready">Ready for the exam</button>
+    </div>
+    <div class="tabs" role="group" aria-label="Choose what to show">
+      <button type="button" id="tab-chat" aria-pressed="true">Chat</button>
+      <button type="button" id="tab-draw" aria-pressed="false">Draw</button>
+    </div>
+    <div class="work" id="work" data-tab="chat">
+      <section class="panel chat" aria-label="Chat with Pip">
+        <div class="pip-bar">
+          <div class="face" id="chat-face" data-face="curious"></div>
+          <div><strong>Pip</strong><span id="mood" role="status">is curious</span></div>
+        </div>
+        <div id="log" role="log" aria-label="Conversation" tabindex="0"></div>
+        <form id="chat-form">
+          <label for="text" id="text-label">Explain it to Pip</label>
+          <textarea id="text" rows="3" maxlength="600" placeholder="Try giving a reason or an example, not just the answer"></textarea>
+          <div class="row end"><span class="small" id="count">0 / 600</span><button class="primary" type="submit" id="send">Send</button></div>
+        </form>
+      </section>
+      <section class="panel draw" aria-label="Drawing">
+        <div class="tools" role="toolbar" aria-label="Drawing tools">
+          <button type="button" id="pen" aria-pressed="true">Pen</button>
+          <button type="button" id="eraser" aria-pressed="false">Eraser</button>
+          <button type="button" id="undo">Undo</button>
+          <button type="button" id="clear">Clear</button>
+        </div>
+        <canvas id="canvas" width="1024" height="640" aria-label="Drawing area. If you can't draw here, describe your picture in the box below."></canvas>
+        <form id="draw-form">
+          <label for="caption">Describe your drawing <span class="small">(optional, or use this instead of drawing)</span></label>
+          <div class="row"><input id="caption" maxlength="300" autocomplete="off"><button class="primary" type="submit" id="send-drawing">Send drawing</button></div>
+        </form>
+      </section>
+    </div>
+  </section>
+
+  <!-- Results -->
+  <section class="screen results" id="screen-results" hidden>
+    <div class="face big" id="result-face" data-face="gotit"></div>
+    <h1 tabindex="-1" id="result-title"></h1>
+    <div class="versus" id="versus"></div>
+    <p class="lead" id="result-lead"></p>
+    <div id="result-body"></div>
+    <button type="button" class="primary wide" id="again">Teach something else</button>
+  </section>
+</main>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>
