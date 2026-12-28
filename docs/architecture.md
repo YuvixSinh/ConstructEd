@@ -9,8 +9,9 @@ FastAPI serves the static website and JSON API. The browser uses Three.js for th
 | `app/main.py` | Session lifecycle, timed teaching and API routes |
 | `app/engine.py` | Generate and check exams, update notebooks and assess results |
 | `app/curriculum.py` | Seed and query the level-specific curriculum catalogue |
-| `app/data/curriculum.psv` | Editable topic aliases, scopes and learning objectives |
-| `app/brains.py` | Store lesson snapshots, history and result-backed leaderboard entries |
+| `app/data/` | Editable topic aliases, scopes and learning objectives |
+| `app/brains.py` | Store lesson snapshots and history |
+| `app/progress.py` | Validate 50-mark results and publish best-per-topic points |
 | `app/memory.py` | Maintain one bot per local profile, restore topic memory and import earlier lessons |
 | `app/memory_graph.py` | Build weighted links and retrieve related ideas |
 | `app/memory_api.py` | Expose bot identity, topic history and graph endpoints |
@@ -23,7 +24,13 @@ FastAPI serves the static website and JSON API. The browser uses Three.js for th
 
 A browser creates a learner profile identifier and sends it with a new lesson. The server resolves the profile's stable bot identity, checks the curriculum catalogue and prepares an exam. A new topic starts with an empty notebook. A matching topic, subject and level restores the bot's earlier notebook and evidence. Each lesson has its own chat view, deadline and saved snapshot.
 
-Teaching updates the notebook and saves topic memory. The server enforces the selected deadline. Related ideas from the same bot can be retrieved as context for the updater and chat. Completing an exam updates the profile's latest leaderboard entry. Closing a lesson leaves its read-only history available.
+Teaching updates the notebook and saves topic memory. The server enforces the selected deadline. Related ideas from the same bot can be retrieved as context for the updater and chat. The browser's subject and topic sidebar shows notes from the actual stored notebook. Closing a lesson leaves its read-only history available.
+
+## Assessments and points
+
+Gemini generates ten questions for the selected topic and level, each with five distinct one-mark criteria. An independent solve and comparison pass checks the questions before publication. The marker returns earned criteria, which the application validates before awarding marks. Incomplete tests are not published as 50-mark assessments.
+
+The best verified result for each canonical subject, topic and level contributes to a profile's total points. Repeating a test without improving that best does not add points. Leaderboards can filter by level. Older five-mark results remain in history and do not contribute to the new points system.
 
 ## Topic memory and visualisation
 

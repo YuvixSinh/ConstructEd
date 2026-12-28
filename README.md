@@ -29,7 +29,7 @@ The browser stores a local learner profile identifier. History is associated wit
 
 ## Curriculum
 
-The catalogue contains scoped examples across KS3, GCSE and A-level. A matching topic uses its stored objectives. Unlisted topics can still be scoped by Gemini. References point to Department for Education subject content. The catalogue is a starting point and does not cover every exam board specification.
+The catalogue contains 574 topic and level entries across the supported subjects. Type in the topic field to see matching names and aliases. A match uses its stored objectives. Unlisted topics can still be scoped by Gemini. See the [curriculum sources and coverage](docs/curriculum.md) for details.
 
 ## Tests
 
