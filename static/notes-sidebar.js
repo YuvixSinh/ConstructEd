@@ -25,6 +25,10 @@ export function mergeTopics(catalogue, saved) {
   return [...merged.values()].sort((a, b) => a.topic.localeCompare(b.topic));
 }
 
+export function selectCatalogueTopics(catalogue, subject) {
+  return catalogue.filter((entry) => entry.subject === subject);
+}
+
 function noteCard(note) {
   const card = node("article", "", "note-card");
   card.append(node("p", note.text), node("p", `${note.status} · ${note.confidence} confidence`, "small"));
@@ -154,7 +158,8 @@ export function setupNotesSidebar({ api, profileId, subjectName, levelName }) {
       try {
         if (!catalogueCache.has(cacheKey)) {
           const query = new URLSearchParams({ subject, level });
-          catalogueCache.set(cacheKey, api(`/curriculum?${query}`).then((data) => data.topics || []));
+          catalogueCache.set(cacheKey, api(`/curriculum?${query}`)
+            .then((data) => selectCatalogueTopics(data.topics || [], subject)));
         }
         const catalogue = await catalogueCache.get(cacheKey);
         const saved = savedTopics.filter((t) => t.subject === subject && t.level === level);
