@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import threading
+import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
@@ -26,6 +27,7 @@ ROLES = {
     "compare": (8000, 90), "updater": (4000, 45), "chat": (3000, 45),
     "taker": (16000, 120), "marker": (16000, 120),
 }
+TRANSIENT_HTTP = {500, 502, 503, 504}
 
 
 class LLMError(Exception):
@@ -90,6 +92,21 @@ class LLM:
     def available(self) -> bool:
         return bool(self.api_key) and not self.spend.exhausted()
 
+    def _open(self, request: Request, timeout: int, role: str):
+        """Retry temporary provider failures with a short, bounded backoff."""
+        for attempt in range(3):
+            if attempt and self.spend.exhausted():
+                raise BudgetExceeded("Live teaching has reached its spending limit.")
+            try:
+                return urlopen(request, timeout=timeout)
+            except HTTPError as e:
+                if e.code not in TRANSIENT_HTTP or attempt == 2:
+                    raise
+                log.warning("%s: Gemini HTTP %s, retry %d", role, e.code, attempt + 1)
+                if e.fp:
+                    e.close()
+                time.sleep(attempt + 1)
+
     def call(self, role: str, instructions: str, content: str, schema: type[BaseModel], image: str | None = None):
         if not self.api_key:
             raise LLMError("Live teaching isn't configured here.")
@@ -111,12 +128,14 @@ class LLM:
                           headers={"Content-Type": "application/json", "X-goog-api-key": self.api_key})
         for attempt in (1, 2):
             try:
-                with urlopen(request, timeout=timeout) as response:
+                with self._open(request, timeout, role) as response:
                     result = json.load(response)
             except HTTPError as e:
                 if e.code == 429:
                     raise LLMError("Lots of people are teaching right now. Please try again in a minute.") from e
                 log.warning("%s: Gemini returned HTTP %s", role, e.code)
+                if e.code in TRANSIENT_HTTP:
+                    raise LLMError("The AI service is temporarily unavailable. Please try again in a moment.") from e
                 raise LLMError("The AI service had a problem. Please try again.") from e
             except (TimeoutError, URLError) as e:
                 raise LLMError("I couldn't reach the AI service in time. Please try again.") from e
