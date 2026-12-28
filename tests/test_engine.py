@@ -4,9 +4,10 @@ import json
 import pytest
 
 from app import engine, guards
-from app.models import (Agreement, ChatOut, CompareOut, DraftBelief, DraftQuestion, ExaminerOut, MarkedAnswer, MarkerOut,
+from app.models import (Agreement, ChatOut, CompareOut, DraftQuestion, ExaminerOut, MarkedAnswer, MarkerOut,
                         ProposedChange, RewriteItem, RewriteOut, Session, SolvedAnswer, SolverOut, TakenAnswer, TakerOut,
                         UpdaterOut)
+from tests.fixture_exams import load_exam
 
 QS = ["q1", "q2", "q3", "q4", "q5"]
 
@@ -23,8 +24,17 @@ class FakeLLM:
         if isinstance(r, list):
             r = r.pop(0)
         if r is None:
+            if role == "examiner":
+                exam, _ = load_exam("forces" if "forces" in content.lower() else "fractions")
+                return ExaminerOut(
+                    suitable=True, reason="", focus=exam.topic, covers=exam.covers,
+                    assumed_skills=exam.assumed_skills,
+                    questions=[DraftQuestion(**q.model_dump(exclude={"id"})) for q in exam.questions],
+                )
             r = {"chat": ChatOut(reply="Oh! Why?"),
                  "updater": UpdaterOut(drawing_description=None, changes=[]),
+                 "solver": SolverOut(answers=[SolvedAnswer(question_id=q, answer="x") for q in QS]),
+                 "compare": CompareOut(results=[Agreement(question_id=q, agree=True, note="") for q in QS]),
                  "taker": TakerOut(answers=[taken(q) for q in QS]),
                  "marker": MarkerOut(marks=[MarkedAnswer(question_id=q, supported=True, correct=True, feedback="ok") for q in QS], corrections=[])}[role]
         return r
@@ -39,8 +49,8 @@ def change(op, bid=None, text=None, ev="rule", quote="hello"):
 
 
 def session():
-    s = Session(topic="Adding fractions", featured="fractions", state="teaching")
-    s.exam, s.notebook = engine.load_featured("fractions")
+    s = Session(topic="Adding fractions", state="teaching")
+    s.exam, s.notebook = load_exam("fractions")
     return s
 
 
@@ -124,8 +134,7 @@ def test_disputed_questions_are_rewritten_then_dropped():
     dq = DraftQuestion(text="t", is_transfer=False, correct_answer="a", mark_scheme="m", misconception_answer=None)
     good = [Agreement(question_id=q, agree=q != "q2", note="") for q in QS]
     fake = FakeLLM(
-        examiner=ExaminerOut(suitable=True, reason="", covers=["c"], assumed_skills=[], questions=[dq] * 5,
-                             beliefs=[DraftBelief(text="x", is_misconception=i == 2) for i in range(3)]),
+        examiner=ExaminerOut(suitable=True, reason="", focus="x", covers=["c"], assumed_skills=[], questions=[dq] * 5),
         solver=SolverOut(answers=[SolvedAnswer(question_id=q, answer="a") for q in QS]),
         compare=CompareOut(results=good), rewriter=RewriteOut(questions=[RewriteItem(question_id="q2", question=dq)]))
     exam, _ = engine.write_exam(fake, "x")

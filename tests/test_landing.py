@@ -31,8 +31,41 @@ def test_landing_has_labelled_bot_and_learning_controls():
     assert ids["subject"][0] == "select"
 
 
-def test_leaderboard_is_explicitly_sample_data():
+def test_leaderboard_has_a_live_list_and_status():
     source = Path("static/index.html").read_text(encoding="utf-8")
-    assert 'id="sample-leaderboard"' in source
-    assert "Sample leaderboard" in source
-    assert "Illustrative scores" in source
+    assert 'id="leaderboard-list"' in source
+    assert 'id="leaderboard-status"' in source
+    assert "Bot leaderboard" in source
+    assert "Illustrative scores" not in source
+
+
+def test_lesson_introduction_has_requested_topic_context():
+    source = Path("static/index.html").read_text(encoding="utf-8")
+    assert "data-requested-topic" in source
+    assert "data-focus-summary" in source
+
+
+def test_teaching_duration_and_timer_are_accessible():
+    elements = markup()
+    ids = {attrs["id"]: (tag, attrs) for tag, attrs in elements if "id" in attrs}
+    labels = {attrs.get("for") for tag, attrs in elements if tag == "label"}
+    assert "teaching-minutes" in labels
+    assert ids["teaching-minutes"][0] == "select"
+    assert ids["teaching-countdown"][1]["role"] == "timer"
+    assert ids["teaching-time-status"][1]["role"] == "status"
+
+
+def test_curriculum_suggestions_are_optional():
+    elements = markup()
+    ids = {attrs["id"]: (tag, attrs) for tag, attrs in elements if "id" in attrs}
+    labels = {attrs.get("for") for tag, attrs in elements if tag == "label"}
+    assert "topic-suggestion" in labels
+    assert ids["topic-suggestion"][0] == "select"
+    assert "required" not in ids["topic-suggestion"][1]
+
+
+def test_saved_brains_have_a_labelled_region():
+    elements = markup()
+    ids = {attrs["id"]: (tag, attrs) for tag, attrs in elements if "id" in attrs}
+    assert ids["saved-brains"][1]["aria-labelledby"] == "saved-brains-title"
+    assert "saved-brain-list" in ids

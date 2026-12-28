@@ -92,9 +92,9 @@ class LLM:
 
     def call(self, role: str, instructions: str, content: str, schema: type[BaseModel], image: str | None = None):
         if not self.api_key:
-            raise LLMError("Live mode isn't set up here. Try the demo instead.")
+            raise LLMError("Live teaching isn't configured here.")
         if self.spend.exhausted():
-            raise BudgetExceeded("Live mode has reached its spending limit. Try the demo instead.")
+            raise BudgetExceeded("Live teaching has reached its spending limit.")
         max_tokens, timeout = ROLES[role]
         model = CHAT_MODEL if role == "chat" else MODEL
         parts = [{"text": content}]
@@ -132,5 +132,5 @@ class LLM:
             except (KeyError, IndexError, TypeError, ValidationError):
                 log.warning("%s: unusable Gemini response (attempt %d)", role, attempt)
                 if self.spend.exhausted():
-                    raise BudgetExceeded("Live mode has reached its spending limit. Try the demo instead.")
+                    raise BudgetExceeded("Live teaching has reached its spending limit.")
         raise LLMError("I got a muddled answer from the AI service. Please try again.")

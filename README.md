@@ -1,43 +1,46 @@
 # Got It!
 
-Got It! is a learning-by-teaching web app. A student teaches a curious bot, watches its notebook become a 3D brain, and reviews the bot's knowledge check before and after the lesson.
-
-The app builds on Aarush's implementation and the original [TeachBack plan](Project_Plan_v1.md).
+Got It! is a learning-by-teaching website. Create a bot, teach it with your own text or drawings, then see how it performs on a level-appropriate knowledge check.
 
 ## Run locally
 
-Use Python 3.11 or newer. Create a virtual environment and install the dependencies.
+Use Python 3.11 or newer. From the repository root in PowerShell
 
 ~~~powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 Copy-Item .env.example .env
-# Edit .env and set GEMINI_API_KEY before starting the server.
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+# Edit .env and set GEMINI_API_KEY before starting.
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
 ~~~
 
-Open http://localhost:8000. The saved demo works without a provider key. For live lessons, get a key from [Google AI Studio](https://aistudio.google.com/apikey) and set `GEMINI_API_KEY` in your local `.env` file. Keep that file out of source control, then restart the server if it is already running. The model and estimated spending limit can be changed in `.env`.
+Open http://localhost:8000. Get a key from [Google AI Studio](https://aistudio.google.com/apikey). Keep the key in `.env`. Restart the server after changing it.
 
-## Experience
+## Using the app
 
-- Choose a bot name, subject, and study level on the landing page.
-- Teach through text or drawings and explore the animated 3D brain.
-- Complete the knowledge check and inspect the evidence in the results.
-- The leaderboard currently shows explicitly labelled sample entries.
+- Choose a bot name, topic, subject, study level and teaching time.
+- Teach through text or drawings. The brain visualises the notebook as it grows.
+- The countdown begins when teaching starts. At expiry, finish the knowledge check.
+- Close a bot to archive its visual history. A new lesson creates a new bot.
+- Completed checks appear on the leaderboard. Each browser profile has at most one current leaderboard entry.
+
+The browser stores a local learner profile identifier. History is associated with that browser and is not a sign-in account. The server stores lesson snapshots and the seeded curriculum catalogue under `.local/`.
+
+## Curriculum
+
+The catalogue contains scoped examples across KS3, GCSE and A-level. A matching topic uses its stored objectives. Unlisted topics can still be scoped by Gemini. References point to Department for Education subject content. The catalogue is a starting point and does not cover every exam board specification.
 
 ## Tests
 
 ~~~powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest
 ~~~
 
-Live evaluation scripts in `evals/` call a paid provider and are not part of the normal test suite.
+Tests use local fixtures and mocked provider responses. Live lessons require Gemini access and may incur API charges. The estimated spending limit and model are configurable in `.env`.
 
 ## Project map
 
+- [Original TeachBack plan](Project_Plan_v1.md)
 - [Product specification](docs/spec.md)
 - [Architecture](docs/architecture.md)
 - [Task board](docs/tasks.md)
-- [Original plan](Project_Plan_v1.md)
-- [Aarush's write-up](WRITEUP.md)

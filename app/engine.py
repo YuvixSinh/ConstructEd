@@ -2,15 +2,12 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
-from . import guards, prompts
+from . import curriculum, guards, prompts
 from .llm import LLMError
-from .models import (Belief, ChatOut, CompareOut, Exam, ExaminerOut, Level, MarkerOut, Message, Question, RewriteOut,
+from .models import (Belief, ChatOut, CompareOut, Exam, ExaminerOut, Level, Mark, MarkerOut, Message, Question, RewriteOut,
                      Session, Sitting, SolverOut, Subject, TakerOut, UpdaterOut)
 
-DATA = Path(__file__).parent / "data"
-FEATURED = {"fractions": "Adding fractions", "forces": "Forces and motion"}
 LEVEL_GUIDANCE = {
     "foundation": "UK Key Stage 3: introductory concepts, everyday examples and simple reasoning.",
     "standard": "UK GCSE: syllabus-level explanations, application and multi-step reasoning.",
@@ -43,26 +40,30 @@ def check_exam(llm, exam: Exam) -> list[dict]:
 
 
 def write_exam(llm, topic: str, level: Level = "standard", subject: Subject = "other") -> tuple[Exam, list[Belief]]:
-    context = "\n".join([block("topic", topic), block("subject", subject),
-                         block("level", {"id": level, "guidance": LEVEL_GUIDANCE[level]})])
+    entry = curriculum.lookup(topic, subject, level)
+    if entry:
+        subject = entry["subject"]
+    parts = [block("topic", topic), block("subject", subject),
+             block("level", {"id": level, "guidance": LEVEL_GUIDANCE[level]})]
+    if entry:
+        parts.append(block("curriculum", entry))
+    context = "\n".join(parts)
     out = llm.call("examiner", prompts.EXAMINER, context, ExaminerOut)
     if not out.suitable:
         raise LLMError(out.reason or "I can't write a fair exam on that. Try a more specific topic.")
-    if len(out.questions) < 5 or sum(b.is_misconception for b in out.beliefs) != 1:
+    if len(out.questions) < 5:
         raise LLMError("I couldn't write a fair exam on that. Try rewording the topic.")
-    exam = Exam(topic=topic, covers=out.covers[:4], assumed_skills=out.assumed_skills,
+    focus = entry["focus"] if entry else (out.focus.strip() or topic)
+    exam = Exam(topic=topic, focus=focus, curriculum=entry, covers=out.covers[:4], assumed_skills=out.assumed_skills,
                 questions=[Question(id=f"q{i}", **q.model_dump()) for i, q in enumerate(out.questions[:5], 1)])
-    beliefs = [Belief(id=f"b{i}", **b.model_dump()) for i, b in enumerate(out.beliefs, 1)]
-    misconception = next(b.text for b in beliefs if b.is_misconception)
-
     disputed = check_exam(llm, exam)
     for _ in range(2):
         if not disputed:
             break
         bad = {d["question_id"] for d in disputed}
         content = "\n".join([
-            block("topic", topic), block("level", LEVEL_GUIDANCE[level]), block("subject", subject),
-            block("misconception", misconception), block("disputed", disputed),
+            block("topic", topic), block("focus", focus), block("level", LEVEL_GUIDANCE[level]), block("subject", subject),
+            block("disputed", disputed),
             block("other_questions", [q.text for q in exam.questions if q.id not in bad]),
         ])
         fixed = {r.question_id: r.question for r in llm.call("rewriter", prompts.REWRITER, content, RewriteOut).questions}
@@ -73,17 +74,18 @@ def write_exam(llm, topic: str, level: Level = "standard", subject: Subject = "o
     exam.questions = [q for q in exam.questions if q.id not in still_bad]
     if len(exam.questions) < 3:
         raise LLMError("I couldn't write a fair exam on that. Try a more specific topic.")
-    return exam, beliefs
-
-
-def load_featured(key: str) -> tuple[Exam, list[Belief]]:
-    raw = json.loads((DATA / f"{key}.json").read_text(encoding="utf-8"))
-    return Exam(**raw["exam"]), [Belief(**b) for b in raw["beliefs"]]
+    return exam, []
 
 
 # ---------- exam ----------
 def sit_exam(llm, exam: Exam, notebook: list[Belief], final: bool, bot_name: str = "Pip") -> Sitting:
     book = [b.model_copy(deep=True) for b in notebook]
+    if not book:
+        return Sitting(notebook=[], marks=[Mark(
+            question_id=q.id, answer="I don't know", reasoning="Nothing has been taught yet.",
+            cited_belief_ids=[], dont_know=True, supported=False, correct=False, score=0,
+            feedback="No explanation has been taught yet.", guard_note="No topic knowledge has been taught yet.",
+        ) for q in exam.questions])
     taken = llm.call("taker", prompts.TAKER, "\n".join([
         block("notebook", notebook_view(book)), block("assumed_skills", exam.assumed_skills),
         block("questions", [{"question_id": q.id, "question": q.text} for q in exam.questions]),
@@ -117,10 +119,9 @@ def sit_exam(llm, exam: Exam, notebook: list[Belief], final: bool, bot_name: str
 # ---------- session steps ----------
 def prepare(llm, s: Session) -> None:
     if s.exam is None:
-        if s.featured and s.level == "standard":
-            s.exam, s.notebook = load_featured(s.featured)
-        else:
-            s.exam, s.notebook = write_exam(llm, s.topic, s.level, s.subject)
+        s.exam, s.notebook = write_exam(llm, s.topic, s.level, s.subject)
+    if s.exam.curriculum:
+        s.subject = s.exam.curriculum.subject
     s.before = sit_exam(llm, s.exam, s.notebook, final=False, bot_name=s.bot_name)
     s.state = "teaching"
 
@@ -137,10 +138,11 @@ def teach(llm, s: Session, text: str, image: str | None = None) -> Message:
     draft = s.model_copy(deep=True)  # commit only if Pip's reply also succeeds
     changes = guards.apply_changes(draft, out, mid, text, bool(image))
     msg = Message(id=mid, role="teacher", text=text, has_drawing=bool(image),
-                  drawing_description=out.drawing_description if image else None)
+                  drawing_png=image, drawing_description=out.drawing_description if image else None)
     draft.messages.append(msg)
     reply = llm.call("chat", prompts.CHAT.replace("Pip", s.bot_name), "\n".join([
-        block("topic", s.topic), block("subject", s.subject), block("study_level", LEVEL_GUIDANCE[s.level]),
+        block("topic", s.topic), block("focus", s.exam.focus if s.exam and s.exam.focus else s.topic),
+        block("subject", s.subject), block("study_level", LEVEL_GUIDANCE[s.level]),
         block("notebook", notebook_view(draft.notebook)),
         block("just_changed", [{"change": c.op, "before": c.before, "after": c.after} for c in changes] or "nothing"),
         block("conversation", [{"from": m.role, "text": m.text, **({"drawing_shows": m.drawing_description} if m.has_drawing else {})}

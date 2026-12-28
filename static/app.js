@@ -10,17 +10,200 @@ const el = (tag, cls, text) => {
 };
 const pad = new Pad($("canvas"));
 let brain = null; // the 3D brain is extra: without WebGL the captions still tell the story
-import("./brain.js").then((m) => { brain = m.createBrain(); session ? placeBrain() : showHeroBrain(); }).catch(() => document.body.classList.add("no-brain"));
+import("./brain.js").then((m) => { brain = m.createBrain(); if (historySnapshot) showHistoryBrain(); else session ? placeBrain() : showHeroBrain(); }).catch(() => document.body.classList.add("no-brain"));
 const drawings = {}; // message id -> picture, kept in this browser tab only
 let session = null, busy = false, run = 0;
+let clockOffset = 0, clockInterval = null, warned = false, expiredAnnounced = false;
+let curriculumRun = 0, suggestions = [];
+let savedBrainsRun = 0;
+let historySnapshot = null;
+function browserProfileId() {
+  let id;
+  try { id = localStorage.getItem("gotit-profile"); } catch { /* Storage is optional. */ }
+  if (!id) {
+    if (crypto.randomUUID) id = crypto.randomUUID();
+    else {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      bytes[6] = (bytes[6] & 15) | 64;
+      bytes[8] = (bytes[8] & 63) | 128;
+      const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    }
+    try { localStorage.setItem("gotit-profile", id); } catch { /* Keep this tab's profile in memory. */ }
+  }
+  return id;
+}
+const profileId = browserProfileId();
+const profileQuery = () => "?" + new URLSearchParams({ profile_id: profileId });
+async function loadSavedBrains() {
+  const mine = ++savedBrainsRun, region = $("saved-brains"), list = $("saved-brain-list");
+  region.hidden = false;
+  list.replaceChildren(el("p", "small", "Loading learning history…"));
+  try {
+    const data = await api(`/profiles/${encodeURIComponent(profileId)}/history`);
+    if (mine !== savedBrainsRun) return;
+    const entries = Array.isArray(data.brains) ? data.brains : [];
+    list.replaceChildren(...(entries.length ? entries.map(savedBrainRow) : [el("p", "small", "No saved brains yet. Start a lesson to create one.")]));
+  } catch { if (mine === savedBrainsRun) list.replaceChildren(el("p", "small", "Learning history could not be loaded. Refresh to try again.")); }
+}
+function savedBrainRow(data) {
+  const row = el("div", "saved-brain-row"), info = el("div"), actions = el("div", "saved-brain-actions");
+  info.append(el("strong", "", data.focus || data.topic));
+  const score = data.score != null && data.total ? ` · ${data.score}/${data.total}` : "";
+  info.append(el("p", "small", `${data.bot_name} · ${subjectName(data.subject)} · ${levelName(data.level)}${score}`));
+  const view = el("button", "secondary", "View brain");
+  view.type = "button";
+  view.onclick = () => viewHistory(data);
+  actions.append(view);
+  row.append(info, actions);
+  return row;
+}
+async function viewHistory(entry) {
+  showError();
+  try {
+    const data = await api(`/brains/${encodeURIComponent(entry.brain_id)}${profileQuery()}`);
+    historySnapshot = data;
+    $("history-title").textContent = data.focus || data.topic;
+    const score = entry.score != null && entry.total ? ` · ${entry.score}/${entry.total}` : "";
+    $("history-context").textContent = `${data.bot_name} · ${subjectName(data.subject)} · ${levelName(data.level)}${score}`;
+    $("history-caption").textContent = `Read-only brain visualisation for ${data.bot_name}. Connections show what was taught.`;
+    const messages = $("history-messages");
+    messages.replaceChildren(...(data.messages?.length ? data.messages.map((m) => {
+      const item = el("p", "bubble " + m.role, `${m.role === "teacher" ? "You" : data.bot_name}: ${m.text || (m.has_drawing ? "Drawing" : "")}`);
+      if (data.drawings?.[m.id]) {
+        const image = el("img");
+        image.src = data.drawings[m.id];
+        image.alt = "Drawing from this teaching message";
+        item.append(image);
+      }
+      return item;
+    }) : [el("p", "small", "No teaching messages were saved.")]));
+    renderHistoryNotebook(data.notebook || []);
+    renderHistoryResults(data.results);
+    show("history");
+    showHistoryBrain();
+  } catch (e) { showError(e.message); }
+}
+function renderHistoryNotebook(notebook) {
+  const host = $("history-notebook");
+  host.replaceChildren(...(notebook.length ? notebook.map((belief) => {
+    const item = el("div", "lesson");
+    item.append(el("p", "", belief.text), el("p", "small", `${belief.origin} · ${belief.status}`));
+    for (const change of belief.history || []) {
+      const description = change.before && change.after ? `${change.before} → ${change.after}` : change.after || change.before || change.quote || "";
+      item.append(el("p", "small", `${change.op}: ${description}`));
+    }
+    return item;
+  }) : [el("p", "small", "No notebook entries were saved.")]));
+}
+function renderHistoryResults(results) {
+  const section = $("history-results"), host = $("history-result-body");
+  section.hidden = !results;
+  host.replaceChildren();
+  if (!results) return;
+  host.append(el("p", "", `Before: ${results.before}/${results.total} · After: ${results.after}/${results.total}`));
+  for (const question of results.questions || []) {
+    const item = el("details", "question");
+    item.append(el("summary", "", question.text));
+    if (question.after) item.append(el("p", "", `Answer: ${question.after.answer}`), el("p", "small", question.after.feedback || ""));
+    host.append(item);
+  }
+}
+function showHistoryBrain() {
+  if (brain && historySnapshot?.brain) brain.show($("brain-history"), historySnapshot.brain);
+}
+async function loadLeaderboard() {
+  const list = $("leaderboard-list"), status = $("leaderboard-status");
+  try {
+    const data = await api("/leaderboard");
+    const entries = Array.isArray(data.entries) ? data.entries : [];
+    list.replaceChildren(...entries.map((entry, index) => {
+      const row = el("li"), detail = el("div");
+      detail.append(el("strong", "", entry.bot_name), el("span", "", `${entry.topic} · ${levelName(entry.level)}`));
+      row.append(el("span", "rank", String(index + 1)), detail, el("b", "", `${entry.score}/${entry.total}`));
+      return row;
+    }));
+    status.textContent = entries.length ? "" : "No completed knowledge checks yet.";
+  } catch { status.textContent = "Leaderboard unavailable right now."; }
+}
+async function loadSuggestions() {
+  const mine = ++curriculumRun;
+  const field = $("suggestion-field"), select = $("topic-suggestion");
+  field.hidden = true;
+  $("suggestion-focus").textContent = "";
+  try {
+    const query = new URLSearchParams({ subject: $("subject").value, level: $("level").value });
+    const data = await api("/curriculum?" + query);
+    if (mine !== curriculumRun) return;
+    suggestions = Array.isArray(data.topics) ? data.topics : [];
+    const first = el("option", "", "Choose a suggestion");
+    first.value = "";
+    select.replaceChildren(first, ...suggestions.map((item, index) => {
+      const option = el("option", "", item.topic);
+      option.value = String(index);
+      return option;
+    }));
+    field.hidden = !suggestions.length;
+  } catch { /* Custom topics remain available if suggestions cannot be loaded. */ }
+}
+function chooseSuggestion() {
+  const value = $("topic-suggestion").value;
+  const item = value === "" ? null : suggestions[Number(value)];
+  $("suggestion-focus").textContent = item?.focus ? "Suggested focus: " + item.focus : "";
+  if (item) $("topic").value = item.topic;
+}
+function acceptSession(next) {
+  session = next;
+  if (Number.isFinite(next.server_time)) clockOffset = next.server_time * 1000 - Date.now();
+}
+function secondsLeft() {
+  if (session?.teaching_deadline == null) return null;
+  return Math.max(0, Math.ceil((session.teaching_deadline * 1000 - Date.now() - clockOffset) / 1000));
+}
+function timeExpired() { return secondsLeft() === 0; }
+function stopClock() { clearInterval(clockInterval); clockInterval = null; }
+function updateClock() {
+  const left = secondsLeft();
+  if (left === null) return;
+  const minutes = Math.floor(left / 60), seconds = left % 60;
+  $("teaching-countdown").textContent = `${minutes}:${String(seconds).padStart(2, "0")}`;
+  if (left === 0 && !expiredAnnounced) {
+    expiredAnnounced = true;
+    $("teaching-time-status").textContent = "Teaching time has ended. Start the knowledge check to see what your bot learned.";
+    setBusy(busy);
+  } else if (left > 0 && left <= 60 && !warned) {
+    warned = true;
+    $("teaching-time-status").textContent = "One minute or less of teaching time remains.";
+  }
+}
+function startClock() {
+  stopClock();
+  warned = expiredAnnounced = false;
+  $("teaching-time-status").textContent = "";
+  updateClock();
+  if (!timeExpired()) clockInterval = setInterval(updateClock, 1000);
+}
 let pendingName = "Pip";
 const botName = () => session?.bot_name || pendingName;
 const levelName = (level) => ({ foundation: "KS3", standard: "GCSE", challenge: "A-level" }[level] || "GCSE");
-const subjectName = (subject) => ({ maths: "Maths", science: "Science", other: "Other" }[subject] || "Other");
+const subjectName = (subject) => ({ maths: "Maths", science: "Science", biology: "Biology", chemistry: "Chemistry", physics: "Physics", computing: "Computing", english: "English", history: "History", geography: "Geography", other: "Other" }[subject] || "Other");
+const lessonFocus = () => session?.focus || session?.topic || "";
 function updateNames() {
   document.querySelectorAll("[data-bot-name]").forEach((node) => { node.textContent = botName(); });
   document.querySelectorAll("[data-session-context]").forEach((node) => {
     node.textContent = subjectName(session?.subject) + " · " + levelName(session?.level);
+  });
+  document.querySelectorAll("[data-session-duration]").forEach((node) => {
+    node.textContent = `Teaching time: ${session?.teaching_minutes || 10} minutes, starting when you begin.`;
+  });
+  const changed = lessonFocus().trim().toLowerCase() !== (session?.topic || "").trim().toLowerCase();
+  document.querySelectorAll("[data-requested-topic]").forEach((node) => {
+    node.hidden = !changed;
+    node.textContent = changed ? "Your requested topic: " + session.topic : "";
+  });
+  document.querySelectorAll("[data-focus-summary]").forEach((node) => {
+    node.hidden = !changed;
+    node.textContent = changed ? "Lesson focus: " + lessonFocus() : "";
   });
   $("chat-panel").setAttribute("aria-label", "Chat with " + botName());
 }
@@ -37,7 +220,8 @@ function lessonOptions() {
     $("bot-name").reportValidity();
     return null;
   }
-  return { bot_name: pendingName, subject: $("subject").value, level: $("level").value };
+  return { profile_id: profileId, bot_name: pendingName, subject: $("subject").value, level: $("level").value,
+    teaching_minutes: Number($("teaching-minutes").value) };
 }
 
 // ---------- talking to the server ----------
@@ -67,11 +251,11 @@ function showError(message, label, action) {
 function show(name) {
   if (session) updateNames();
   for (const s of document.querySelectorAll(".screen")) s.hidden = s.id !== "screen-" + name;
-  $("demo-pill").hidden = session?.mode !== "demo";
   window.scrollTo(0, 0);
   $("log").scrollTop = $("log").scrollHeight;
   const h = [...$("screen-" + name).querySelectorAll("h1")].find((x) => x.offsetParent);
   h?.focus({ preventScroll: true });
+  if (name === "start") { loadSavedBrains(); loadLeaderboard(); }
 }
 const remember = (id) => { try { id ? sessionStorage.setItem("gotit", id) : sessionStorage.removeItem("gotit"); } catch { /* storage is optional */ } };
 
@@ -83,13 +267,14 @@ async function begin(body) {
   busy = true;
   showError();
   try {
-    session = await api("/sessions", { ...options, ...body });
+    acceptSession(await api("/sessions", { ...options, ...body }));
     updateNames();
     remember(session.id);
     await waitForLesson();
   } catch (e) {
     show("start");
-    showError(e.message, body.mode === "demo" ? null : "Open the demo", () => begin({ mode: "demo" }));
+    if (e.preparation) showError(e.message, "Edit topic", () => { showError(); $("topic").focus(); });
+    else showError(e.message);
   } finally {
     busy = false;
   }
@@ -101,7 +286,7 @@ async function pollWhile(state) {
     if (mine !== run) return false;
     const next = await api("/sessions/" + session.id);
     if (mine !== run) return false;
-    session = next;
+    acceptSession(next);
   }
   return true;
 }
@@ -120,13 +305,24 @@ async function waitForLesson() {
     const stop = waiting(botName() + " is getting ready", ["Setting up the exam.", "Checking that the exam is fair.", botName() + " is trying the exam before your lesson.", "Nearly there."]);
     try { if (!(await pollWhile("preparing"))) return; } finally { stop(); }
   }
-  if (session.state === "error") { const m = session.error; leave(); throw new Error(m); }
+  if (session.state === "error") {
+    const m = session.error;
+    leave();
+    throw Object.assign(new Error(m), { preparation: true });
+  }
   $("meet-wait").hidden = true;
   $("meet-ready").hidden = false;
-  $("meet-topic").textContent = session.topic;
+  $("meet-topic").textContent = lessonFocus();
   $("meet-beliefs").replaceChildren(...session.beliefs.map((b) => el("li", "", `“${b}”`)));
   const outline = () => session.covers.map((c) => el("li", "", c));
   $("meet-covers").replaceChildren(...outline());
+  const curriculum = session.curriculum;
+  $("curriculum-details").hidden = !curriculum;
+  $("curriculum-objectives").replaceChildren(...(curriculum?.objectives || []).map((item) => el("li", "", item)));
+  if (curriculum?.source) {
+    $("curriculum-source").href = curriculum.source;
+    $("curriculum-source").hidden = false;
+  } else $("curriculum-source").hidden = true;
   $("meet-format").textContent = `${session.before.total} short questions. Some use the idea in a new situation, so explain why it works, not just what to do.`;
   $("meet-score").textContent = `${session.before.score} out of ${session.before.total}`;
   show("meet");
@@ -151,11 +347,27 @@ function placeBrain() {
 
 // ---------- teach ----------
 const MOODS = { curious: "is curious", confused: "is confused", gotit: "says “Got it!”" };
+async function startTeaching() {
+  if (busy || !session) return;
+  busy = true;
+  $("begin").disabled = true;
+  const mine = run;
+  try {
+    const next = await api(`/sessions/${session.id}/begin`, {});
+    if (mine === run) { acceptSession(next); busy = false; openLesson(); }
+  } catch (e) {
+    if (mine === run) showError(e.message);
+  } finally {
+    busy = false;
+    $("begin").disabled = false;
+  }
+}
 function openLesson() {
   pad.reset();
   $("text").value = $("caption").value = "";
   drawLesson();
   show("teach");
+  startClock();
   if (session.mode === "live" && matchMedia("(min-width: 821px)").matches) $("text").focus();
 }
 function bubble(role, text, picture) {
@@ -166,10 +378,9 @@ function bubble(role, text, picture) {
   return b;
 }
 function drawLesson() {
-  const demo = session.mode === "demo", next = session.demo_next;
   $("teach-covers").replaceChildren(...session.covers.map((c) => el("li", "", c)));
   placeBrain();
-  $("teach-title").textContent = session.topic;
+  $("teach-title").textContent = lessonFocus();
   $("log").replaceChildren(
     bubble("pip", "I'm ready to learn! Where should we start?"),
     ...session.messages.map((m) => bubble(m.role, m.has_drawing && !drawings[m.id] ? `(your drawing) ${m.text}`.trim() : m.text, drawings[m.id])));
@@ -178,35 +389,23 @@ function drawLesson() {
   const mood = last?.face || "curious";
   setFace($("chat-face"), mood, botName());
   $("mood").textContent = MOODS[mood];
-  $("turns").textContent = demo
-    ? (next ? `Saved lesson, step ${next.number} of ${next.total}. Press Send to play it.` : `That's the whole lesson. ${botName()} is ready for the exam.`)
-    : `${session.turns_left} ${session.turns_left === 1 ? "message" : "messages"} left`;
-  $("text-label").textContent = demo ? "Saved message (you can't edit this in the demo)" : "Explain it to " + botName();
-  $("text").readOnly = $("caption").readOnly = pad.locked = demo;
-  if (demo) {
-    $("text").value = next?.text || "";
-    pad.reset();
-    if (next?.drawing) {
-      const i = new Image();
-      i.onload = () => { if (session?.demo_next?.drawing) pad.show(i); };
-      i.src = next.drawing;
-    }
-    tab(next?.drawing ? "draw" : "chat");
-  }
+  $("turns").textContent = `${session.turns_left} ${session.turns_left === 1 ? "message" : "messages"} left`;
+  $("text-label").textContent = "Explain it to " + botName();
   setBusy(false);
 }
 function setBusy(on) {
-  const demo = session?.mode === "demo", next = session?.demo_next;
-  const done = demo ? !next : session?.turns_left <= 0;
-  $("send").disabled = on || done || (demo && !!next?.drawing);
-  $("send-drawing").disabled = on || done || (demo && !next?.drawing);
-  $("ready").disabled = on || (demo && !!next);
-  for (const id of ["pen", "eraser", "undo", "clear"]) $(id).disabled = demo;
+  const expired = timeExpired();
+  const done = expired || session?.turns_left <= 0;
+  $("send").disabled = on || done;
+  $("send-drawing").disabled = on || done;
+  $("ready").disabled = on;
+  $("ready").textContent = expired ? "Start knowledge check" : "Ready for the exam";
+  for (const id of ["pen", "eraser", "undo", "clear"]) $(id).disabled = on || expired;
   $("work").setAttribute("aria-busy", on);
-  $("count").textContent = demo ? "" : `${$("text").value.length} / 600`;
+  $("count").textContent = `${$("text").value.length} / 600`;
 }
 async function send(text, picture, after) {
-  if (busy) return;
+  if (busy || timeExpired()) { updateClock(); return; }
   busy = true;
   showError();
   setBusy(true);
@@ -216,10 +415,9 @@ async function send(text, picture, after) {
   $("mood").textContent = "is thinking";
   tab("chat");
   try {
-    if (session.mode === "demo") await sleep(700);
-    const next = await api(`/sessions/${waitingFor}/messages`, session.mode === "demo" ? {} : { text, drawing_png: picture || null });
+    const next = await api(`/sessions/${waitingFor}/messages`, { text, drawing_png: picture || null });
     if (mine !== run) return;
-    session = next;
+    acceptSession(next);
     if (picture) drawings[session.messages.at(-2).id] = picture;
     after();
     drawLesson();
@@ -234,7 +432,6 @@ async function send(text, picture, after) {
 }
 function failed(e) {
   if (e.status === 404) { leave(); showError(e.message); }
-  else if (e.status === 503) showError(e.message, "Open the demo", () => { leave(); begin({ mode: "demo" }); });
   else showError(e.message);
 }
 function tab(name) {
@@ -265,23 +462,27 @@ async function sitExam() {
   if (session.mode === "live" && !session.messages.length &&
       !confirm(`You haven't taught ${botName()} anything yet. Send it into the exam anyway?`)) return;
   busy = true;
+  stopClock();
   showError();
   const stop = waiting(botName() + " is sitting the exam", ["It can only use what's in its notebook.", "The answers are being marked.", "Nearly there."]);
   try {
-    session = await api(`/sessions/${session.id}/exam`, {});
+    acceptSession(await api(`/sessions/${session.id}/exam`, {}));
     await finishExam();
   } catch (e) {
     show("teach");
+    startClock();
     failed(e);
   } finally {
     stop();
     busy = false;
+    if (!$("screen-teach").hidden) setBusy(false);
   }
 }
 async function finishExam() {
   if (!(await pollWhile("examining"))) return;
   if (session.state === "error") {
     show("teach");
+    startClock();
     $("ready").disabled = false;
     return showError(session.error, "Try the exam again", sitExam);
   }
@@ -303,6 +504,7 @@ function section(title, intro) {
   return s;
 }
 function showResults(r) {
+  stopClock();
   const gained = r.after - r.before, full = r.after === r.total;
   setFace($("result-face"), full ? "gotit" : gained > 0 ? "curious" : "confused", botName());
   $("result-title").textContent = full ? `${botName()} got it!` : gained > 0 ? `${botName()} got some of it` : `${botName()} didn't get it yet`;
@@ -332,12 +534,14 @@ function showResults(r) {
     body.append(s);
   }
 
-  const m = r.misconception, hid = section(`${botName()}'s hidden misconception`);
-  hid.append(el("p", "quote", `“${m.text}”`));
-  hid.append(el("p", "", m.status === "replaced" ? `Message ${m.changed_by} changed its mind. Now it thinks: “${m.now}”`
-    : m.status === "doubted" ? `Message ${m.changed_by} made ${botName()} doubt this, but it never learned what to think instead.`
-    : `${botName()} still believes this. Nothing in your lesson gave it a reason to stop.`));
-  body.append(hid);
+  if (r.misconception) {
+    const m = r.misconception, hid = section("A misconception in the lesson");
+    hid.append(el("p", "quote", `“${m.text}”`));
+    hid.append(el("p", "", m.status === "replaced" ? `Message ${m.changed_by} changed its mind. Now it thinks: “${m.now}”`
+      : m.status === "doubted" ? `Message ${m.changed_by} made ${botName()} doubt this, but it never learned what to think instead.`
+      : `${botName()} still believes this. Nothing in your lesson gave it a reason to stop.`));
+    body.append(hid);
+  }
 
   const qs = section("The exam, answer by answer");
   r.questions.forEach((q, i) => {
@@ -363,7 +567,7 @@ function showResults(r) {
     for (const l of r.lessons) {
       const d = el("div", "lesson");
       d.append(el("h3", "", `Message ${l.number}${l.has_drawing ? " (drawing)" : ""}`));
-      const picture = drawings[l.id] || (r.mode === "demo" && l.has_drawing ? "/static/demo-drawing.png" : null);
+      const picture = drawings[l.id];
       if (picture) { const i = el("img"); i.src = picture; i.alt = l.drawing_description || "Your drawing"; d.append(i); }
       if (l.text) d.append(el("p", "quote", `“${l.text}”`));
       const ul = el("ul", "changes");
@@ -385,7 +589,9 @@ function showResults(r) {
 // ---------- leaving and coming back ----------
 function leave() {
   run++;
+  stopClock();
   session = null;
+  historySnapshot = null;
   busy = false;
   remember(null);
   for (const k of Object.keys(drawings)) delete drawings[k];
@@ -393,20 +599,36 @@ function leave() {
   show("start");
   showHeroBrain();
 }
+async function closeLesson() {
+  if (busy) return;
+  if (!session?.brain_id) { leave(); return; }
+  busy = true;
+  showError();
+  try {
+    await api(`/brains/${encodeURIComponent(session.brain_id)}/close${profileQuery()}`, {});
+    leave();
+  } catch (e) { showError(e.message); }
+  finally { busy = false; }
+}
+async function restoreSessionView() {
+    const id = session.id;
+    if (session.state === "results") showResults(await api(`/sessions/${id}/results`));
+    else if (session.state === "examining") {
+      const stop = waiting(botName() + " is sitting the exam", ["The answers are being marked."]);
+      try { await finishExam(); } finally { stop(); }
+    } else if (session.teaching_started_at != null || session.messages.length) {
+      openLesson();
+      if (session.state === "error") showError(session.error, "Try the exam again", sitExam);
+    } else await waitForLesson();
+}
 async function resume() {
   let id = null;
   try { id = sessionStorage.getItem("gotit"); } catch { /* storage is optional */ }
   if (!id) return;
   try {
-    session = await api("/sessions/" + id);
-    if (session.state === "results") showResults(await api(`/sessions/${id}/results`));
-    else if (session.state === "examining") {
-      const stop = waiting(botName() + " is sitting the exam", ["The answers are being marked."]);
-      try { await finishExam(); } finally { stop(); }
-    } else if (session.messages.length) {
-      openLesson();
-      if (session.state === "error") showError(session.error, "Try the exam again", sitExam);
-    } else await waitForLesson();
+    acceptSession(await api("/sessions/" + id));
+    if (session.state === "closed" || session.state === "archived") { leave(); return; }
+    await restoreSessionView();
   } catch { leave(); }
 }
 
@@ -417,12 +639,18 @@ $("topic-form").addEventListener("submit", (e) => {
   begin({ topic });
 });
 $("bot-name").addEventListener("input", () => $("bot-name").setCustomValidity(""));
-for (const b of document.querySelectorAll("[data-featured]")) b.addEventListener("click", () => {
-  $("subject").value = b.dataset.featured === "fractions" ? "maths" : "science";
-  begin({ featured: b.dataset.featured });
+$("subject").addEventListener("change", loadSuggestions);
+$("level").addEventListener("change", loadSuggestions);
+$("topic-suggestion").addEventListener("change", chooseSuggestion);
+$("topic").addEventListener("input", () => {
+  const value = $("topic-suggestion").value;
+  const selected = value === "" ? null : suggestions[Number(value)];
+  if (selected && $("topic").value !== selected.topic) {
+    $("topic-suggestion").value = "";
+    $("suggestion-focus").textContent = "";
+  }
 });
-$("start-demo").addEventListener("click", () => begin({ mode: "demo" }));
-$("begin").addEventListener("click", openLesson);
+$("begin").addEventListener("click", startTeaching);
 $("chat-form").addEventListener("submit", (e) => { e.preventDefault(); sendText(); });
 $("text").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(hover: hover)").matches) { e.preventDefault(); if (!$("send").disabled) sendText(); }
@@ -437,14 +665,22 @@ $("tab-chat").addEventListener("click", () => tab("chat"));
 $("tab-draw").addEventListener("click", () => tab("draw"));
 $("ready").addEventListener("click", sitExam);
 $("again").addEventListener("click", leave);
-$("home").addEventListener("click", () => {
-  if (session && !$("screen-teach").hidden && session.messages.length && !confirm(`Leave this lesson? ${botName()} will forget it.`)) return;
-  leave();
+$("close-lesson").addEventListener("click", closeLesson);
+$("history-back").addEventListener("click", leave);
+$("home").addEventListener("click", () => session?.brain_id ? closeLesson() : leave());
+window.addEventListener("pagehide", (event) => {
+  if (event.persisted || !session?.brain_id) return;
+  const url = `/api/brains/${encodeURIComponent(session.brain_id)}/close${profileQuery()}`;
+  if (!navigator.sendBeacon(url, new Blob(["{}"], { type: "application/json" }))) {
+    fetch(url, { method: "POST", keepalive: true }).catch(() => {});
+  }
 });
 api("/health").then((h) => {
   if (h.live) return;
   $("live-off").hidden = false;
-  for (const n of $("topic-form").querySelectorAll('button[type="submit"], [data-featured]')) n.disabled = true;
-  $("start-demo").className = "primary wide";
+  for (const n of $("topic-form").querySelectorAll('button[type="submit"]')) n.disabled = true;
 }).catch(() => {});
 resume();
+loadSuggestions();
+loadSavedBrains();
+loadLeaderboard();

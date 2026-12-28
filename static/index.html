@@ -14,7 +14,6 @@
 <header class="top">
   <button class="brand" id="home" type="button"><span class="brand-mark" aria-hidden="true">✦</span> Got It!</button>
   <span class="top-note">AI teaching studio</span>
-  <span class="pill" id="demo-pill" hidden>Demo: saved responses</span>
 </header>
 
 <main id="main">
@@ -48,30 +47,39 @@
           <div class="section-heading"><span class="section-number">01</span><div><h2>Set up your lesson</h2><p class="small">Choose your learner and what to teach.</p></div></div>
           <div class="setup-fields">
             <div><label for="bot-name">Bot name</label><input id="bot-name" name="bot_name" maxlength="24" value="Pip" autocomplete="off" required></div>
-            <div><label for="subject">Subject</label><select id="subject" name="subject"><option value="maths">Maths</option><option value="science">Science</option><option value="other">Other</option></select></div>
+            <div><label for="subject">Subject</label><select id="subject" name="subject"><option value="maths">Maths</option><option value="science">Science</option><option value="biology">Biology</option><option value="chemistry">Chemistry</option><option value="physics">Physics</option><option value="computing">Computing</option><option value="english">English</option><option value="history">History</option><option value="geography">Geography</option><option value="other">Other</option></select></div>
             <div><label for="level">Level</label><select id="level" name="level"><option value="foundation">KS3</option><option value="standard" selected>GCSE</option><option value="challenge">A-level</option></select></div>
           </div>
+          <div class="duration-field"><label for="teaching-minutes">Teaching time</label><select id="teaching-minutes" name="teaching_minutes"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option></select></div>
+          <div class="suggestion-field" id="suggestion-field" hidden><label for="topic-suggestion">Suggested topics <span class="small">(optional)</span></label><select id="topic-suggestion"><option value="">Choose a suggestion</option></select><p class="small" id="suggestion-focus" role="status"></p></div>
           <label for="topic">What do you want to teach?</label>
           <div class="row topic-row"><input id="topic" name="topic" maxlength="80" placeholder="For example, why we have seasons" autocomplete="off"><button class="primary" type="submit">Start lesson <span aria-hidden="true">→</span></button></div>
-          <p class="or">Or pick a ready-made topic</p>
-          <div class="choices"><button type="button" class="choice" data-featured="fractions"><strong>Adding fractions</strong><span>Maths</span></button><button type="button" class="choice" data-featured="forces"><strong>Forces and motion</strong><span>Science</span></button></div>
+          <p class="or">Each lesson creates a new bot.</p>
         </form>
-        <p class="live-off" id="live-off" hidden>Live teaching is unavailable right now, but the demo still works.</p>
-        <button type="button" class="secondary" id="start-demo">Watch saved GCSE fractions demo</button>
-        <p class="small privacy-note">The saved demo uses a fixed Maths · GCSE lesson.</p>
+        <p class="live-off" id="live-off" hidden>Live teaching is unavailable right now. Please check the Gemini configuration or try again later.</p>
         <p class="small privacy-note">In live lessons, your messages and drawings are sent to Gemini to create your bot's replies. Please don't include personal details.</p>
       </div>
       <aside class="card leaderboard" id="sample-leaderboard" aria-labelledby="leaderboard-title">
-        <div class="section-heading"><span class="section-number">02</span><div><h2 id="leaderboard-title">Sample leaderboard</h2><p class="small">Illustrative scores only</p></div></div>
-        <p class="leader-intro">See how a future bot leaderboard could look.</p>
-        <ol class="rank-list">
-          <li><span class="rank">1</span><div><strong>Nova</strong><span>Science · A-level</span></div><b>96%</b></li>
-          <li><span class="rank">2</span><div><strong>Orbit</strong><span>Maths · GCSE</span></div><b>88%</b></li>
-          <li><span class="rank">3</span><div><strong>Sprout</strong><span>Science · KS3</span></div><b>80%</b></li>
-        </ol>
-        <p class="small">Example entries, not live rankings.</p>
+        <div class="section-heading"><span class="section-number">02</span><div><h2 id="leaderboard-title">Bot leaderboard</h2><p class="small">Completed knowledge checks</p></div></div>
+        <ol class="rank-list" id="leaderboard-list"></ol>
+        <p class="small" id="leaderboard-status" role="status">Loading scores…</p>
       </aside>
     </div>
+    <section class="card saved-brains" id="saved-brains" aria-labelledby="saved-brains-title" hidden>
+      <h2 id="saved-brains-title">Learning history</h2>
+      <p class="small">Explore your saved brains and their knowledge checks.</p>
+      <div id="saved-brain-list" aria-live="polite"></div>
+    </section>
+  </section>
+
+  <section class="screen results" id="screen-history" hidden>
+    <h1 tabindex="-1" id="history-title">Saved brain</h1>
+    <p class="session-context" id="history-context"></p>
+    <figure class="brain-figure"><div class="brain big" id="brain-history"></div><figcaption class="small" id="history-caption"></figcaption></figure>
+    <section class="card" aria-label="Saved teaching messages"><h2>Teaching record</h2><div id="history-messages"></div></section>
+    <section class="card" aria-labelledby="history-notebook-title"><h2 id="history-notebook-title">Notebook and changes</h2><div id="history-notebook"></div></section>
+    <section class="card" id="history-results" aria-labelledby="history-results-title" hidden><h2 id="history-results-title">Knowledge check</h2><div id="history-result-body"></div></section>
+    <button type="button" class="secondary" id="history-back">Back to home</button>
   </section>
 
   <!-- Meet -->
@@ -85,11 +93,13 @@
     <div id="meet-ready" hidden>
       <h1 tabindex="-1">Hi, I'm <span data-bot-name>Pip</span>!</h1>
       <p class="lead">You're going to teach me about <strong id="meet-topic"></strong>.</p>
+      <p class="small" data-requested-topic hidden></p>
       <p class="session-context" data-session-context></p>
+      <p class="small" data-session-duration></p>
       <div class="card">
-        <h2>What <span data-bot-name>Pip</span> already thinks</h2>
+        <h2>Starting notebook</h2>
         <ul id="meet-beliefs" class="plain"></ul>
-        <p class="hint"><span data-bot-name>Pip</span> also has at least one idea it hasn't mentioned. See if you can find it.</p>
+        <p class="hint"><span data-bot-name>Pip</span> starts with an empty topic notebook. Teach the ideas and examples it will use in the knowledge check.</p>
       </div>
       <div class="card score-card">
         <p><span data-bot-name>Pip</span> has just sat a short exam, before any teaching.</p>
@@ -99,6 +109,11 @@
         <h2>What the exam covers</h2>
         <ul id="meet-covers" class="plain covers"></ul>
         <p class="small" id="meet-format"></p>
+        <details class="outline" id="curriculum-details" hidden>
+          <summary>Curriculum reference</summary>
+          <ul id="curriculum-objectives"></ul>
+          <a id="curriculum-source" target="_blank" rel="noopener noreferrer">View curriculum source ↗</a>
+        </details>
       </div>
       <button type="button" class="primary wide" id="begin">Start teaching</button>
     </div>
@@ -109,12 +124,18 @@
     <div class="teach-head">
       <div>
         <h1 tabindex="-1" id="teach-title"></h1>
+        <p class="small" data-requested-topic hidden></p>
         <p class="session-context" data-session-context></p>
         <p class="small" id="turns"></p>
         <details class="outline"><summary>What's on the exam?</summary><ul id="teach-covers" class="covers"></ul></details>
       </div>
-      <button type="button" class="primary" id="ready">Ready for the exam</button>
+      <div class="teaching-actions">
+        <div class="teaching-clock"><span>Teaching time left</span><strong id="teaching-countdown" role="timer" aria-live="off" aria-label="Teaching time left">10:00</strong></div>
+        <button type="button" class="primary" id="ready">Ready for the exam</button>
+        <button type="button" class="secondary" id="close-lesson">Save &amp; close</button>
+      </div>
     </div>
+    <p id="teaching-time-status" class="time-status" role="status" aria-live="polite"></p>
     <div class="tabs" role="group" aria-label="Choose what to show">
       <button type="button" id="tab-chat" aria-pressed="true">Chat</button>
       <button type="button" id="tab-draw" aria-pressed="false">Draw</button>
@@ -153,6 +174,7 @@
   <section class="screen results" id="screen-results" hidden>
     <div class="face big" id="result-face" data-face="gotit"></div>
     <h1 tabindex="-1" id="result-title"></h1>
+    <p class="small" data-focus-summary hidden></p>
     <p class="session-context" data-session-context></p>
     <div class="versus" id="versus"></div>
     <p class="lead" id="result-lead"></p>

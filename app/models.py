@@ -11,7 +11,8 @@ Confidence = Literal["low", "medium", "high"]
 Op = Literal["add", "strengthen", "doubt", "replace"]
 Evidence = Literal["answer_only", "rule", "reason", "example", "counterexample"]
 Level = Literal["foundation", "standard", "challenge"]
-Subject = Literal["maths", "science", "other"]
+Subject = Literal["maths", "science", "biology", "chemistry", "physics", "computing", "english", "history", "geography", "other"]
+TeachingMinutes = Literal[5, 10, 15]
 
 
 # ---------- stored state ----------
@@ -33,7 +34,6 @@ class Belief(BaseModel):
     origin: Literal["starting", "taught"] = "starting"
     source_message_id: str | None = None
     replaced_by: str | None = None
-    is_misconception: bool = False  # server only: never sent to the updater, chat or exam taker
     history: list[Change] = Field(default_factory=list)
 
 
@@ -43,11 +43,22 @@ class Question(BaseModel):
     is_transfer: bool
     correct_answer: str
     mark_scheme: str
-    misconception_answer: str | None
+
+
+class CurriculumMatch(BaseModel):
+    topic: str
+    subject: Subject
+    level: Level
+    focus: str
+    objectives: list[str]
+    aliases: list[str] = Field(default_factory=list)
+    source: str
 
 
 class Exam(BaseModel):
     topic: str
+    focus: str = ""  # bounded scope of the generated lesson
+    curriculum: CurriculumMatch | None = None
     covers: list[str] = Field(default_factory=list)  # shown to the teacher, never to the bot
     assumed_skills: list[str]
     questions: list[Question]
@@ -58,6 +69,7 @@ class Message(BaseModel):
     role: Literal["teacher", "pip"]
     text: str
     has_drawing: bool = False
+    drawing_png: str | None = None
     drawing_description: str | None = None
     face: Literal["curious", "confused", "gotit"] | None = None
 
@@ -93,8 +105,10 @@ class Sitting(BaseModel):
 
 class Session(BaseModel):
     id: str = Field(default_factory=lambda: uuid.uuid4().hex)
+    brain_id: str = Field(default_factory=lambda: uuid.uuid4().hex)
+    profile_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     created: float = Field(default_factory=time.time)
-    mode: Literal["live", "demo"] = "live"
+    mode: Literal["live"] = "live"
     state: Literal["preparing", "teaching", "examining", "results", "error"] = "preparing"
     error: str | None = None
     failed_step: Literal["preparing", "examining"] | None = None
@@ -102,7 +116,9 @@ class Session(BaseModel):
     bot_name: str = "Pip"
     level: Level = "standard"
     subject: Subject = "other"
-    featured: str | None = None
+    teaching_minutes: TeachingMinutes = 10
+    teaching_started_at: float | None = None
+    teaching_deadline: float | None = None
     exam: Exam | None = None
     notebook: list[Belief] = Field(default_factory=list)
     messages: list[Message] = Field(default_factory=list)
@@ -112,25 +128,19 @@ class Session(BaseModel):
 
 
 # ---------- structured outputs ----------
-class DraftBelief(BaseModel):
-    text: str
-    is_misconception: bool
-
-
 class DraftQuestion(BaseModel):
     text: str
     is_transfer: bool
     correct_answer: str
     mark_scheme: str
-    misconception_answer: str | None
 
 
 class ExaminerOut(BaseModel):
     suitable: bool
     reason: str
+    focus: str
     covers: list[str]
     assumed_skills: list[str]
-    beliefs: list[DraftBelief]
     questions: list[DraftQuestion]
 
 

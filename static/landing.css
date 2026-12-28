@@ -265,3 +265,21 @@
   .brain-fallback { animation: none; }
   .landing .choice { transition: none; }
 }
+
+.duration-field, .suggestion-field { margin-bottom: 16px; }
+.duration-field { max-width: 250px; }
+.suggestion-field .small { margin: 5px 0 0; }
+.teaching-actions { display: flex; align-items: center; gap: 12px; }
+.teaching-clock { display: grid; min-width: 105px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.teaching-clock span { color: var(--soft); font-size: .72rem; }
+.teaching-clock strong { color: var(--accent-dark); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.time-status:empty { display: none; }
+.time-status { color: var(--accent-dark); font-size: .9rem; }
+.saved-brains { max-width: 1160px; margin: 18px auto 0; border: 1px solid var(--line); }
+.saved-brain-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.saved-brain-row p { margin: 0; }
+.saved-brain-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 600px) {
+  .teach-head { align-items: flex-start; flex-direction: column; }
+  .teaching-actions { width: 100%; justify-content: space-between; }
+}

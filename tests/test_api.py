@@ -8,9 +8,6 @@ from app import main
 from tests.test_engine import FakeLLM, change
 from app.models import UpdaterOut
 
-PNG = (main.ROOT / "evals" / "drawing.png").read_bytes()
-
-
 @pytest.fixture
 def client(monkeypatch):
     fake = FakeLLM()
@@ -24,37 +21,33 @@ def client(monkeypatch):
 
 
 def start(c, **body):
-    r = c.post("/api/sessions", json={"featured": "fractions", **body})
+    r = c.post("/api/sessions", json={"topic": "Adding fractions", **body})
     assert r.status_code == 202, r.text
-    return r.json()["id"]
+    sid = r.json()["id"]
+    assert c.post(f"/api/sessions/{sid}/begin", json={}).status_code == 200
+    return sid
 
 
 def test_full_live_flow_and_nothing_leaks_early(client):
     sid = start(client)
     exam = main.sessions[sid][0].exam
-    client.fake.replies["updater"] = UpdaterOut(drawing_description=None, changes=[change("replace", "b3", "New idea", "reason")])
+    client.fake.replies["updater"] = UpdaterOut(drawing_description=None, changes=[change("add", text="New idea", ev="reason")])
     seen = client.get(f"/api/sessions/{sid}").text + client.post(f"/api/sessions/{sid}/messages", json={"text": "hello there"}).text
     assert "add the bottom numbers together" not in seen and "misconception" not in seen
     assert not any(q.text in seen for q in exam.questions)
     assert client.get(f"/api/sessions/{sid}/results").status_code == 409
     s = client.get(f"/api/sessions/{sid}").json()
-    assert s["covers"] == exam.covers and s["brain"] == [{"id": "b4", "kind": "idea"}]
+    assert s["covers"] == exam.covers and s["brain"] == [{"id": "b1", "kind": "idea"}]
     client.post(f"/api/sessions/{sid}/exam", json={})
     r = client.get(f"/api/sessions/{sid}/results").json()
-    assert r["misconception"]["now"] == "New idea" and r["misconception"]["changed_by"] == 1
-    assert r["lessons"][0]["changes"] == [{"op": "replace", "before": r["misconception"]["text"], "after": "New idea", "from_drawing": False}]
+    assert r["misconception"] is None
+    assert r["lessons"][0]["changes"] == [{"op": "add", "before": None, "after": "New idea", "from_drawing": False}]
 
 
-def test_demo_works_without_the_model(client):
+def test_live_requires_the_model(client):
     client.fake.available = False
-    assert client.post("/api/sessions", json={"featured": "fractions"}).status_code == 503
-    s = client.post("/api/sessions", json={"mode": "demo"}).json()
-    assert client.post(f"/api/sessions/{s['id']}/exam", json={}).status_code == 409
-    while s["demo_next"]:
-        s = client.post(f"/api/sessions/{s['id']}/messages", json={}).json()
-    client.post(f"/api/sessions/{s['id']}/exam", json={})
-    r = client.get(f"/api/sessions/{s['id']}/results").json()
-    assert r["after"] > r["before"] and client.fake.seen == []
+    assert client.post("/api/sessions", json={"topic": "Fractions"}).status_code == 503
+    assert client.fake.seen == []
 
 
 @pytest.mark.parametrize("body,code", [
@@ -68,13 +61,13 @@ def test_bad_messages_get_friendly_errors(client, body, code):
 def test_topic_limits_and_expired_session(client):
     assert client.post("/api/sessions", json={"topic": "x" * 81}).status_code == 422
     assert client.post("/api/sessions", json={"topic": " "}).status_code == 400
-    assert client.post("/api/sessions", json={"featured": "../secrets"}).status_code == 400
+    assert client.post("/api/sessions", json={"topic": "ab"}).status_code == 400
     assert "expired" in client.get("/api/sessions/nope").json()["detail"]
 
 
 def test_session_and_turn_limits(client):
     ids = [start(client) for _ in range(main.SESSIONS_PER_HOUR)]
-    assert client.post("/api/sessions", json={"featured": "forces"}).status_code == 429
+    assert client.post("/api/sessions", json={"topic": "Forces"}).status_code == 429
     for _ in range(12):
         assert client.post(f"/api/sessions/{ids[0]}/messages", json={"text": "hi"}).status_code == 200
     assert client.post(f"/api/sessions/{ids[0]}/messages", json={"text": "hi"}).status_code == 409
@@ -82,6 +75,8 @@ def test_session_and_turn_limits(client):
 
 def test_failed_exam_can_be_retried(client):
     sid = start(client)
+    client.fake.replies["updater"] = UpdaterOut(drawing_description=None, changes=[change("add", text="New idea", ev="reason")])
+    assert client.post(f"/api/sessions/{sid}/messages", json={"text": "hello there"}).status_code == 200
     good, client.fake.call = client.fake.call, lambda *a, **k: (_ for _ in ()).throw(main.LLMError("Too slow."))
     client.post(f"/api/sessions/{sid}/exam", json={})
     s = client.get(f"/api/sessions/{sid}").json()
