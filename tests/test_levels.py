@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app import engine, main, views
 from app.models import MarkedAnswer, MarkerOut, Session
-from tests.fixture_exams import load_exam
+from tests.fixture_exams import load_exam, scored_exam
 from tests.test_engine import FakeLLM, QS
 
 
@@ -99,6 +99,7 @@ def test_custom_name_and_level_are_used_for_dialogue():
 def test_result_feedback_uses_selected_name():
     s = Session(topic="Adding fractions", bot_name="Nova", state="teaching")
     s.exam, s.notebook = load_exam("fractions")
+    s.exam = scored_exam("Adding fractions")
     marker = MarkerOut(marks=[MarkedAnswer(question_id=q, supported=True, correct=True, feedback="Pip understood.", earned_points=list(range(5)))
                               for q in QS], corrections=[])
     fake = FakeLLM(marker=marker)

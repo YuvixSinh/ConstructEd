@@ -7,7 +7,7 @@ from app import engine, guards
 from app.models import (Agreement, ChatOut, CompareOut, DraftQuestion, ExaminerOut, MarkedAnswer, MarkerOut,
                         ProposedChange, RewriteItem, RewriteOut, Session, SolvedAnswer, SolverOut, TakenAnswer, TakerOut,
                         UpdaterOut)
-from tests.fixture_exams import load_exam
+from tests.fixture_exams import load_exam, scored_exam
 
 QS = [f"q{i}" for i in range(1, 11)]
 POINTS = [f"Criterion {i}" for i in range(1, 6)]
@@ -64,6 +64,7 @@ def change(op, bid=None, text=None, ev="rule", quote="hello"):
 def session():
     s = Session(topic="Adding fractions", state="teaching")
     s.exam, s.notebook = load_exam("fractions")
+    s.exam = scored_exam(s.topic)
     return s
 
 
