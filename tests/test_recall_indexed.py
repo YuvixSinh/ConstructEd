@@ -32,6 +32,20 @@ def test_recall_follows_two_cross_topic_links_and_isolates_bots():
     assert {r["text"] for r in memory.recall(other, "Seedword", "other", "standard")} == {"Another learner's idea"}
 
 
+def test_ranking_uses_strongest_path_without_adding_competing_paths():
+    bot = memory.ensure_bot("recall-weighted")["bot_id"]
+    seed, _ = store(bot, "Seedword", "Initial principle")
+    weak, _ = store(bot, "Weakword", "Axiom alpha")
+    strong, _ = store(bot, "Strongword", "Lemma beta")
+    target, _ = store(bot, "Targetword", "Outcome gamma")
+    with closing(memory.connect()) as db, db:
+        for a, b, weight in [(seed, weak, 0.3), (seed, strong, 0.9), (weak, target, 1), (strong, target, 1)]:
+            memory_graph._edge(db, bot, a, b, weight)
+    results = memory.recall(bot, "Seedword", "other", "standard")
+    assert [r["text"] for r in results] == ["Initial principle", "Lemma beta", "Outcome gamma", "Axiom alpha"]
+    assert [r["weight"] for r in results] == [0.3, 0.176, 0.114, 0.058]
+
+
 def test_lexical_seed_and_replaced_nodes_and_repeat_save():
     bot = memory.ensure_bot("recall-lexical")["bot_id"]
     store(bot, "Unrelated title", "Gradient describes steepness")
@@ -64,6 +78,7 @@ def test_legacy_topic_names_are_indexed_on_first_connection():
                    ("legacy-node", "legacy-bot", "other:standard:quantum motion", "b1", "Particles change position", "active", 0.4))
     assert [r["text"] for r in memory.recall("legacy-bot", "Quantum", "other", "standard")] == ["Particles change position"]
     assert [r["text"] for r in memory.recall("legacy-bot", "Quantum", "other", "standard")] == ["Particles change position"]
+    assert [r["text"] for r in memory.recall("legacy-bot", "Particles", "other", "standard")] == ["Particles change position"]
 
 
 def test_recall_work_does_not_scale_with_unrelated_nodes():
