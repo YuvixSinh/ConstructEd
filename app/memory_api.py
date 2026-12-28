@@ -17,7 +17,7 @@ class BotName(BaseModel):
 
 
 def profile_bot(profile_id: str) -> dict:
-    from . import memory
+    from . import brains, memory
     with closing(memory.connect()) as db:
         row = db.execute("SELECT bot_id, bot_name FROM bots WHERE profile_id=?", (profile_id,)).fetchone()
     if not row:
@@ -33,7 +33,8 @@ def profile_bot(profile_id: str) -> dict:
             FROM topics t LEFT JOIN nodes n ON n.bot_id=t.bot_id AND n.topic_key=t.topic_key
             WHERE t.bot_id=? GROUP BY t.topic_key ORDER BY t.updated_at DESC
         """, (bot["bot_id"],)).fetchall()
-    return {**bot, "topics": [dict(r) for r in topics], "graph": memory.graph(bot["bot_id"])}
+    return {**bot, "topics": [dict(r) for r in topics], "graph": memory.graph(bot["bot_id"]),
+            "progression": brains.progression(profile_id)}
 
 
 @router.get("/api/profiles/{profile_id}/bot")

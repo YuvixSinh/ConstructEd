@@ -23,7 +23,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from . import brains, curriculum, engine, memory, views
 from .llm import LLM, LLMError, Spend
@@ -56,15 +56,9 @@ class NewSession(BaseModel):
     topic: str = Field("", max_length=80)
     mode: Literal["live"] = "live"
     profile_id: UUID = Field(default_factory=uuid4)
-    bot_name: str = Field("Pip", min_length=1, max_length=24, pattern=r"^[\w '\-]+$")
     level: Level = "standard"
     subject: Subject | None = None
     teaching_minutes: TeachingMinutes = 10
-
-    @field_validator("bot_name", mode="before")
-    @classmethod
-    def trim_name(cls, value):
-        return value.strip() if isinstance(value, str) else value
 
 
 class NewMessage(BaseModel):
@@ -180,7 +174,7 @@ def create(body: NewSession, request: Request, tasks: BackgroundTasks):
         match = curriculum.lookup(topic, subject, body.level)
         if match:
             subject = match["subject"]
-        bot = memory.ensure_bot(profile_id, body.bot_name)
+        bot = memory.ensure_bot(profile_id)
         retire_profile(profile_id)
         restored = memory.restore(bot["bot_id"], match["topic"] if match else topic, subject, body.level)
         notebook = restored["notebook"] if restored else []

@@ -5,7 +5,7 @@ import time
 import uuid
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 Confidence = Literal["low", "medium", "high"]
 Op = Literal["add", "strengthen", "doubt", "replace"]
@@ -43,6 +43,11 @@ class Question(BaseModel):
     is_transfer: bool
     correct_answer: str
     mark_scheme: str
+    mark_points: list[str] = Field(default_factory=list)
+
+    @property
+    def max_score(self) -> int:
+        return len(self.mark_points) or 1
 
 
 class CurriculumMatch(BaseModel):
@@ -84,6 +89,8 @@ class Mark(BaseModel):
     supported: bool
     correct: bool
     score: int
+    max_score: int = 5
+    earned_points: list[int] = Field(default_factory=list)
     feedback: str
     guard_note: str | None = None
 
@@ -99,9 +106,30 @@ class Sitting(BaseModel):
     corrections: list[Correction] = Field(default_factory=list)
     notebook: list[Belief]  # snapshot at the time of the exam
 
+    @model_validator(mode="before")
+    @classmethod
+    def legacy_scale(cls, value):
+        # Older saved sittings used one mark per question and had no max_score.
+        if isinstance(value, dict) and isinstance(value.get("marks"), list) and len(value["marks"]) <= 5:
+            value = {**value, "marks": [{"max_score": 1, **m} if isinstance(m, dict) else m for m in value["marks"]]}
+        return value
+
     @property
     def score(self) -> int:
         return sum(m.score for m in self.marks)
+
+    @property
+    def total(self) -> int:
+        return sum(m.max_score for m in self.marks)
+
+
+class Progression(BaseModel):
+    previous_best: int
+    best_score: int
+    points_gained: int
+    points: int
+    topics_completed: int
+    total: int = 50
 
 
 class Session(BaseModel):
@@ -127,6 +155,7 @@ class Session(BaseModel):
     messages: list[Message] = Field(default_factory=list)
     before: Sitting | None = None
     after: Sitting | None = None
+    progression: Progression | None = None
     rejected_changes: list[str] = Field(default_factory=list)
 
 
@@ -136,6 +165,7 @@ class DraftQuestion(BaseModel):
     is_transfer: bool
     correct_answer: str
     mark_scheme: str
+    mark_points: list[str] = Field(description="Five distinct, independently assessable one-mark criteria")
 
 
 class ExaminerOut(BaseModel):
@@ -209,6 +239,7 @@ class MarkedAnswer(BaseModel):
     supported: bool
     correct: bool
     feedback: str
+    earned_points: list[int] = Field(description="Zero-based indices of criteria earned by the supported answer")
 
 
 class MarkerOut(BaseModel):

@@ -32,7 +32,7 @@ def public(s: Session) -> dict:
         "focus": (s.exam.focus or s.exam.topic) if s.exam else None,
         "curriculum": s.exam.curriculum.model_dump() if s.exam and s.exam.curriculum else None,
         "beliefs": [b.text for b in s.before.notebook if b.status == "active"] if s.before else [],
-        "before": {"score": s.before.score, "total": len(s.before.marks)} if s.before else None,
+        "before": {"score": s.before.score, "total": s.before.total} if s.before else None,
         "covers": s.exam.covers if s.before else [],
         "brain": brain(s),
         "messages": [{"id": m.id, "role": m.role, "text": m.text.replace("Pip", s.bot_name) if m.role == "pip" else m.text, "has_drawing": m.has_drawing, "face": m.face}
@@ -68,9 +68,12 @@ def results(s: Session) -> dict:
         first = before[q.id]
         questions.append({
             "text": q.text, "is_transfer": q.is_transfer, "correct_answer": q.correct_answer,
-            "before": {"answer": first.answer, "score": first.score,
+            "max_score": q.max_score, "mark_points": q.mark_points,
+            "before": {"answer": first.answer, "score": first.score, "max_score": first.max_score,
+                       "earned_points": first.earned_points,
                        "beliefs": [old[i].text for i in first.cited_belief_ids]},
-            "after": {"answer": m.answer, "score": m.score, "reasoning": m.reasoning,
+            "after": {"answer": m.answer, "score": m.score, "max_score": m.max_score,
+                      "earned_points": m.earned_points, "reasoning": m.reasoning,
                       "feedback": m.feedback.replace("Pip", s.bot_name),
                       "note": m.guard_note or (f"The answer was right, but {s.bot_name}'s beliefs don't fully support it, so it doesn't count."
                                                if m.correct and not m.supported else None),
@@ -90,7 +93,8 @@ def results(s: Session) -> dict:
     return {
         "mode": s.mode, "topic": s.topic, "bot_id": s.bot_id, "bot_name": s.bot_name, "level": s.level, "subject": s.subject,
         "focus": s.exam.focus or s.exam.topic, "curriculum": s.exam.curriculum.model_dump() if s.exam.curriculum else None,
-        "total": len(s.after.marks), "before": s.before.score, "after": s.after.score,
+        "total": s.after.total, "before": s.before.score, "after": s.after.score,
+        "progression": s.progression.model_dump() if s.progression else None,
         "questions": questions, "lessons": lessons,
         "misconception": None,
         "corrections": [{"belief": now[c.belief_id].text, "correct_version": c.correct_version, "why": c.why,

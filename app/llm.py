@@ -22,9 +22,9 @@ PRICES = {DEFAULT_MODEL: (0.30, 0.03, 2.50)}
 
 # Role -> maximum output tokens and request timeout in seconds.
 ROLES = {
-    "examiner": (12000, 90), "rewriter": (10000, 90), "solver": (8000, 60),
-    "compare": (4000, 45), "updater": (4000, 45), "chat": (3000, 45),
-    "taker": (8000, 60), "marker": (8000, 60),
+    "examiner": (24000, 150), "rewriter": (16000, 120), "solver": (16000, 120),
+    "compare": (8000, 90), "updater": (4000, 45), "chat": (3000, 45),
+    "taker": (16000, 120), "marker": (16000, 120),
 }
 
 

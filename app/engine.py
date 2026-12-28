@@ -14,6 +14,25 @@ LEVEL_GUIDANCE = {
     "challenge": "UK A-level: deeper mechanisms, quantitative or multi-step application where appropriate.",
 }
 
+EXAM_QUESTIONS = 10
+MARKS_PER_QUESTION = 5
+
+
+def valid_rubric(question) -> bool:
+    points = [" ".join(p.casefold().split()) for p in question.mark_points]
+    return len(points) == MARKS_PER_QUESTION and all(points) and len(set(points)) == MARKS_PER_QUESTION
+
+
+def valid_questions(questions) -> bool:
+    texts = [" ".join(q.text.casefold().split()) for q in questions]
+    return (len(questions) == EXAM_QUESTIONS and all(texts) and len(set(texts)) == EXAM_QUESTIONS
+            and all(q.correct_answer.strip() and q.mark_scheme.strip() and valid_rubric(q) for q in questions))
+
+
+def complete_answers(items, questions) -> bool:
+    ids = [item.question_id for item in items]
+    return len(ids) == len(questions) and set(ids) == {q.id for q in questions}
+
 
 def block(tag: str, data) -> str:
     body = data if isinstance(data, str) else json.dumps(data, ensure_ascii=False, indent=1)
@@ -32,10 +51,10 @@ def check_exam(llm, exam: Exam) -> list[dict]:
     solved = llm.call("solver", prompts.SOLVER,
                       block("questions", [{"question_id": q.id, "question": q.text} for q in exam.questions]), SolverOut)
     answers = {a.question_id: a.answer for a in solved.answers}
-    pairs = [{"question_id": q.id, "question": q.text, "answer_1": q.correct_answer,
+    pairs = [{"question_id": q.id, "question": q.text, "mark_points": q.mark_points, "answer_1": q.correct_answer,
               "answer_2": answers.get(q.id, "(no answer)")} for q in exam.questions]
     result = llm.call("compare", prompts.COMPARE, block("answers", pairs), CompareOut)
-    agreed = {r.question_id for r in result.results if r.agree}
+    agreed = {r.question_id for r in result.results if r.agree and answers.get(r.question_id, "").strip()}
     return [p for p in pairs if p["question_id"] not in agreed]
 
 
@@ -51,11 +70,11 @@ def write_exam(llm, topic: str, level: Level = "standard", subject: Subject = "o
     out = llm.call("examiner", prompts.EXAMINER, context, ExaminerOut)
     if not out.suitable:
         raise LLMError(out.reason or "I can't write a fair exam on that. Try a more specific topic.")
-    if len(out.questions) < 5:
-        raise LLMError("I couldn't write a fair exam on that. Try rewording the topic.")
+    if not valid_questions(out.questions):
+        raise LLMError("The AI couldn't prepare a complete 50-mark test. Please try again.")
     focus = entry["focus"] if entry else (out.focus.strip() or topic)
     exam = Exam(topic=topic, focus=focus, curriculum=entry, covers=out.covers[:4], assumed_skills=out.assumed_skills,
-                questions=[Question(id=f"q{i}", **q.model_dump()) for i, q in enumerate(out.questions[:5], 1)])
+                questions=[Question(id=f"q{i}", **q.model_dump()) for i, q in enumerate(out.questions, 1)])
     disputed = check_exam(llm, exam)
     for _ in range(2):
         if not disputed:
@@ -66,14 +85,15 @@ def write_exam(llm, topic: str, level: Level = "standard", subject: Subject = "o
             block("disputed", disputed),
             block("other_questions", [q.text for q in exam.questions if q.id not in bad]),
         ])
-        fixed = {r.question_id: r.question for r in llm.call("rewriter", prompts.REWRITER, content, RewriteOut).questions}
+        fixed = {r.question_id: r.question for r in llm.call("rewriter", prompts.REWRITER, content, RewriteOut).questions
+                 if valid_rubric(r.question)}
         exam.questions = [Question(id=q.id, **fixed[q.id].model_dump()) if q.id in bad and q.id in fixed else q
                           for q in exam.questions]
         disputed = check_exam(llm, exam)
     still_bad = {d["question_id"] for d in disputed}
     exam.questions = [q for q in exam.questions if q.id not in still_bad]
-    if len(exam.questions) < 3:
-        raise LLMError("I couldn't write a fair exam on that. Try a more specific topic.")
+    if not valid_questions(exam.questions):
+        raise LLMError("The AI couldn't verify a complete 50-mark test. Please try again.")
     return exam, []
 
 
@@ -85,11 +105,14 @@ def sit_exam(llm, exam: Exam, notebook: list[Belief], final: bool, bot_name: str
             question_id=q.id, answer="I don't know", reasoning="Nothing has been taught yet.",
             cited_belief_ids=[], dont_know=True, supported=False, correct=False, score=0,
             feedback="No explanation has been taught yet.", guard_note="No topic knowledge has been taught yet.",
+            max_score=q.max_score,
         ) for q in exam.questions])
     taken = llm.call("taker", prompts.TAKER, "\n".join([
         block("notebook", notebook_view(book)), block("assumed_skills", exam.assumed_skills),
         block("questions", [{"question_id": q.id, "question": q.text} for q in exam.questions]),
     ]), TakerOut)
+    if not complete_answers(taken.answers, exam.questions):
+        raise LLMError("The student missed a question. Please try the exam again.")
     answers = {a.question_id: a for a in taken.answers}
     text = {b.id: b.text for b in book if b.status == "active"}
     to_mark = []
@@ -99,6 +122,7 @@ def sit_exam(llm, exam: Exam, notebook: list[Belief], final: bool, bot_name: str
             raise LLMError("Pip missed a question. Please try the exam again.")
         to_mark.append({
             "question_id": q.id, "question": q.text, "correct_answer": q.correct_answer, "mark_scheme": q.mark_scheme,
+            "mark_points": q.mark_points,
             "student_answer": "(don't know)" if a.dont_know else a.answer, "student_reasoning": a.reasoning,
             "cited_beliefs": [text[i] for i in a.cited_belief_ids if i in text],
         })
@@ -108,10 +132,12 @@ def sit_exam(llm, exam: Exam, notebook: list[Belief], final: bool, bot_name: str
                                               if b.origin == "taught" and b.status == "active"]))
     marked = llm.call("marker", prompts.MARKER.replace("Pip", bot_name) + (prompts.MARKER_FINAL if final else prompts.MARKER_FIRST),
                       "\n".join(parts), MarkerOut)
+    if not complete_answers(marked.marks, exam.questions):
+        raise LLMError("The AI couldn't mark every question. Please try the exam again.")
     by_id = {m.question_id: m for m in marked.marks}
     taught = {b.id for b in book if b.origin == "taught"}
     return Sitting(
-        marks=[guards.final_mark(answers[q.id], by_id.get(q.id), book) for q in exam.questions],
+        marks=[guards.final_mark(answers[q.id], by_id.get(q.id), book, q.max_score) for q in exam.questions],
         corrections=[c for c in marked.corrections if final and c.belief_id in taught], notebook=book,
     )
 

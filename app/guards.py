@@ -105,7 +105,7 @@ def face_for(changes: list[Change]) -> str:
     return "gotit" if ops else "curious"
 
 
-def final_mark(taken: TakenAnswer, marked: MarkedAnswer | None, notebook: list[Belief]) -> Mark:
+def final_mark(taken: TakenAnswer, marked: MarkedAnswer | None, notebook: list[Belief], max_score: int = 5) -> Mark:
     """Combine the answer and the marker's view. Code has the last word on the score."""
     status = {b.id: b.status for b in notebook}
     note = None
@@ -119,9 +119,18 @@ def final_mark(taken: TakenAnswer, marked: MarkedAnswer | None, notebook: list[B
         note = "This answer could not be marked, so it scores 0."
     supported = bool(marked and marked.supported and note is None)
     correct = bool(marked and marked.correct and not taken.dont_know)
+    earned = set()
+    if max_score == 1:
+        score = int(supported and correct)
+        if score:
+            earned.add(0)
+    else:
+        earned = {i for i in marked.earned_points if 0 <= i < max_score} if supported else set()
+        score = len(earned)
     return Mark(
         question_id=taken.question_id, answer="I don't know" if taken.dont_know else taken.answer,
         reasoning=taken.reasoning, cited_belief_ids=[i for i in taken.cited_belief_ids if i in status],
         dont_know=taken.dont_know, supported=supported, correct=correct,
-        score=int(supported and correct), feedback=marked.feedback if marked else "", guard_note=note,
+        score=score, max_score=max_score, earned_points=sorted(earned),
+        feedback=marked.feedback if marked else "", guard_note=note,
     )

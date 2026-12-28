@@ -10,6 +10,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 
 from .models import Session
+from . import progress
 
 DB_PATH = Path(os.getenv("BRAINS_DB", Path(__file__).resolve().parents[1] / ".local" / "brains.sqlite3"))
 router = APIRouter()
@@ -32,6 +33,7 @@ def connect() -> sqlite3.Connection:
             total INTEGER NOT NULL, updated_at REAL NOT NULL
         );
     """)
+    progress.initialize(db)
     return db
 
 
@@ -45,19 +47,12 @@ def save(s: Session) -> None:
         s.bot_id, s.bot_name = bot["bot_id"], bot["bot_name"]
     now = time.time()
     with closing(connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        progress.publish(db, s, now)
         db.execute("""
             INSERT INTO brains(id, profile_id, snapshot, updated_at) VALUES (?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot, updated_at=excluded.updated_at
         """, (s.brain_id, s.profile_id, s.model_dump_json(), now))
-        if s.state == "results" and s.after is not None:
-            db.execute("""
-                INSERT INTO leaderboard VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(profile_id) DO UPDATE SET
-                    brain_id=excluded.brain_id, bot_name=excluded.bot_name, topic=excluded.topic,
-                    level=excluded.level, score=excluded.score, total=excluded.total,
-                    updated_at=excluded.updated_at
-            """, (s.profile_id, s.brain_id, s.bot_name, s.topic, s.level,
-                  s.after.score, len(s.after.marks), now))
 
 
 def load(brain_id: str, profile_id: str | None = None) -> Session | None:
@@ -82,6 +77,12 @@ def mark_closed(brain_id: str) -> None:
 def clear_leaderboard(profile_id: str) -> None:
     with closing(connect()) as db, db:
         db.execute("DELETE FROM leaderboard WHERE profile_id=?", (profile_id,))
+        db.execute("DELETE FROM topic_scores WHERE profile_id=?", (profile_id,))
+
+
+def progression(profile_id: str) -> list[dict]:
+    with closing(connect()) as db:
+        return progress.rows(db, profile_id)
 
 
 def summary(s: Session, updated_at: float, closed: bool) -> dict:
@@ -91,7 +92,7 @@ def summary(s: Session, updated_at: float, closed: bool) -> dict:
         "level": s.level, "subject": s.subject, "updated_at": updated_at,
         "state": "closed" if closed else s.state,
         "score": s.after.score if s.after else None,
-        "total": len(s.after.marks) if s.after else None,
+        "total": s.after.total if s.after else None,
     }
 
 
@@ -141,12 +142,21 @@ def leaderboard():
 
     with closing(connect()) as db:
         rows = db.execute("""
-            SELECT profile_id, bot_name, topic, level, score, total, updated_at FROM leaderboard
-            ORDER BY (1.0 * score / NULLIF(total, 0)) DESC, updated_at DESC LIMIT 50
+            SELECT profile_id, topic, level, score, updated_at FROM topic_scores
+            ORDER BY updated_at DESC, topic_key
         """).fetchall()
-    entries = []
+    groups = {}
     for row in rows:
-        bot = memory.ensure_bot(row["profile_id"], row["bot_name"])
-        entries.append({**{k: row[k] for k in ("topic", "level", "score", "total", "updated_at")},
-                        "bot_id": bot["bot_id"], "bot_name": bot["bot_name"]})
+        group = groups.setdefault(row["profile_id"], {
+            "topic": row["topic"], "level": row["level"], "updated_at": row["updated_at"],
+            "points": 0, "topics_completed": 0, "best_score": 0, "total": 50,
+        })
+        group["points"] += row["score"]
+        group["topics_completed"] += 1
+        group["best_score"] = max(group["best_score"], row["score"])
+    entries = []
+    ranked = sorted(groups.items(), key=lambda item: (-item[1]["points"], -item[1]["updated_at"], item[0]))
+    for profile_id, group in ranked[:50]:
+        bot = memory.ensure_bot(profile_id)
+        entries.append({**group, **bot})
     return {"entries": entries}
