@@ -1,78 +1,92 @@
 # Ordered work board
 
-Implementation is pending. Each feature task starts with a focused failing test, followed by the smallest passing change and a refactor. Record commands and results when completing a task. Dependencies follow the order below unless explicitly noted.
+The [feature catalog](feature-catalog.md) provides stable feature IDs and observable acceptance examples. Tasks below map those IDs to build order. All tasks are pending. Dependencies are cumulative within each section unless listed explicitly. Complete P0 before enabling P1 features.
+
+For feature tasks, write a focused failing test first, verify the expected failure, implement the smallest passing change and refactor. Record commands, results, manual checks and skipped checks with reasons. Setup and documentation tasks may use setup smoke checks instead. Keep acceptance evidence with each completed task.
 
 ## 1. Foundation
 
-- [ ] **F1 — Scaffold the app** · Orchestrator
+- [ ] **F1 — Scaffold and smoke-test the application** · Orchestrator
 
-  Create Next.js and TypeScript setup, linting, Vitest, component testing and Playwright. Record runtime and commands in README. Accept when a fresh install, build and smoke checks pass.
-- [ ] **F2 — Define shared contracts** · Orchestrator
+  Create Next.js and TypeScript setup, linting, Vitest, React Testing Library and Playwright. Record runtime, install, development, test, lint and build commands in README. Accept when a fresh install, startup and build succeed. No feature implementation is required for this setup task.
+- [ ] **F2 — Define shared contracts** · Orchestrator · Depends on F1
 
-  Add schemas for sessions, evidence, events, reports and checks. Accept when schema tests cover valid and invalid fixtures and version fields.
-- [ ] **F3 — Author the topic pack** · Pedagogy
+  Define session, turn, evidence, visual event, report, check and publication schemas. Cover valid, invalid and versioned fixtures in schema tests. Agree on phase transitions and response states with frontend and backend before dependent work.
+- [ ] **F3 — Author and validate Photosynthesis pack** · Pedagogy · Depends on F2
 
-  Add Photosynthesis concepts, links, probes, hints, transfer prompts and review notes. Accept when pack validation passes and every reference resolves.
+  Add concepts, directed links, prerequisites, evidence criteria, misconceptions, hint ladders, transfer prompts and review notes. Cover OP-04. Accept when IDs and references resolve and representative correct, partial and contradictory explanations have expected outcomes.
 
 ## 2. Private text loop
 
-- [ ] **T1 — Build the shell** · Frontend
+- [ ] **T1 — Build entry and workspace shell** · Frontend · Depends on F2
 
-  Create home, topic picker and responsive workspace against fixtures. Accept when keyboard navigation and mobile tabs preserve the draft.
-- [ ] **T2 — Implement sessions** · Backend
+  Cover EN-01–03, CO-02, AC-01, AC-04 and OP-02. Build home, topic selection, mode choice and responsive workspace against fixtures. Component tests cover empty input, pending controls, keyboard navigation and draft preservation across tabs.
+- [ ] **T2 — Implement session lifecycle** · Backend · Depends on F2
 
-  Add local guest persistence, create, restore, turn submission and deletion. Test repeated turns, stale revisions and failed saves.
-- [ ] **T3 — Evaluate evidence** · Pedagogy and Backend
+  Cover EN-04–09, CO-03, CO-11 and part of OP-02. Add local persistence, list, create, restore, pause, end and deletion. Integration tests cover repeated turns, stale revisions, failed saves, missing sessions and deletion. The UI shows confirmation only after persistence succeeds.
+- [ ] **T3 — Evaluate evidence and select questions** · Pedagogy and Backend · Depends on F3 and T2
 
-  Implement deterministic claim criteria and question priority. Test partial claims, contradictions, corrections and one-question replies.
-- [ ] **T4 — Connect learning views** · Frontend
+  Cover CO-01, CO-04–09, CO-13 and VI-11. Implement deterministic evidence rules, one-question selection, hint tracking and phase eligibility. Unit tests cover partial claims, contradictions, corrections, off-topic input and learners who need no correction.
+- [ ] **T4 — Connect learning views and history** · Frontend · Depends on T1 and T3
 
-  Render Brain, Tree, Map, timeline and evidence panel from shared events. Test exact excerpts, revisions, list alternatives and focus return.
-- [ ] **T5 — Verify the fixture workspace** · Quality
+  Cover VI-01–08, VI-10 and CO-12. Render Brain, Tree, Map, timeline and evidence drawer from shared confirmed events. Component tests cover exact excerpts, revised evidence, list alternatives, focus return and duplicate events.
+- [ ] **T5 — Verify the fixture workspace** · Quality · Depends on T4
 
-  Exercise text teaching, refresh and correction in browser tests. Confirm no duplicate turns after retry.
+  Cover OP-03. Prepare strong, partial and revised explanations. Browser tests cover teaching, refresh, correction, retry and source navigation. Verify that retry does not duplicate a turn and fixtures remain labelled as demo.
 
-## 3. Live conversation and speech
+## 3. Live dialogue and speech
 
-- [ ] **L1 — Add live dialogue** · Backend
+- [ ] **L1 — Add live dialogue and recovery** · Backend · Depends on T5
 
-  Implement the provider adapter and structured validation. Test invalid responses, provider unavailability and unchanged confirmed state.
-- [ ] **L2 — Add speech and preferences** · Speech
+  Cover CO-10, EN-08 and OP-05. Add a provider adapter and structured response validation. Test unavailable providers, invalid responses and unchanged confirmed state. Offer retry or a separate labelled demo.
+- [ ] **L2 — Add speech and preferences** · Speech and Frontend · Depends on T1 and T2
 
-  Implement push-to-talk, editable transcripts, captions, playback and mode switching. Test denied permission, unsupported speech and text fallback.
-- [ ] **L3 — Verify accessibility** · Quality
+  Cover SP-01–06, OP-01 and AC-03. Add push-to-talk, editable transcripts, playback, captions, mode switching and settings reset. Test denied permission, interrupted capture, unsupported speech and draft retention.
+- [ ] **L3 — Verify accessibility** · Quality · Depends on L1 and L2
 
-  Run keyboard, screen-reader, reduced-motion, contrast, zoom and mobile checks. Record manual results and unresolved issues.
+  Cover AC-01–05. Run keyboard, screen-reader, contrast, reduced-motion, zoom, mobile and speech-fallback checks. Record the tested environments and unresolved issues. Fix blockers before release.
 
 ## 4. Reflection and private checks
 
-- [ ] **R1 — Transfer and synthesis** · Pedagogy
+- [ ] **R1 — Add transfer and synthesis** · Pedagogy and Backend · Depends on T3
 
-  Add completion criteria and targeted reteaching. Test a learner who needs a hint and one who needs no misconception correction.
-- [ ] **R2 — Restricted check** · Assessment
+  Cover RF-01–02 and the completion part of CO-13. Add transfer prompts, synthesis, skip behavior and targeted reteaching. Test completion with and without a misconception and incomplete exits.
+- [ ] **R2 — Build restricted checks** · Assessment · Depends on R1
 
-  Freeze the record and construct responses from taught links. Test missing links and reproducible scoring with versioned fixtures.
-- [ ] **R3 — Report and Observatory** · Frontend
+  Cover RF-05 and RF-07. Freeze a validated record, construct responses from taught links and score with a versioned rubric. Test missing links, fixed fixtures and reproducible results. Practice and demo results remain unranked.
+- [ ] **R3 — Build reports and Observatory** · Frontend and Assessment · Depends on R2 and T4
 
-  Show strengths, revisits, transfer and supported paths, including an incomplete report when ending early. Test source links and a new report after reteaching.
+  Cover RF-03–04, RF-06 and RF-08. Show strengths, revisits, transfer, supported paths and one next action. Test source navigation, incomplete reports, failure recovery and a new report after reteaching.
 
-## 5. Ranked publication
+## 5. Reviewed ranked publication
 
-- [ ] **P1 — Review assessment design** · Assessment
+- [ ] **P1 — Review assessment design** · Assessment · Depends on R2
 
-  Obtain educator review of rubric, equivalent forms, level and attempt policy. Record approval and versions before ranking.
-- [ ] **P2 — Add shared persistence** · Backend
+  Cover RF-09 and LB-01–02. Obtain educator review of rubric, equivalent forms, level and attempt policy. Record versions and review outcomes. Ranking stays unavailable until review passes.
+- [ ] **P2 — Add shared persistence and continuity** · Backend · Depends on P1
 
-  Implement shared result storage and reviewed consent and identity flow. Test persistence, deletion and withdrawal behavior.
-- [ ] **P3 — Publish optional results** · Assessment and Frontend
+  Cover EN-10 and LB-07. Implement shared result storage and reviewed consent and identity flows. Test persistence, session deletion and withdrawal. Keep guest learning usable without registration.
+- [ ] **P3 — Publish optional results** · Assessment and Frontend · Depends on P2
 
-  Add preview, opt-in, filters, personal best and withdrawal. Test grouping, ties, ineligible results and public field selection.
+  Cover LB-03–05 and LB-08. Add preview, explicit opt-in, filters, season best, alias changes and withdrawal. Test ties, incompatible versions, ineligible results and public field selection.
+- [ ] **P4 — Explain results and support corrections** · Assessment and Frontend · Depends on P3
+
+  Cover LB-06. Explain weights and attempt rules and provide a private correction-request flow. Test submission feedback and no public exposure of the request.
+- [ ] **P5 — Add event replay** · Frontend · Depends on T4
+
+  Cover VI-09. Add play, pause, stepping and exit over confirmed events. Test that replay never changes the current record and honors reduced motion.
 
 ## 6. Delivery
 
-- [ ] **D1 — Run full checks** · Quality
+- [ ] **D1 — Run release checks** · Quality · Depends on L3, R3 and any enabled P1 tasks
 
-  Run unit, component, integration, browser, lint and build checks. Record commands, results and any skipped checks.
-- [ ] **D2 — Prepare demo and pilot** · Quality and Orchestrator
+  Cover OP-08. Run unit, component, integration, browser, lint and build checks. Map every enabled catalog feature to automated or documented manual acceptance evidence. Record skipped checks and reasons.
+- [ ] **D2 — Prepare demo and pilot** · Quality and Orchestrator · Depends on D1
 
-  Rehearse strong, partial and revised misconception fixtures. Document live fallback, consent, pilot measures and limitations.
+  Cover OP-06–07. Rehearse the soil misconception and correction, source evidence, transfer and private check. Label deterministic fallback. Document consent, pilot measures, limitations and a two-minute demo script.
+
+## Release gates
+
+- Private release requires the P0 loop, resume, deletion, text fallback and reproducible private checks to pass.
+- Ranked release additionally requires P1 review, shared persistence, explicit publication and withdrawal checks. Disable ranking when review or comparable forms are missing.
+- Later ideas in the catalog require a scope decision and a new dependency-aware task before implementation.

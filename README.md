@@ -1,6 +1,6 @@
 # TeachBack
 
-TeachBack is a visual learning-by-teaching app. Learners explain Photosynthesis to a curious AI beginner, inspect evidence of their explanations, and complete a restricted Bot Knowledge Check.
+TeachBack is a responsive learning website. Learners explain Photosynthesis to a curious AI beginner, inspect evidence of their explanations, and complete a restricted Bot Knowledge Check.
 
 ## Planning status
 
@@ -15,7 +15,12 @@ This repository currently contains the product and implementation plans. The app
 | [Specification](docs/spec.md) | Current product behavior and acceptance scenarios |
 | [Architecture](docs/architecture.md) | Planned boundaries, contracts and routes |
 | [Frontend plan](docs/frontend-plan.md) | Screens, state, accessibility and build order |
+| [Design system](docs/design-system.md) | Color, typography, layout, diagrams and interaction states |
 | [Backend plan](docs/backend-plan.md) | Services, data flow and assessment behavior |
+| [Feature catalog](docs/feature-catalog.md) | Prioritized capabilities and acceptance examples |
+| [Topic content](docs/topic-content.md) | Photosynthesis concepts, relationships and teaching examples |
+| [Verification plan](docs/verification-plan.md) | Release scenarios and test layers |
+| [Demo script](docs/demo-script.md) | Rehearsal and labelled fallback |
 | [Work board](docs/tasks.md) | Ordered tasks and verification |
 | [Agent guide](docs/agent-guide.md) | Roles, ownership and handoff rules |
 | [Documentation index](docs/README.md) | Sources of truth |

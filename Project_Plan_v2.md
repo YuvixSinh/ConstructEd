@@ -1,5 +1,7 @@
 # TeachBack — Project plan v2
 
+> Planning overview. Use the [documentation index](docs/README.md) for the current feature catalog, website design system, architecture and ordered work board.
+
 This plan refines [v1](Project_Plan_v1.md). It preserves the learner-as-teacher experience and the Photosynthesis pilot. The first deliverable is one complete, accessible learning loop. The milestones below separate the dependable demo path from capabilities that need live services or a wider pilot.
 
 ## 1. Product goal

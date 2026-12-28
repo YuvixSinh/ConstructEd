@@ -1,68 +1,105 @@
 # Planned architecture
 
-This is the proposed design. The application has not been scaffolded yet. Update this document as implementation decisions change.
+This is the implementation design for the Photosynthesis pilot. The application is not scaffolded yet. Update this document when implemented boundaries change. The [backend plan](backend-plan.md) defines processing rules and test cases. The [frontend plan](frontend-plan.md) defines presentation behavior.
 
-## System overview
+## System shape
 
-Use Next.js and TypeScript for the web app and server routes. Tailwind CSS and accessible primitives support responsive screens. Zod defines shared contracts. React state and a reducer hold workspace state. Start with SVG and accessible lists for visualizations.
+Use one Next.js application with TypeScript. Server route handlers call application services, which use domain functions and repository interfaces. Keep domain functions independent of React, route handlers, model providers and database libraries. Start with SQLite locally and Supabase Postgres for shared deployment. The same domain tests and repository contract tests apply to both adapters.
 
-| Area | Responsibility |
-| --- | --- |
-| `src/app/` | Home, topic, workspace, report, check, leaderboard and settings routes |
-| `src/components/` | Conversation, speech controls, evidence panel, visual views and result screens |
-| `src/features/` | Session transitions, pedagogy, evidence, assessment, reflection and publication |
-| `src/lib/` | Model adapter, persistence adapters and shared contracts |
-| `src/data/topic-packs/` | Versioned Photosynthesis graph, probes, hints and reviewed assessment fixtures |
-| `tests/` | Unit, component, integration and browser tests with deterministic fixtures |
+| Area | Responsibility | Dependency direction |
+| --- | --- | --- |
+| `src/app/` | Pages, layouts and HTTP route handlers | Calls application services and UI components |
+| `src/components/` | Conversation, speech controls, learning views, evidence and results | Receives typed view data and emits user actions |
+| `src/features/session/` | Session lifecycle, confirmed turns and revision transitions | Calls pedagogy, evidence and repositories |
+| `src/features/pedagogy/` | Question priority, hints, transfer and synthesis | Reads topic packs and evidence |
+| `src/features/evidence/` | Claim evaluation, provenance and visual events | Pure domain rules over topic and turn data |
+| `src/features/assessment/` | Frozen checks, response construction and scoring | Reads frozen evidence and versioned rubrics |
+| `src/features/reflection/` | Revision-specific reports and reteaching goals | Reads evidence and check outcomes |
+| `src/features/leaderboard/` | Eligibility, publication, withdrawal and board grouping | Reads reviewed results through repositories |
+| `src/lib/ai/` | Live and deterministic dialogue adapters | Returns candidate structured dialogue to session services |
+| `src/lib/db/` | Repository interfaces and SQLite/Postgres adapters | Implements persistence operations |
+| `src/lib/contracts/` | Shared schemas, types and response envelopes | Imported by routes, services and UI |
+| `src/data/topic-packs/` | Versioned concepts, links, prompts and fixtures | Read by topic loader |
+| `tests/` | Domain, component, repository, integration and browser tests | Exercises public boundaries |
 
-## Frontend
+## Data and control flow
 
-The workspace owns the draft, active mode, selected evidence and session revision. Keep confirmed learning state separate from pending input. A single reducer applies confirmed visual events to Brain, Tree, Map and timeline. The evidence drawer supports keyboard focus and returns focus to the trigger when closed. On narrow screens use tabs with accessible names and preserved draft state.
+1. A learner starts a session. The session service pins a topic-pack version and creates the initial question and empty evidence record.
+2. The browser submits a confirmed turn with a client turn ID and expected revision. Drafts, active panels and speech controls stay in browser state.
+3. The service loads the session and pinned pack. Dialogue proposes claims and a reply. Evidence evaluation checks the claims against the source turn and pack criteria.
+4. Pedagogy selects the next question. The service records the turn, evidence changes and visual events together as one new revision.
+5. The browser replaces its confirmed state from the response. Brain, Tree, Map and timeline all render that same revision.
+6. A check freezes a revision. The responder uses only demonstrated claims and links, and the evaluator scores against a separate rubric. A report references the frozen revision and source turns.
+7. An eligible ranked result can be published after an explicit preview and opt-in. Board queries return only publication fields.
 
-The report links to source turns and offers targeted reteaching. The check screen shows permitted evidence paths and outcomes. The leaderboard screen previews publication and supports withdrawal. All screens include loading, empty, error and retry states.
+## Ownership of state
 
-## Backend
+| State | Owner | Lifetime |
+| --- | --- | --- |
+| Draft text, selected tab, drawer and speech playback | Browser | While editing; draft recovery follows the documented preference |
+| Accessibility preferences and guest resume reference | Browser | Until reset or cleared |
+| Confirmed turns, evidence and visual events | Session repository | Until session deletion or retention expiry |
+| Topic pack and rubric | Versioned project data | Retain versions used by existing reports |
+| Check snapshot and results | Assessment repository | Immutable for that check; follow retention policy |
+| Public alias and result listing | Publication repository | Until withdrawal or expiry |
 
-Routes call session services, which validate inputs, load the pinned topic version, evaluate evidence, select one question and persist the confirmed revision. A live model adapter proposes structured claims and replies. A deterministic adapter serves fixtures. Validate proposed claims against the topic pack and source excerpts. Reject invalid updates and use a curated question with unchanged state.
+SQLite supports local development and guest sessions. Supabase Postgres backs the deployed application through the same repository interface. A browser keeps a guest resume reference. Define the guest identity and retention policy before shared deployment. Do not depend on server process memory for durable state.
 
-The assessment service freezes the validated teaching record. A constrained responder constructs answers from that record and a separate evaluator applies the versioned rubric. The publication service accepts eligible reviewed results only. Use SQLite on the local server for guest sessions and Supabase Postgres for shared deployment, results and optional accounts. A browser retains a reference to its guest session for resumption. The deployed app uses the shared repository adapter.
+## Session phases
+
+| Phase | Entry | Exit |
+| --- | --- | --- |
+| Teaching | New session or targeted reteaching | Essential links and a clarification opportunity are demonstrated |
+| Transfer | Core teaching criteria met | Learner submits a new-context explanation or chooses to pause |
+| Synthesis | Transfer response recorded | Learner submits a concise synthesis |
+| Complete | Required evidence and responses recorded | Check, report or start a new reteaching revision |
+
+An incomplete report is available in every phase. A pause retains the phase. Skipping a question does not create evidence. Reteaching creates a new revision and leaves previous checks and reports tied to their original revision. The check is a separate record and does not change the teaching evidence.
 
 ## Contracts
 
-| Contract | Key fields |
+Define shared Zod schemas before building dependent screens. Use stable identifiers, explicit schema versions and ISO timestamps. Keep IDs from topic packs separate from session-local IDs. The proposed Photosynthesis IDs and example evidence are in [topic content](topic-content.md).
+
+| Contract | Required fields |
 | --- | --- |
-| Session | ID, topic version, phase, mode, revision, timestamps |
-| Turn | Client turn ID, speaker, confirmed text, sequence |
-| Evidence | Concept or edge ID, state, source turn, excerpt, superseded reference |
-| Visual event | Event ID, revision, type, evidence references |
-| Check | Snapshot reference, form and rubric versions, item outcomes, score, mode |
-| Publication | Result reference, alias, topic, level, season, scoring version, status |
+| Session | ID, topic ID, pack version, phase, mode, revision, created and updated times |
+| Turn | ID, client turn ID for learner submissions, speaker, confirmed text, sequence, timestamp |
+| Evidence | Concept or edge ID, state, source turn ID, exact excerpt, criterion ID, superseded evidence ID when applicable |
+| Visual event | Event ID, session revision, event type, affected IDs, evidence references |
+| Turn result | Confirmed learner turn, partner reply, question type, revision, evidence changes, visual events, phase |
+| Report | ID, session ID, revision, strengths, revisits, transfer outcome, next goal, source references |
+| Check | ID, session ID, frozen revision, pack/form/rubric versions, mode, item outcomes, score, eligibility |
+| Publication | ID, result reference, alias, topic, level, season, scoring version, status, published time |
 
-## Routes
+Evidence states are `unexplored`, `developing`, `demonstrated` and `revisit`. Unexplored items have no learner evidence. Demonstrated edges require evidence of the relationship, not just two named concepts. A correction supersedes the current interpretation while retaining its history.
 
-| Method and path | Behavior |
-| --- | --- |
-| `POST /api/sessions` | Create a private session |
-| `GET /api/sessions/:id` | Restore confirmed session state |
-| `POST /api/sessions/:id/turns` | Submit a confirmed turn with client ID and expected revision |
-| `POST /api/sessions/:id/summary` | Generate or retrieve a revision-specific report |
-| `DELETE /api/sessions/:id` | Delete the session and withdraw associated public entries |
-| `POST /api/assessments` | Start a practice or eligible ranked check |
-| `GET /api/assessments/:id` | Retrieve the private result |
-| `GET /api/leaderboards` | List results by topic, level, season and scoring version |
-| `POST /api/leaderboards/publish` | Publish an explicitly approved result |
-| `DELETE /api/leaderboards/:id` | Withdraw a publication |
+## Route contract
 
-Check execution can be synchronous for the pilot. Return the existing result for a repeated client turn ID. A stale revision returns a refresh instruction. Failed processing leaves the last confirmed revision intact.
+Paths are relative to the app. Define request and response schemas alongside each route. All successful responses include the schema version. Error responses include a stable reason, a readable message and whether a retry is appropriate.
 
-## State ownership
+| Method and path | Input | Output |
+| --- | --- | --- |
+| `POST /api/sessions` | Topic ID, mode, demo or live selection | Session, opening question, initial record |
+| `GET /api/sessions` | Current guest context | Resumable session summaries and last saved times |
+| `GET /api/sessions/:id` | Session ID | Confirmed session, turns, evidence, events and current question |
+| `PATCH /api/sessions/:id` | Mode or pause state, expected revision | Updated session metadata without submitting a draft |
+| `POST /api/sessions/:id/turns` | Client turn ID, expected revision, confirmed text, optional chosen goal | Turn result and current revision |
+| `POST /api/sessions/:id/summary` | Revision | Existing or newly generated report for that revision |
+| `DELETE /api/sessions/:id` | Session ID | Deletion and associated publication withdrawal outcome |
+| `POST /api/assessments` | Session ID, revision, practice or ranked mode | Check ID, status and private result |
+| `GET /api/assessments/:id` | Check ID | Frozen check result and evidence paths |
+| `GET /api/leaderboards` | Topic, level, season and scoring version | Paginated public results and next-page cursor |
+| `POST /api/leaderboards/publish` | Eligible result ID, alias, explicit confirmation | Public entry and board group |
+| `PATCH /api/leaderboards/:id` | Updated alias and confirmation | Updated public entry |
+| `DELETE /api/leaderboards/:id` | Publication ID | Withdrawal outcome |
+| `POST /api/assessments/:id/corrections` | Reason for private review | Confirmation or recoverable validation message |
 
-The server owns confirmed session revisions and evidence. The browser owns drafts, selected views and accessibility preferences. Session phases are teaching, transfer, synthesis and complete. A private report can be generated in any phase. Reteaching opens a new revision and leaves earlier reports attached to their original revision.
+The turn ID makes a repeated submission return the original confirmed result. A stale revision returns the latest revision and a refresh instruction. A failed operation leaves the previous confirmed revision intact. Invalid input is shown beside the relevant control. An unavailable dialogue provider offers retry or a separately labelled demo.
 
-For each turn, return the confirmed turn, current revision, evidence changes, visual events and next question. On a stale revision return the current revision so the client can refresh without losing its draft. A check references a frozen revision and a rubric version.
+## Deployment and operations
 
-## Operations
+Use local SQLite for development and Supabase Postgres for shared deployment on Vercel. Keep schema migrations and sample data versioned. Run repository contract tests against each adapter as part of its milestone. Demo fixtures are labelled and cannot produce ranked results.
 
-Browser speech is optional. Keep raw audio out of storage by default. Document retention, provider processing and deletion behavior before live use. Local demo data is labelled and cannot enter rankings. Configure the model and database through environment settings when those integrations are implemented. Deploy the app to Vercel and shared data to Supabase when the relevant milestone is ready.
+Keep raw audio out of storage by default. Before a live pilot, document guest expiration, provider processing, deletion and public withdrawal behavior. Explain the use of live processing before starting it. Record only necessary product events and collect pilot feedback with consent.
 
-The local persistence path is for the guest demo. Shared ranked results require a reviewed identity and consent flow. Review classroom requirements before enabling public boards for students. See [the decision records](decisions/README.md) for rationale.
+The [decision records](decisions/README.md) explain the modular application and evidence-driven checks.
