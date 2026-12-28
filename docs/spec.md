@@ -22,6 +22,9 @@ Students learn by teaching their persistent bot with their own explanations and 
 - Enforce the deadline on the server, including after refreshes.
 - Closing a lesson ends its active session and leaves a read-only visual history of messages, drawings, notebook changes and results.
 - Starting a lesson closes any previous active lesson for the same browser profile while preserving its bot and memory.
+- Let learners rename their bot without changing its identity or topic memory. Show the current name on its leaderboard entry.
+- Offer a full memory reset for the bot. Clear all topic notebooks and graph links, retire active lessons and remove the bot's leaderboard entry. Preserve its identity, name and read-only lesson history.
+- Reinforce graph links when ideas share repeated teaching evidence. Store the evidence and use the resulting link weights when retrieving related context.
 
 ## Experience requirements
 

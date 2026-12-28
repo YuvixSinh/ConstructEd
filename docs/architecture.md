@@ -27,13 +27,15 @@ Teaching updates the notebook and saves topic memory. The server enforces the se
 
 ## Topic memory and visualisation
 
-Memory keys combine the canonical topic, subject and level. Catalogue aliases resolve to the same topic. The SQLite graph stores taught ideas as nodes with activation values and links ideas taught together or sharing terms. Retrieval scores topic matches and term overlap, then propagates scores over up to two weighted links. The graph can surface related context across topics while each lesson restores only its own topic notebook.
+Memory keys combine the canonical topic, subject and level. Catalogue aliases resolve to the same topic. The SQLite graph stores taught ideas as nodes with activation values and links ideas taught together or sharing terms. Repeated shared teaching evidence reinforces a link's weight. Retrieval scores topic matches and term overlap, then propagates scores over up to two weighted links. The graph can surface related context across topics while each lesson restores only its own topic notebook.
 
 The animated brain visualises this associative graph. Its connections and activation values are application data. Gemini model weights are not trained or changed by teaching. Earlier lesson snapshots are imported on first bot access, with evidence references remapped when identifiers overlap.
 
 ## Identity and history
 
 The profile identifier lives in browser storage and identifies one persistent bot. It is not a sign-in account. Clearing browser storage can remove UI access to the profile. Lesson history records the bot's notebook, messages, evidence and completed results. An active session can be resumed by refreshing while the server retains it. Saved history remains available for viewing after a server restart.
+
+Renaming changes the bot's display name while retaining its identity and memory. The current leaderboard entry uses the new name. A full reset retires active lessons, deletes the bot's topic memory and graph, and removes its leaderboard entry. The bot identity and name remain. Historical lesson snapshots and results remain available for read-only viewing and do not restore the cleared memory.
 
 ## Storage
 
