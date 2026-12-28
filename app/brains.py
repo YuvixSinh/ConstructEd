@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 
-from .models import Session
+from .models import Level, Session
 from . import progress
 
 DB_PATH = Path(os.getenv("BRAINS_DB", Path(__file__).resolve().parents[1] / ".local" / "brains.sqlite3"))
@@ -137,14 +137,15 @@ def close(brain_id: str, profile_id: str):
 
 
 @router.get("/api/leaderboard")
-def leaderboard():
+def leaderboard(level: Level | None = None):
     from . import memory
 
     with closing(connect()) as db:
         rows = db.execute("""
             SELECT profile_id, topic, level, score, updated_at FROM topic_scores
+            WHERE (? IS NULL OR level=?)
             ORDER BY updated_at DESC, topic_key
-        """).fetchall()
+        """, (level, level)).fetchall()
     groups = {}
     for row in rows:
         group = groups.setdefault(row["profile_id"], {
