@@ -16,4 +16,6 @@ Each catalogue entry includes its source publication. Topic labels, aliases and 
 
 The original scoped entries live in `app/data/curriculum.psv`. Additional level-specific topics live in `app/data/catalogue_topics.psv`. Use F for KS3, S for GCSE and C for A-level. Separate aliases with `~` and concepts with semicolons. The SQLite catalogue is rebuilt when either seed changes.
 
+Topic and alias tokens are indexed by subject and level for incremental search. Opening a subject and level in the notes browser loads its catalogue once. Saved custom topics are included alongside catalogue topics.
+
 Learners can still enter an unlisted topic. Gemini scopes it for the selected level when a catalogue match is unavailable.

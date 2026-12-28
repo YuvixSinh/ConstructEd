@@ -1,4 +1,4 @@
-# Got It! product specification
+# Get It? product specification
 
 ## Purpose
 

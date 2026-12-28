@@ -39,7 +39,7 @@ MAX_BODY = 700_000
 SESSION_LIFE = 2 * 3600
 MAX_SESSIONS = 300
 
-app = FastAPI(title="Got It!", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Get It?", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.include_router(curriculum.router)
 app.include_router(brains.router)

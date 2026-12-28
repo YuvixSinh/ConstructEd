@@ -36,6 +36,8 @@ The best verified result for each canonical subject, topic and level contributes
 
 Memory keys combine the canonical topic, subject and level. Catalogue aliases resolve to the same topic. The SQLite graph stores taught ideas as nodes with activation values and links ideas taught together or sharing terms. Repeated shared teaching evidence reinforces a link's weight. Retrieval scores topic matches and term overlap, then propagates scores over up to two weighted links. The graph can surface related context across topics while each lesson restores only its own topic notebook.
 
+Indexed topic and term seeds and indexed graph edges limit recall to relevant candidates. The catalogue's token index also serves typed topic search without loading every topic. Original explanations and evidence remain available for attribution.
+
 The animated brain visualises this associative graph. Its connections and activation values are application data. Gemini model weights are not trained or changed by teaching. Earlier lesson snapshots are imported on first bot access, with evidence references remapped when identifiers overlap.
 
 ## Identity and history

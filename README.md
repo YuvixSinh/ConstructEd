@@ -1,6 +1,6 @@
-# Got It!
+# Get It?
 
-Got It! is a learning-by-teaching website. Each learner profile has one persistent bot. Teach it with text or drawings, revisit its topic memories, and see how it performs on level-appropriate knowledge checks.
+Get It? is a learning-by-teaching website. Each learner profile has one persistent bot. Teach it with text or drawings, revisit its topic memories, and see how it performs on level-appropriate knowledge checks.
 
 ## Run locally
 
