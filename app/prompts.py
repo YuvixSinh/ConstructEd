@@ -14,7 +14,7 @@ Write:
 3. covers: exactly three short phrases, under 10 words each, telling the teacher what the exam covers, like headings in a syllabus. Keep them broad. Never reveal a question, an answer or a scenario used in the exam.
 4. For each question, correct_answer and a one-mark mark_scheme saying what earns the mark and what does not.
 
-Do not ask yes/no questions or questions with only two or three possible answers, because they can be guessed. If a choice is unavoidable, the question must also ask for the reason, and the mark scheme must require it. The bot starts with an empty notebook and learns only from the user's explanations.
+Do not ask yes/no questions or questions with only two or three possible answers, because they can be guessed. If a choice is unavoidable, the question must also ask for the reason, and the mark scheme must require it. The bot knows only what the user has taught in this or earlier lessons. Assess the selected topic without assuming it has already been taught.
 
 Use different numbers or scenarios in each question. No question may give away the answer to another. Someone given one clear, complete explanation of the topic should be able to answer all five. Use plain British English.""" + _DATA
 
