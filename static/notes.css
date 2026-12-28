@@ -1,0 +1,44 @@
+:root { --notes-width: 300px; }
+.notes-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 20;
+  width: min(var(--notes-width), 88vw);
+  overflow: auto;
+  padding: 20px 16px 40px;
+  background: var(--card);
+  border-right: 1px solid var(--line);
+  box-shadow: 8px 0 30px #211c501c;
+  transform: translateX(-105%);
+  visibility: hidden;
+  transition: transform .24s ease, visibility .24s;
+}
+.notes-open .notes-sidebar { transform: translateX(0); visibility: visible; }
+.notes-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.notes-heading h2 { margin: 0; }
+.notes-heading button { font-size: .85rem; }
+.notes-backdrop { display: none; }
+.notes-branch { border-top: 1px solid var(--line); padding: 9px 0; }
+.notes-branch > summary { font-weight: 600; color: var(--accent-dark); }
+.notes-branch > summary::before { content: "›"; display: inline-block; transition: transform .18s ease; }
+.notes-branch[open] > summary::before { transform: rotate(90deg); }
+.notes-branch .notes-branch { margin-left: 10px; }
+.notes-branch[open] > :not(summary) { animation: panel-arrive .2s ease both; }
+.note-content { padding-left: 10px; }
+.note-card { border: 1px solid var(--line); background: var(--wash); border-radius: 12px; padding: 10px; margin: 8px 0; overflow-wrap: anywhere; }
+.note-card p { margin: 0 0 5px; }
+.note-history { font-size: .85rem; }
+.note-history summary { color: var(--accent-dark); }
+.note-evidence { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 6px; }
+.note-evidence blockquote { border-left: 2px solid var(--accent); margin: 5px 0; padding-left: 8px; }
+.leaderboard-filter { margin: 12px 0; }
+.leaderboard-filter label { font-size: .85rem; }
+.leaderboard-filter select { width: 100%; }
+@media (min-width: 1000px) {
+  .top, main { transition: margin-left .24s ease; }
+  .notes-open .top, .notes-open main { margin-left: var(--notes-width); width: calc(100% - var(--notes-width)); }
+}
+@media (max-width: 999px) {
+  .notes-backdrop { display: block; position: fixed; inset: 0; z-index: 19; width: 100%; height: 100%; border-radius: 0; background: #211c5066; }
+  .notes-backdrop:hover:not(:disabled) { background: #211c5066; }
+}

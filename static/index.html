@@ -9,12 +9,14 @@
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/landing.css">
 <link rel="stylesheet" href="/static/motion.css">
+<link rel="stylesheet" href="/static/notes.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <button class="brand" id="home" type="button"><span class="brand-mark" aria-hidden="true">✦</span> Got It!</button>
   <span class="top-note">AI teaching studio</span>
+  <button type="button" class="secondary" id="notes-toggle" aria-controls="notes-sidebar" aria-expanded="false">Browse notes</button>
   <div class="global-bot" aria-label="Your persistent bot">
     <span>Your bot <strong id="header-bot-name">Pip</strong></span>
     <button type="button" class="secondary" id="rename-bot">Rename bot</button>
@@ -22,6 +24,12 @@
   </div>
   <p class="small" id="profile-status" role="status" aria-live="polite"></p>
 </header>
+<button type="button" class="notes-backdrop" id="notes-backdrop" aria-label="Close notes sidebar" hidden></button>
+<aside class="notes-sidebar" id="notes-sidebar" aria-labelledby="notes-title" aria-hidden="true" inert>
+  <div class="notes-heading"><h2 id="notes-title">Bot notes</h2><button type="button" class="secondary" id="notes-close">Close</button></div>
+  <p class="small">Browse taught ideas by subject, level and topic.</p>
+  <div id="notes-tree"></div>
+</aside>
 
 <main id="main">
   <noscript><p class="banner">Got It! needs JavaScript to run.</p></noscript>
@@ -74,6 +82,7 @@
       <aside class="card leaderboard" id="sample-leaderboard" aria-labelledby="leaderboard-title">
         <div class="section-heading"><span class="section-number">02</span><div><h2 id="leaderboard-title">Bot leaderboard</h2><p class="small">Overall points</p></div></div>
         <p class="small" id="leaderboard-scoring-help">Each topic contributes its best completed score. Improve a topic or teach a new one to earn more points.</p>
+        <div class="leaderboard-filter"><label for="leaderboard-level">Study level</label><select id="leaderboard-level"><option value="">All levels</option><option value="foundation">KS3</option><option value="standard">GCSE</option><option value="challenge">A-level</option></select></div>
         <ol class="rank-list" id="leaderboard-list"></ol>
         <p class="small" id="leaderboard-status" role="status">Loading scores…</p>
       </aside>
@@ -86,7 +95,6 @@
         <p class="small" id="profile-points"></p>
         <ul id="topic-bests-list"></ul>
       </section>
-      <details class="outline" id="profile-ideas" hidden><summary>Ideas in the brain view</summary><ul id="profile-idea-list"></ul></details>
       <div id="saved-brain-list" aria-live="polite"></div>
     </section>
   </section>
@@ -116,8 +124,7 @@
       <p class="session-context" data-session-context></p>
       <p class="small" data-session-duration></p>
       <div class="card">
-        <h2>Starting notebook</h2>
-        <ul id="meet-beliefs" class="plain"></ul>
+        <h2>What your bot remembers</h2>
         <p class="hint" id="meet-notebook-hint"></p>
       </div>
       <div class="card score-card">

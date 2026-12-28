@@ -2,6 +2,7 @@ import { setFace } from "./face.js";
 import { Pad } from "./canvas.js";
 import { setupProfileControls } from "./profile-controls.js";
 import { setupTopicSearch } from "./topic-search.js";
+import { setupNotesSidebar } from "./notes-sidebar.js";
 import { renderTopicBests, renderLeaderboard, renderProgress, questionMark, renderRubric } from "./score-display.js";
 
 const $ = (id) => document.getElementById(id);
@@ -20,6 +21,7 @@ let clockOffset = 0, clockInterval = null, warned = false, expiredAnnounced = fa
 let savedBrainsRun = 0;
 let historySnapshot = null;
 let profileReady = false, profileName = null, profileGraph = null, profileTopics = [];
+let notesSidebar = null, leaderboardRun = 0;
 let profileFetchRun = 0, profileLoad = null, lastProfileRefresh = "";
 function browserProfileId() {
   let id;
@@ -54,7 +56,7 @@ function applyBotProfile(data) {
   profileGraph = data.graph;
   profileTopics = Array.isArray(data.topics) ? data.topics : [];
   renderTopicBests(data.progression, subjectName, levelName);
-  $("profile-ideas").hidden = !profileGraph.nodes?.length;
+  notesSidebar?.update(profileTopics);
   $("profile-summary").textContent = `${profileName} has ${profileGraph.nodes?.length || 0} ideas across ${profileTopics.length} topics.`;
   updateProfileView();
 }
@@ -94,7 +96,6 @@ function updateProfileView() {
   const nodes = graph.nodes || [], edges = graph.edges || [];
   $("brain-hero-label").textContent = `${profileName || "Your bot"}'s brain`;
   $("brain-hero-caption").textContent = `${nodes.length} ideas · ${edges.length} links`;
-  $("profile-idea-list").replaceChildren(...nodes.map((node) => el("li", "", `${node.text} · ${node.topic}`)));
   if (!session && !historySnapshot) showHeroBrain();
   else if (historySnapshot) showHistoryBrain();
   else if (session && (!$("screen-teach").hidden || !$("screen-results").hidden)) placeBrain();
@@ -197,13 +198,16 @@ function showHistoryBrain() {
   } else if (historySnapshot.brain) brain.show($("brain-history"), historySnapshot.brain);
 }
 async function loadLeaderboard() {
+  const mine = ++leaderboardRun;
   const list = $("leaderboard-list"), status = $("leaderboard-status");
   try {
-    const data = await api("/leaderboard");
+    const level = $("leaderboard-level").value;
+    const data = await api("/leaderboard" + (level ? `?${new URLSearchParams({ level })}` : ""));
+    if (mine !== leaderboardRun) return;
     const entries = Array.isArray(data.entries) ? data.entries : [];
     renderLeaderboard(entries, subjectName, levelName);
-    status.textContent = entries.length ? "" : "No completed knowledge checks yet.";
-  } catch { status.textContent = "Leaderboard unavailable right now."; }
+    status.textContent = entries.length ? "" : level ? "No completed checks at this level yet." : "No completed knowledge checks yet.";
+  } catch { if (mine === leaderboardRun) status.textContent = "Leaderboard unavailable right now."; }
 }
 function acceptSession(next) {
   session = next;
@@ -369,10 +373,9 @@ async function waitForLesson() {
   $("meet-wait").hidden = true;
   $("meet-ready").hidden = false;
   $("meet-topic").textContent = lessonFocus();
-  $("meet-beliefs").replaceChildren(...session.beliefs.map((b) => el("li", "", `“${b}”`)));
   $("meet-notebook-hint").textContent = session.beliefs.length
-    ? `${botName()} remembers these ideas from earlier lessons. Build on them or clarify them in this lesson.`
-    : `${botName()} starts with an empty notebook for this topic. Teach the ideas and examples it will use in the knowledge check.`;
+    ? `${botName()} remembers ${session.beliefs.length} ${session.beliefs.length === 1 ? "idea" : "ideas"} for this topic. Browse notes to explore them.`
+    : `${botName()} has no saved ideas for this topic yet. Teach the ideas and examples it will use in the knowledge check.`;
   const outline = () => session.covers.map((c) => el("li", "", c));
   $("meet-covers").replaceChildren(...outline());
   const curriculum = session.curriculum;
@@ -718,6 +721,9 @@ $("topic-form").addEventListener("submit", (e) => {
   begin({ topic });
 });
 setupTopicSearch(api);
+notesSidebar = setupNotesSidebar({ api, profileId, subjectName, levelName });
+notesSidebar.update(profileTopics);
+$("leaderboard-level").addEventListener("change", loadLeaderboard);
 $("begin").addEventListener("click", startTeaching);
 $("chat-form").addEventListener("submit", (e) => { e.preventDefault(); sendText(); });
 $("text").addEventListener("keydown", (e) => {
