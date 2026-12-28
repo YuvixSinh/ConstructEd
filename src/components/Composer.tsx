@@ -32,7 +32,7 @@ export function Composer({
   return (
     <section className="composer" aria-label="Explanation composer">
       <div className="composer-top">
-        <div className="mode-switch" aria-label="Input mode">
+        <div className="mode-switch" role="group" aria-label="Input mode">
           {(["text", "voice", "hybrid"] as const).map((item) => (
             <button
               type="button"
@@ -80,8 +80,9 @@ export function Composer({
         id="explanation"
         rows={4}
         value={draft}
-        maxLength={5000}
-        disabled={pending}
+        maxLength={2000}
+        readOnly={pending}
+        aria-describedby="explanation-help"
         placeholder="Explain it in your own words…"
         onChange={(event) => onDraftChange(event.target.value)}
         onKeyDown={(event) => {
@@ -113,7 +114,9 @@ export function Composer({
           {pending ? "Sending…" : "Send explanation"} <Icon name="arrow" />
         </button>
       </div>
-      <small className="muted">Ctrl / ⌘ + Enter to send</small>
+      <small id="explanation-help" className="muted">
+        Up to 2,000 characters. Ctrl / ⌘ + Enter to send.
+      </small>
     </section>
   );
 }

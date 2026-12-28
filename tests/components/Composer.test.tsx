@@ -6,6 +6,21 @@ import { Composer } from "@/components/Composer";
 afterEach(cleanup);
 
 describe("Composer", () => {
+  it("labels the mode controls and enforces the turn length limit", () => {
+    render(
+      <Composer
+        draft=""
+        onDraftChange={vi.fn()}
+        onSend={vi.fn()}
+        mode="text"
+        onModeChange={vi.fn()}
+        onHint={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("group", { name: "Input mode" })).toBeTruthy();
+    expect((screen.getByLabelText("Your explanation") as HTMLTextAreaElement).maxLength).toBe(2000);
+  });
+
   it("keeps typing available when browser speech is unsupported", () => {
     render(
       <Composer

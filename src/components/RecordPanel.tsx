@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { photosynthesis } from "@/data/photosynthesis";
 import type { Evidence, VisualEvent } from "@/lib/contracts";
 import { Icon } from "./Icon";
@@ -59,6 +59,27 @@ export function RecordPanel({ evidence, sessionId, events = [], onTeachNext }: P
     setSelected(null);
     requestAnimationFrame(() => opener.current?.focus());
   }
+  function handleDialogKeys(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const controls = event.currentTarget.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  }
   function item(id: string) {
     return (
       <button
@@ -82,7 +103,7 @@ export function RecordPanel({ evidence, sessionId, events = [], onTeachNext }: P
         </div>
         <Icon name="network" />
       </div>
-      <div className="record-tabs" aria-label="Record views">
+      <div className="record-tabs" role="group" aria-label="Record views">
         {views.map((v) => (
           <button type="button" key={v} aria-pressed={view === v} onClick={() => changeView(v)}>
             {v}
@@ -151,9 +172,7 @@ export function RecordPanel({ evidence, sessionId, events = [], onTeachNext }: P
           role="dialog"
           aria-modal="true"
           aria-label="Evidence details"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") close();
-          }}
+          onKeyDown={handleDialogKeys}
         >
           <div className="evidence-dialog">
             <button

@@ -19,7 +19,8 @@ The full-loop integration test covers the seven core links, transfer, synthesis,
 
 ## Recorded checks
 
-- `npm test` passed 25 tests in 11 files in the Windows workspace.
+- `npm test` passed 27 tests in 11 files in the Windows workspace.
+- `npm run test:e2e` passed all 4 Playwright tests.
 - `npm run typecheck` passed.
 - `npm run build` passed with Next.js 16.5.3 and webpack after the frontend changes.
 - Production HTTP smoke passed on an unused loopback port with a temporary SQLite file under `.local/`. Home returned 200, health identified TeachBack, creation returned revision 0, and a submitted turn returned revision 1 with E01 demonstrated. The report returned three strengths. The private check was retrieved at revision 1 with score 7.4. Deletion succeeded and a subsequent session request returned 404. The server and temporary files were removed.

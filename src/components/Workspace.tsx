@@ -167,7 +167,7 @@ function WorkspaceContent({
           </Link>
         </div>
       </div>
-      <div className="mobile-tabs" aria-label="Workspace sections">
+      <div className="mobile-tabs" role="group" aria-label="Workspace sections">
         {(["conversation", "record", "progress"] as const).map((tab) => (
           <button
             key={tab}
@@ -194,7 +194,12 @@ function WorkspaceContent({
             </div>
             <span className="status-pill demonstrated">Saved</span>
           </div>
-          <div className="conversation-list" aria-label="Conversation history">
+          <div
+            className="conversation-list"
+            role="log"
+            aria-label="Conversation history"
+            aria-relevant="additions"
+          >
             {session.turns.map((turn) => (
               <Message key={turn.id} turn={turn} />
             ))}
