@@ -70,7 +70,7 @@ def source(subject: str, level: str, topic: str = "") -> str:
 
 def _connect() -> sqlite3.Connection:
     path = Path(DB_PATH)
-    fingerprint = hashlib.sha256(SEED.read_bytes() + TOPIC_SEED.read_bytes()).hexdigest()
+    fingerprint = hashlib.sha256(SEED.read_bytes() + TOPIC_SEED.read_bytes() + b"topic-index-v1").hexdigest()
     key = (str(path.resolve()), fingerprint)
     with _lock:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -87,12 +87,17 @@ def _connect() -> sqlite3.Connection:
                     alias TEXT NOT NULL, topic TEXT NOT NULL, subject TEXT NOT NULL,
                     level TEXT NOT NULL, PRIMARY KEY (alias, topic, subject, level)
                 );
+                CREATE TABLE IF NOT EXISTS topic_tokens (
+                    subject TEXT NOT NULL, level TEXT NOT NULL, token TEXT NOT NULL,
+                    topic TEXT NOT NULL, PRIMARY KEY(subject, level, token, topic)
+                );
                 CREATE TABLE IF NOT EXISTS metadata (name TEXT PRIMARY KEY, value TEXT NOT NULL);
             """)
             stored = db.execute("SELECT value FROM metadata WHERE name='seed'").fetchone()
             if not stored or stored["value"] != fingerprint:
                 with db:
                     db.execute("DELETE FROM aliases")
+                    db.execute("DELETE FROM topic_tokens")
                     db.execute("DELETE FROM topics")
                     with SEED.open(encoding="utf-8-sig", newline="") as stream:
                         for row in csv.reader(stream, delimiter="|"):
@@ -135,6 +140,10 @@ def _connect() -> sqlite3.Connection:
                                 for alias in {normalize(topic), *(normalize(a) for a in aliases)}:
                                     db.execute("INSERT OR IGNORE INTO aliases VALUES (?, ?, ?, ?)",
                                                (alias, topic, subject, level))
+                    for row in db.execute("SELECT alias, topic, subject, level FROM aliases").fetchall():
+                        db.executemany("INSERT OR IGNORE INTO topic_tokens VALUES (?, ?, ?, ?)",
+                                       [(row["subject"], row["level"], token, row["topic"])
+                                        for token in set(row["alias"].split())])
                     db.execute("INSERT OR REPLACE INTO metadata VALUES ('seed', ?)", (fingerprint,))
             _initialized.add(key)
     return db
@@ -183,10 +192,21 @@ def topics(subject: str, level: str) -> list[dict]:
 def search(subject: str, level: str, query: str) -> list[dict]:
     """Rank typed matches against topic names and aliases in the selected catalogue."""
     term = normalize(query)
-    if not term:
+    if not term or subject not in SUBJECTS or level not in LEVELS:
         return []
+    subjects = SCIENCES if subject == "science" else (
+        tuple(s for s in SUBJECTS if s not in ("science", "other")) if subject == "other" else (subject,))
+    prefix = term.split()[0]
+    placeholders = ",".join("?" for _ in subjects)
+    with closing(_connect()) as db:
+        rows = db.execute(f"""
+            SELECT DISTINCT t.* FROM topic_tokens i JOIN topics t
+            ON t.topic=i.topic AND t.subject=i.subject AND t.level=i.level
+            WHERE i.subject IN ({placeholders}) AND i.level=? AND i.token>=? AND i.token<?
+        """, (*subjects, level, prefix, prefix + chr(0x10ffff))).fetchall()
     ranked = []
-    for entry in topics(subject, level):
+    for row in rows:
+        entry = _public(row)
         names = [normalize(entry["topic"]), *(normalize(a) for a in entry["aliases"])]
         scores = []
         for name in names:

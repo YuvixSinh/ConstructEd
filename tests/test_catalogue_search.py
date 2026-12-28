@@ -2,6 +2,7 @@
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app import curriculum
 
 
 def test_search_matches_aliases_and_filters_subject_and_level():
@@ -35,3 +36,11 @@ def test_catalogue_includes_specific_level_topics_and_official_sources():
         assert response.status_code == 200
         assert response.json()["topics"], (subject, level, query)
         assert all(t["source"].startswith("https://www.gov.uk/") for t in response.json()["topics"])
+
+
+def test_typed_search_uses_index_without_loading_whole_catalogue(monkeypatch):
+    def no_full_catalogue(*args):
+        raise AssertionError("Typed search must use the topic index")
+
+    monkeypatch.setattr(curriculum, "topics", no_full_catalogue)
+    assert any(t["topic"] == "Binary search" for t in curriculum.search("computing", "standard", "binary sea"))
