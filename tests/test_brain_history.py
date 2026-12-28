@@ -22,8 +22,9 @@ def test_history_and_leaderboard_follow_real_completed_session(monkeypatch):
     main.hits.clear()
     profile = str(uuid4())
     with TestClient(main.app) as client:
+        assert client.post(f"/api/profiles/{profile}/bot", json={"bot_name": "Nova"}).status_code == 200
         created = client.post("/api/sessions", json={
-            "topic": "Adding fractions", "bot_name": "Nova", "profile_id": profile,
+            "topic": "Adding fractions", "profile_id": profile,
         })
         assert created.status_code == 202
         session = created.json()

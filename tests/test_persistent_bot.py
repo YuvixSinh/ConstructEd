@@ -33,7 +33,8 @@ def test_one_bot_retains_knowledge_only_for_the_matching_topic(monkeypatch):
             assert response.status_code == 200, response.text
             return response.json()
 
-        first = start("Adding fractions", "maths", bot_name="Nova")
+        assert client.post(f"/api/profiles/{profile}/bot", json={"bot_name": "Nova"}).status_code == 200
+        first = start("Adding fractions", "maths")
         teach(first, "A denominator names equal parts.")
         assert client.post(f"/api/sessions/{first['id']}/exam", json={}).status_code == 202
         second = start("Adding fractions", "maths")

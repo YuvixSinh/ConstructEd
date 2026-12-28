@@ -1,5 +1,6 @@
 """Level and naming behavior at the API and exam boundaries."""
 import pytest
+from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from app import engine, main, views
@@ -15,8 +16,10 @@ def test_live_session_keeps_selected_identity_level_and_subject(monkeypatch):
     main.sessions.clear()
     main.hits.clear()
     with TestClient(main.app) as client:
+        profile = str(uuid4())
+        assert client.post(f"/api/profiles/{profile}/bot", json={"bot_name": "Nova"}).status_code == 200
         response = client.post("/api/sessions", json={
-            "topic": "Forces and motion", "bot_name": "Nova", "subject": "physics", "level": "challenge"
+            "profile_id": profile, "topic": "Forces and motion", "subject": "physics", "level": "challenge"
         })
     assert response.status_code == 202
     assert (response.json()["bot_name"], response.json()["subject"], response.json()["level"]) == (
@@ -35,8 +38,25 @@ def test_defaults_and_invalid_levels(monkeypatch):
         assert response.json()["bot_name"] == "Pip"
         assert response.json()["level"] == "standard"
         assert client.post("/api/sessions", json={"topic": "Fractions", "level": "unknown"}).status_code == 422
-        assert client.post("/api/sessions", json={"topic": "Fractions", "bot_name": "x" * 25}).status_code == 422
-        assert client.post("/api/sessions", json={"topic": "Fractions", "bot_name": "   "}).status_code == 422
+        profile = str(uuid4())
+        assert client.post(f"/api/profiles/{profile}/bot", json={"bot_name": "x" * 25}).status_code == 422
+        assert client.post(f"/api/profiles/{profile}/bot", json={"bot_name": "   "}).status_code == 422
+
+
+def test_session_cannot_change_global_bot_name(monkeypatch):
+    fake = FakeLLM()
+    fake.available = True
+    monkeypatch.setattr(main, "llm", fake)
+    profile = str(uuid4())
+    with TestClient(main.app) as client:
+        assert client.post(f"/api/profiles/{profile}/bot", json={"bot_name": "Nova"}).status_code == 200
+        rejected = client.post("/api/sessions", json={
+            "profile_id": profile, "topic": "Fractions", "bot_name": "Other",
+        })
+        assert rejected.status_code == 422
+        assert client.get(f"/api/profiles/{profile}/bot").json()["bot_name"] == "Nova"
+        created = client.post("/api/sessions", json={"profile_id": profile, "topic": "Fractions"})
+        assert created.status_code == 202 and created.json()["bot_name"] == "Nova"
 
 
 def test_examiner_receives_level_and_subject():

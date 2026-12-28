@@ -17,8 +17,9 @@ def test_reset_clears_all_topic_memory_and_retires_active_lessons(monkeypatch):
     profile, other_profile = str(uuid4()), str(uuid4())
     with TestClient(main.app) as client:
         def teach(profile_id, topic, subject, name, text):
+            assert client.post(f"/api/profiles/{profile_id}/bot", json={"bot_name": name}).status_code == 200
             created = client.post("/api/sessions", json={
-                "profile_id": profile_id, "topic": topic, "subject": subject, "bot_name": name,
+                "profile_id": profile_id, "topic": topic, "subject": subject,
             })
             assert created.status_code == 202
             session = created.json()
