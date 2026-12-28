@@ -1,0 +1,5 @@
+fastapi==0.170.1
+uvicorn
+openai==3.76.1
+pydantic>=2.14,<3
+python-dotenv

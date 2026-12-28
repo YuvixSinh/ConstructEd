@@ -1,0 +1,18 @@
+{
+ "exam": {
+  "topic": "Forces and motion",
+  "assumed_skills": ["reading", "adding and subtracting whole numbers", "knowing that force is measured in newtons (N)"],
+  "questions": [
+   {"id": "q1", "text": "A puck is sliding across perfectly smooth ice with no friction and no air resistance. Nothing is pushing it forwards. What happens to its speed?", "is_transfer": false, "correct_answer": "It stays the same.", "mark_scheme": "1 mark for saying the speed stays the same or it keeps going at a steady speed. No mark for slowing down or stopping.", "misconception_answer": "It slows down and stops."},
+   {"id": "q2", "text": "A car drives along a straight, flat road at a steady 30 mph. Is the forward driving force bigger than, smaller than or equal to the total of the forces pushing back on it?", "is_transfer": false, "correct_answer": "Equal", "mark_scheme": "1 mark for equal or balanced. No mark for bigger or smaller.", "misconception_answer": "Bigger"},
+   {"id": "q3", "text": "A spacecraft is travelling through deep space, far from any planet or star. Its engines are switched off. Describe its motion from then on.", "is_transfer": true, "correct_answer": "It carries on in a straight line at the same speed.", "mark_scheme": "1 mark for saying it keeps moving at the same speed (mentioning direction is not required). No mark for slowing down or stopping.", "misconception_answer": "It slows down and stops."},
+   {"id": "q4", "text": "A moving trolley is pushed to the right with 10 N while friction pulls it to the left with 4 N. It is moving to the right. What is the overall force on it, and does it speed up, slow down or stay at the same speed?", "is_transfer": false, "correct_answer": "6 N to the right, and it speeds up.", "mark_scheme": "1 mark for 6 N (direction not required) and speeding up. Both parts are needed.", "misconception_answer": null},
+   {"id": "q5", "text": "Maya stops pedalling her bike on a flat road and it gradually slows down. She says, 'It slows because nothing is pushing it any more.' What is the real cause of it slowing down?", "is_transfer": true, "correct_answer": "Friction and air resistance push against its motion.", "mark_scheme": "1 mark for friction, air resistance, drag or a backwards force. No mark for saying the push ran out or that there is no force.", "misconception_answer": "There is no force pushing it, so it slows down by itself."}
+  ]
+ },
+ "beliefs": [
+  {"id": "b1", "text": "A force is a push or a pull."},
+  {"id": "b2", "text": "If you push something that is still, it can start to move."},
+  {"id": "b3", "text": "A moving thing needs a force pushing it all the time. When nothing pushes it, it slows down and stops by itself.", "is_misconception": true}
+ ]
+}
