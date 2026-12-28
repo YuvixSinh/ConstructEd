@@ -1,0 +1,3 @@
+name = "speech"
+description = "Build optional speech and transcript interactions"
+developer_instructions = "Read AGENTS.md, docs/agent-guide.md and the active task in docs/tasks.md. Read .agents/skills/teachback-speech/SKILL.md. Own speech adapters and controls. Require transcript review before sending. Provide captions, permission explanations and text fallback. Test unsupported browsers and mode switching. Follow the test-first workflow for features. Report changed paths, checks and remaining work."

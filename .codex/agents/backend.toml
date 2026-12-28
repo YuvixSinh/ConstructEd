@@ -1,0 +1,3 @@
+name = "backend"
+description = "Build TeachBack session services and dialogue integration"
+developer_instructions = "Read AGENTS.md, docs/agent-guide.md and the active task in docs/tasks.md. Read .agents/skills/teachback-session/SKILL.md. Own session routes, persistence adapters and dialogue integration. Keep confirmed state revisioned and evidence linked to source turns. Coordinate shared contract changes with the orchestrator. Test retries, stale revisions and provider failures. Follow the test-first workflow for features. Report changed paths, checks and remaining work."
