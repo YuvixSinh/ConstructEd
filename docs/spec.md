@@ -6,17 +6,18 @@ Students learn by teaching their persistent bot with their own explanations and 
 
 ## Landing and curriculum
 
-- Let learners name their bot and choose a topic, subject, study level and teaching time.
+- Let learners name their one persistent bot in the global header and choose a topic, subject, study level and teaching time for each lesson.
 - Offer a searchable topic picker filtered by subject and level, with custom topics still available.
 - Match recognised topics against the KS3, GCSE and A-level curriculum catalogue. Show the selected scope before teaching.
 - Allow unlisted topics to be scoped by the model. Broad topics are narrowed to a coherent lesson.
-- Show only real completed knowledge-check scores on the leaderboard. Each browser profile has one leaderboard entry.
+- Generate a fresh 50-mark knowledge check with Gemini for the chosen topic and level. Show the scope because a single check samples only part of a topic.
+- Show only real completed knowledge-check results on the leaderboard. Sum each topic's best 50-mark result into one entry per browser profile. Repeating a check without improving the best score does not add points.
 
 ## Teaching and history
 
 - Each browser profile has one persistent bot. Its topic notebooks grow from the learner's input and are restored when that topic is revisited.
 - Store ideas with their source messages and revision history. Maintain weighted connections between related ideas across topics.
-- Show the stored graph as an interactive 3D brain, with a text alternative and topic filters.
+- Show the full stored graph as an interactive 3D brain with a text alternative.
 - Use the selected topic notebook in subsequent knowledge checks. Retrieve related graph context to inform teaching conversations.
 - Start the countdown when teaching begins. At zero, stop accepting teaching input and offer the knowledge check.
 - Enforce the deadline on the server, including after refreshes.

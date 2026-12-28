@@ -18,11 +18,12 @@ Open http://localhost:8000. Get a key from [Google AI Studio](https://aistudio.g
 
 ## Using the app
 
-- Name your bot once, then choose a subject, study level, topic and teaching time. The topic picker uses the curriculum catalogue and also accepts custom topics.
+- Name your bot from the global header, then choose a subject, study level, topic and teaching time. The topic picker uses the curriculum catalogue and also accepts custom topics.
 - Teach through text or drawings. The brain visualises stored ideas and their weighted connections. Open a topic to inspect its history.
 - The countdown begins when teaching starts. At expiry, finish the knowledge check.
 - Close a lesson to keep its visual history. Later lessons use the same bot and restore knowledge for the selected topic.
-- Completed checks appear on the leaderboard under the persistent bot name. Each browser profile has at most one current leaderboard entry.
+- Gemini generates a fresh, level-appropriate knowledge check for each lesson. The check samples the selected topic's scope and carries 50 marks.
+- Each topic's best completed 50-mark result contributes to the bot's leaderboard points. Improving that result adds points, and learning another topic can add more.
 
 The browser stores a local learner profile identifier. History is associated with that browser and is not a sign-in account. The server stores topic memory, lesson snapshots and the seeded curriculum catalogue under `.local/`. Back up this directory to preserve the data.
 
