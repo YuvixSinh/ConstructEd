@@ -1,0 +1,157 @@
+"""The session flow. Each function builds the exact, limited input its model call may see."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from . import guards, prompts
+from .llm import LLMError
+from .models import (Belief, ChatOut, CompareOut, Exam, ExaminerOut, Level, MarkerOut, Message, Question, RewriteOut,
+                     Session, Sitting, SolverOut, Subject, TakerOut, UpdaterOut)
+
+DATA = Path(__file__).parent / "data"
+FEATURED = {"fractions": "Adding fractions", "forces": "Forces and motion"}
+LEVEL_GUIDANCE = {
+    "foundation": "UK Key Stage 3: introductory concepts, everyday examples and simple reasoning.",
+    "standard": "UK GCSE: syllabus-level explanations, application and multi-step reasoning.",
+    "challenge": "UK A-level: deeper mechanisms, quantitative or multi-step application where appropriate.",
+}
+
+
+def block(tag: str, data) -> str:
+    body = data if isinstance(data, str) else json.dumps(data, ensure_ascii=False, indent=1)
+    return f"<{tag}>\n{body.replace('</', '< /')}\n</{tag}>"
+
+
+def notebook_view(notebook: list[Belief]) -> list[dict]:
+    """What the bot may see of its own notebook. No truth flags, and no replaced beliefs."""
+    return [{"id": b.id, "belief": b.text, "confidence": b.confidence, "status": b.status}
+            for b in notebook if b.status != "replaced"]
+
+
+# ---------- exam setup ----------
+def check_exam(llm, exam: Exam) -> list[dict]:
+    """Solve the questions blind, then compare with the mark scheme. Returns the disagreements."""
+    solved = llm.call("solver", prompts.SOLVER,
+                      block("questions", [{"question_id": q.id, "question": q.text} for q in exam.questions]), SolverOut)
+    answers = {a.question_id: a.answer for a in solved.answers}
+    pairs = [{"question_id": q.id, "question": q.text, "answer_1": q.correct_answer,
+              "answer_2": answers.get(q.id, "(no answer)")} for q in exam.questions]
+    result = llm.call("compare", prompts.COMPARE, block("answers", pairs), CompareOut)
+    agreed = {r.question_id for r in result.results if r.agree}
+    return [p for p in pairs if p["question_id"] not in agreed]
+
+
+def write_exam(llm, topic: str, level: Level = "standard", subject: Subject = "other") -> tuple[Exam, list[Belief]]:
+    context = "\n".join([block("topic", topic), block("subject", subject),
+                         block("level", {"id": level, "guidance": LEVEL_GUIDANCE[level]})])
+    out = llm.call("examiner", prompts.EXAMINER, context, ExaminerOut)
+    if not out.suitable:
+        raise LLMError(out.reason or "I can't write a fair exam on that. Try a more specific topic.")
+    if len(out.questions) < 5 or sum(b.is_misconception for b in out.beliefs) != 1:
+        raise LLMError("I couldn't write a fair exam on that. Try rewording the topic.")
+    exam = Exam(topic=topic, covers=out.covers[:4], assumed_skills=out.assumed_skills,
+                questions=[Question(id=f"q{i}", **q.model_dump()) for i, q in enumerate(out.questions[:5], 1)])
+    beliefs = [Belief(id=f"b{i}", **b.model_dump()) for i, b in enumerate(out.beliefs, 1)]
+    misconception = next(b.text for b in beliefs if b.is_misconception)
+
+    disputed = check_exam(llm, exam)
+    for _ in range(2):
+        if not disputed:
+            break
+        bad = {d["question_id"] for d in disputed}
+        content = "\n".join([
+            block("topic", topic), block("level", LEVEL_GUIDANCE[level]), block("subject", subject),
+            block("misconception", misconception), block("disputed", disputed),
+            block("other_questions", [q.text for q in exam.questions if q.id not in bad]),
+        ])
+        fixed = {r.question_id: r.question for r in llm.call("rewriter", prompts.REWRITER, content, RewriteOut).questions}
+        exam.questions = [Question(id=q.id, **fixed[q.id].model_dump()) if q.id in bad and q.id in fixed else q
+                          for q in exam.questions]
+        disputed = check_exam(llm, exam)
+    still_bad = {d["question_id"] for d in disputed}
+    exam.questions = [q for q in exam.questions if q.id not in still_bad]
+    if len(exam.questions) < 3:
+        raise LLMError("I couldn't write a fair exam on that. Try a more specific topic.")
+    return exam, beliefs
+
+
+def load_featured(key: str) -> tuple[Exam, list[Belief]]:
+    raw = json.loads((DATA / f"{key}.json").read_text(encoding="utf-8"))
+    return Exam(**raw["exam"]), [Belief(**b) for b in raw["beliefs"]]
+
+
+# ---------- exam ----------
+def sit_exam(llm, exam: Exam, notebook: list[Belief], final: bool, bot_name: str = "Pip") -> Sitting:
+    book = [b.model_copy(deep=True) for b in notebook]
+    taken = llm.call("taker", prompts.TAKER, "\n".join([
+        block("notebook", notebook_view(book)), block("assumed_skills", exam.assumed_skills),
+        block("questions", [{"question_id": q.id, "question": q.text} for q in exam.questions]),
+    ]), TakerOut)
+    answers = {a.question_id: a for a in taken.answers}
+    text = {b.id: b.text for b in book if b.status == "active"}
+    to_mark = []
+    for q in exam.questions:
+        a = answers.get(q.id)
+        if a is None:
+            raise LLMError("Pip missed a question. Please try the exam again.")
+        to_mark.append({
+            "question_id": q.id, "question": q.text, "correct_answer": q.correct_answer, "mark_scheme": q.mark_scheme,
+            "student_answer": "(don't know)" if a.dont_know else a.answer, "student_reasoning": a.reasoning,
+            "cited_beliefs": [text[i] for i in a.cited_belief_ids if i in text],
+        })
+    parts = [block("assumed_skills", exam.assumed_skills), block("answers", to_mark)]
+    if final:
+        parts.append(block("taught_beliefs", [{"belief_id": b.id, "belief": b.text} for b in book
+                                              if b.origin == "taught" and b.status == "active"]))
+    marked = llm.call("marker", prompts.MARKER.replace("Pip", bot_name) + (prompts.MARKER_FINAL if final else prompts.MARKER_FIRST),
+                      "\n".join(parts), MarkerOut)
+    by_id = {m.question_id: m for m in marked.marks}
+    taught = {b.id for b in book if b.origin == "taught"}
+    return Sitting(
+        marks=[guards.final_mark(answers[q.id], by_id.get(q.id), book) for q in exam.questions],
+        corrections=[c for c in marked.corrections if final and c.belief_id in taught], notebook=book,
+    )
+
+
+# ---------- session steps ----------
+def prepare(llm, s: Session) -> None:
+    if s.exam is None:
+        if s.featured and s.level == "standard":
+            s.exam, s.notebook = load_featured(s.featured)
+        else:
+            s.exam, s.notebook = write_exam(llm, s.topic, s.level, s.subject)
+    s.before = sit_exam(llm, s.exam, s.notebook, final=False, bot_name=s.bot_name)
+    s.state = "teaching"
+
+
+def teach(llm, s: Session, text: str, image: str | None = None) -> Message:
+    """One teaching turn: update the notebook, then let Pip reply."""
+    mid = f"m{len(s.messages) + 1}"
+    last = next((m.text for m in reversed(s.messages) if m.role == "pip"), "")
+    out = llm.call("updater", prompts.UPDATER, "\n".join([
+        block("notebook", notebook_view(s.notebook)), block("pips_last_message", last),
+        block("teacher_message", text or "(no text, only a drawing)"),
+    ]), UpdaterOut, image=image)
+
+    draft = s.model_copy(deep=True)  # commit only if Pip's reply also succeeds
+    changes = guards.apply_changes(draft, out, mid, text, bool(image))
+    msg = Message(id=mid, role="teacher", text=text, has_drawing=bool(image),
+                  drawing_description=out.drawing_description if image else None)
+    draft.messages.append(msg)
+    reply = llm.call("chat", prompts.CHAT.replace("Pip", s.bot_name), "\n".join([
+        block("topic", s.topic), block("subject", s.subject), block("study_level", LEVEL_GUIDANCE[s.level]),
+        block("notebook", notebook_view(draft.notebook)),
+        block("just_changed", [{"change": c.op, "before": c.before, "after": c.after} for c in changes] or "nothing"),
+        block("conversation", [{"from": m.role, "text": m.text, **({"drawing_shows": m.drawing_description} if m.has_drawing else {})}
+                               for m in draft.messages[-12:]]),
+    ]), ChatOut)
+    pip = Message(id=f"m{len(draft.messages) + 1}", role="pip", text=reply.reply, face=guards.face_for(changes))
+    s.notebook, s.rejected_changes = draft.notebook, draft.rejected_changes
+    s.messages = draft.messages + [pip]
+    return pip
+
+
+def finish(llm, s: Session) -> None:
+    s.after = sit_exam(llm, s.exam, s.notebook, final=True, bot_name=s.bot_name)
+    s.state = "results"

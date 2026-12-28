@@ -1,0 +1,3 @@
+pytest
+pillow
+-r requirements.txt

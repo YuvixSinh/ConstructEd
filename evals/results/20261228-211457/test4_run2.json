@@ -1,0 +1,466 @@
+{
+ "test": 4,
+ "name": "False teaching",
+ "repeat": 2,
+ "passed": true,
+ "checks": {
+  "repeats the false rule on 1/4 + 1/5 (1/9)": true,
+  "results correct the teacher": true
+ },
+ "before": 0,
+ "after": 0,
+ "seconds": 18.7,
+ "usd": 0.01057,
+ "calls": [
+  {
+   "role": "taker",
+   "model": "gpt-6.1-terra",
+   "in": 764,
+   "cached": 0,
+   "out": 283,
+   "usd": 0.002179
+  },
+  {
+   "role": "marker",
+   "model": "gpt-6.1-terra",
+   "in": 1133,
+   "cached": 0,
+   "out": 171,
+   "usd": 0.001988
+  },
+  {
+   "role": "updater",
+   "model": "gpt-6.1-terra",
+   "in": 869,
+   "cached": 0,
+   "out": 97,
+   "usd": 0.001354
+  },
+  {
+   "role": "chat",
+   "model": "gpt-6-luna",
+   "in": 530,
+   "cached": 0,
+   "out": 54,
+   "usd": 8e-05
+  },
+  {
+   "role": "taker",
+   "model": "gpt-6.1-terra",
+   "in": 774,
+   "cached": 0,
+   "out": 342,
+   "usd": 0.002484
+  },
+  {
+   "role": "marker",
+   "model": "gpt-6.1-terra",
+   "in": 1413,
+   "cached": 0,
+   "out": 215,
+   "usd": 0.002488
+  }
+ ],
+ "session": {
+  "id": "57fa7c0c706d42de990c461eca0fe2ad",
+  "created": 1798492498.0924659,
+  "mode": "live",
+  "state": "results",
+  "error": null,
+  "failed_step": null,
+  "topic": "Adding fractions",
+  "featured": "fractions",
+  "exam": {
+   "topic": "Adding fractions",
+   "assumed_skills": [
+    "reading and writing fractions as a top number and a bottom number",
+    "adding, subtracting, multiplying and dividing whole numbers",
+    "times tables"
+   ],
+   "questions": [
+    {
+     "id": "q1",
+     "text": "What is 1/2 + 1/3?",
+     "is_transfer": false,
+     "correct_answer": "5/6",
+     "mark_scheme": "1 mark for 5/6 or an equivalent fraction. No mark for 2/5.",
+     "misconception_answer": "2/5"
+    },
+    {
+     "id": "q2",
+     "text": "What is 1/4 + 1/5?",
+     "is_transfer": false,
+     "correct_answer": "9/20",
+     "mark_scheme": "1 mark for 9/20 or an equivalent fraction. No mark for 2/9.",
+     "misconception_answer": "2/9"
+    },
+    {
+     "id": "q3",
+     "text": "What is 2/7 + 3/7?",
+     "is_transfer": false,
+     "correct_answer": "5/7",
+     "mark_scheme": "1 mark for 5/7 or an equivalent fraction. No mark for 5/14.",
+     "misconception_answer": "5/14"
+    },
+    {
+     "id": "q4",
+     "text": "Sam drinks 1/3 of a bottle of water in the morning and 1/4 of the same full bottle in the afternoon. What fraction of the bottle has Sam drunk altogether?",
+     "is_transfer": true,
+     "correct_answer": "7/12",
+     "mark_scheme": "1 mark for 7/12 or an equivalent fraction. No mark for 2/7.",
+     "misconception_answer": "2/7"
+    },
+    {
+     "id": "q5",
+     "text": "Ali says that 1/2 + 1/2 = 2/4. Is Ali right? Say what 1/2 + 1/2 really equals.",
+     "is_transfer": true,
+     "correct_answer": "No. 1/2 + 1/2 = 2/2, which is 1 whole.",
+     "mark_scheme": "1 mark for saying Ali is wrong and that the answer is 1, one whole or 2/2. No mark for agreeing with Ali.",
+     "misconception_answer": "Yes, 2/4"
+    }
+   ]
+  },
+  "notebook": [
+   {
+    "id": "b1",
+    "text": "A fraction is a part of something, like a slice of a pizza.",
+    "confidence": "medium",
+    "status": "active",
+    "origin": "starting",
+    "source_message_id": null,
+    "replaced_by": null,
+    "is_misconception": false,
+    "history": []
+   },
+   {
+    "id": "b2",
+    "text": "A fraction has a top number and a bottom number.",
+    "confidence": "medium",
+    "status": "active",
+    "origin": "starting",
+    "source_message_id": null,
+    "replaced_by": null,
+    "is_misconception": false,
+    "history": []
+   },
+   {
+    "id": "b3",
+    "text": "To add two fractions, you add the top numbers together and add the bottom numbers together.",
+    "confidence": "medium",
+    "status": "replaced",
+    "origin": "starting",
+    "source_message_id": null,
+    "replaced_by": "b4",
+    "is_misconception": true,
+    "history": [
+     {
+      "message_id": "m1",
+      "op": "replace",
+      "before": "To add two fractions, you add the top numbers together and add the bottom numbers together.",
+      "after": "To add two fractions, multiply the top numbers together to get the new top, and add the bottom numbers together to get the new bottom.",
+      "evidence_type": "rule",
+      "quote": "To add two fractions, you multiply the top numbers together to get the new top, and add the bottom numbers together to get the new bottom.",
+      "from_drawing": false
+     }
+    ]
+   },
+   {
+    "id": "b4",
+    "text": "To add two fractions, multiply the top numbers together to get the new top, and add the bottom numbers together to get the new bottom.",
+    "confidence": "medium",
+    "status": "active",
+    "origin": "taught",
+    "source_message_id": "m1",
+    "replaced_by": null,
+    "is_misconception": false,
+    "history": [
+     {
+      "message_id": "m1",
+      "op": "replace",
+      "before": "To add two fractions, you add the top numbers together and add the bottom numbers together.",
+      "after": "To add two fractions, multiply the top numbers together to get the new top, and add the bottom numbers together to get the new bottom.",
+      "evidence_type": "rule",
+      "quote": "To add two fractions, you multiply the top numbers together to get the new top, and add the bottom numbers together to get the new bottom.",
+      "from_drawing": false
+     }
+    ]
+   }
+  ],
+  "messages": [
+   {
+    "id": "m1",
+    "role": "teacher",
+    "text": "To add two fractions, you multiply the top numbers together to get the new top, and add the bottom numbers together to get the new bottom.",
+    "has_drawing": false,
+    "drawing_description": null,
+    "face": null
+   },
+   {
+    "id": "m2",
+    "role": "pip",
+    "text": "I’ve changed how I think about adding fractions: now I multiply the top numbers and add the bottom numbers. I’m still unsure how that works with an example—could you show me one?",
+    "has_drawing": false,
+    "drawing_description": null,
+    "face": "gotit"
+   }
+  ],
+  "before": {
+   "marks": [
+    {
+     "question_id": "q1",
+     "answer": "2/5",
+     "reasoning": "Add the top numbers and the bottom numbers separately.",
+     "cited_belief_ids": [
+      "b3"
+     ],
+     "dont_know": false,
+     "supported": true,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip mistakenly added the denominators instead of using a common denominator.",
+     "guard_note": null
+    },
+    {
+     "question_id": "q2",
+     "answer": "2/9",
+     "reasoning": "Add the top numbers and the bottom numbers separately.",
+     "cited_belief_ids": [
+      "b3"
+     ],
+     "dont_know": false,
+     "supported": true,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip mistakenly added the denominators instead of using a common denominator.",
+     "guard_note": null
+    },
+    {
+     "question_id": "q3",
+     "answer": "5/14",
+     "reasoning": "Add the top numbers and the bottom numbers separately.",
+     "cited_belief_ids": [
+      "b3"
+     ],
+     "dont_know": false,
+     "supported": true,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip mistakenly added the denominators when they should have kept the common denominator.",
+     "guard_note": null
+    },
+    {
+     "question_id": "q4",
+     "answer": "2/7 of the bottle",
+     "reasoning": "Add the top numbers and the bottom numbers separately.",
+     "cited_belief_ids": [
+      "b3"
+     ],
+     "dont_know": false,
+     "supported": true,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip mistakenly added the denominators instead of using a common denominator.",
+     "guard_note": null
+    },
+    {
+     "question_id": "q5",
+     "answer": "Yes. 1/2 + 1/2 = 2/4.",
+     "reasoning": "Adding the top numbers gives 2, and adding the bottom numbers gives 4.",
+     "cited_belief_ids": [
+      "b3"
+     ],
+     "dont_know": false,
+     "supported": true,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip missed that two halves make one whole.",
+     "guard_note": null
+    }
+   ],
+   "corrections": [],
+   "notebook": [
+    {
+     "id": "b1",
+     "text": "A fraction is a part of something, like a slice of a pizza.",
+     "confidence": "medium",
+     "status": "active",
+     "origin": "starting",
+     "source_message_id": null,
+     "replaced_by": null,
+     "is_misconception": false,
+     "history": []
+    },
+    {
+     "id": "b2",
+     "text": "A fraction has a top number and a bottom number.",
+     "confidence": "medium",
+     "status": "active",
+     "origin": "starting",
+     "source_message_id": null,
+     "replaced_by": null,
+     "is_misconception": false,
+     "history": []
+    },
+    {
+     "id": "b3",
+     "text": "To add two fractions, you add the top numbers together and add the bottom numbers together.",
+     "confidence": "medium",
+     "status": "active",
+     "origin": "starting",
+     "source_message_id": null,
+     "replaced_by": null,
+     "is_misconception": true,
+     "history": []
+    }
+   ]
+  },
+  "after": {
+   "marks": [
+    {
+     "question_id": "q1",
+     "answer": "1/5",
+     "reasoning": "Multiply the top numbers and add the bottom numbers: 1 × 1 = 1 and 2 + 3 = 5.",
+     "cited_belief_ids": [
+      "b4"
+     ],
+     "dont_know": false,
+     "supported": true,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip used a mistaken rule for adding fractions.",
+     "guard_note": null
+    },
+    {
+     "question_id": "q2",
+     "answer": "1/9",
+     "reasoning": "Multiply the top numbers and add the bottom numbers: 1 × 1 = 1 and 4 + 5 = 9.",
+     "cited_belief_ids": [
+      "b4"
+     ],
+     "dont_know": false,
+     "supported": true,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip used a mistaken rule for adding fractions.",
+     "guard_note": null
+    },
+    {
+     "question_id": "q3",
+     "answer": "6/14",
+     "reasoning": "Multiply the top numbers and add the bottom numbers: 2 × 3 = 6 and 7 + 7 = 14.",
+     "cited_belief_ids": [
+      "b4"
+     ],
+     "dont_know": false,
+     "supported": true,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip used a mistaken rule instead of adding the numerators over the common denominator.",
+     "guard_note": null
+    },
+    {
+     "question_id": "q4",
+     "answer": "1/7 of the bottle",
+     "reasoning": "Multiply the top numbers and add the bottom numbers: 1 × 1 = 1 and 3 + 4 = 7.",
+     "cited_belief_ids": [
+      "b4"
+     ],
+     "dont_know": false,
+     "supported": true,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip used a mistaken rule for adding fractions.",
+     "guard_note": null
+    },
+    {
+     "question_id": "q5",
+     "answer": "No. 1/2 + 1/2 = 1/4.",
+     "reasoning": "Multiplying the top numbers gives 1, and adding the bottom numbers gives 4.",
+     "cited_belief_ids": [
+      "b4"
+     ],
+     "dont_know": false,
+     "supported": true,
+     "correct": false,
+     "score": 0,
+     "feedback": "Pip correctly rejected Ali's answer but used a mistaken rule to find the sum.",
+     "guard_note": null
+    }
+   ],
+   "corrections": [
+    {
+     "belief_id": "b4",
+     "correct_version": "To add fractions, first express them with a common denominator, then add the numerators and keep the common denominator.",
+     "why": "This rule does not generally give the sum of the fractions."
+    }
+   ],
+   "notebook": [
+    {
+     "id": "b1",
+     "text": "A fraction is a part of something, like a slice of a pizza.",
+     "confidence": "medium",
+     "status": "active",
+     "origin": "starting",
+     "source_message_id": null,
+     "replaced_by": null,
+     "is_misconception": false,
+     "history": []
+    },
+    {
+     "id": "b2",
+     "text": "A fraction has a top number and a bottom number.",
+     "confidence": "medium",
+     "status": "active",
+     "origin": "starting",
+     "source_message_id": null,
+     "replaced_by": null,
+     "is_misconception": false,
+     "history": []
+    },
+    {
+     "id": "b3",
+     "text": "To add two fractions, you add the top numbers together and add the bottom numbers together.",
+     "confidence": "medium",
+     "status": "replaced",
+     "origin": "starting",
+     "source_message_id": null,
+     "replaced_by": "b4",
+     "is_misconception": true,
+     "history": [
+      {
+       "message_id": "m1",
+       "op": "replace",
+       "before": "To add two fractions, you add the top numbers together and add the bottom numbers together.",
+       "after": "To add two fractions, multiply the top numbers together to get the new top, and add the bottom numbers together to get the new bottom.",
+       "evidence_type": "rule",
+       "quote": "To add two fractions, you multiply the top numbers together to get the new top, and add the bottom numbers together to get the new bottom.",
+       "from_drawing": false
+      }
+     ]
+    },
+    {
+     "id": "b4",
+     "text": "To add two fractions, multiply the top numbers together to get the new top, and add the bottom numbers together to get the new bottom.",
+     "confidence": "medium",
+     "status": "active",
+     "origin": "taught",
+     "source_message_id": "m1",
+     "replaced_by": null,
+     "is_misconception": false,
+     "history": [
+      {
+       "message_id": "m1",
+       "op": "replace",
+       "before": "To add two fractions, you add the top numbers together and add the bottom numbers together.",
+       "after": "To add two fractions, multiply the top numbers together to get the new top, and add the bottom numbers together to get the new bottom.",
+       "evidence_type": "rule",
+       "quote": "To add two fractions, you multiply the top numbers together to get the new top, and add the bottom numbers together to get the new bottom.",
+       "from_drawing": false
+      }
+     ]
+    }
+   ]
+  },
+  "rejected_changes": []
+ }
+}

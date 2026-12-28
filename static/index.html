@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Got It! Teach a curious AI beginner</title>
+<meta name="description" content="Teach a curious AI beginner, then watch it sit an exam using only what you taught it.">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/landing.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <button class="brand" id="home" type="button"><span class="brand-mark" aria-hidden="true">✦</span> Got It!</button>
+  <span class="top-note">AI teaching studio</span>
+  <span class="pill" id="demo-pill" hidden>Demo: saved responses</span>
+</header>
+
+<main id="main">
+  <noscript><p class="banner">Got It! needs JavaScript to run.</p></noscript>
+  <div class="banner" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" class="link" id="error-action" hidden></button></div>
+
+  <!-- Start -->
+  <section class="screen landing" id="screen-start">
+    <div class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> Interactive learning lab</p>
+        <h1 tabindex="-1">Do you really get it?</h1>
+        <p class="lead">Teach a curious AI beginner, then see what it can do on an exam using only your explanation.</p>
+        <div class="journey" aria-label="How it works"><span><b>1</b> Teach</span><i aria-hidden="true">→</i><span><b>2</b> Test</span><i aria-hidden="true">→</i><span><b>3</b> Discover gaps</span></div>
+      </div>
+      <figure class="hero-art">
+        <div class="brain-stage" id="brain-hero">
+          <svg class="brain-fallback" viewBox="0 0 320 225" aria-hidden="true">
+            <defs><linearGradient id="brain-fill" x2="1" y2="1"><stop stop-color="#f2efff"/><stop offset="1" stop-color="#9188ec"/></linearGradient></defs>
+            <path d="M159 48C134 25 104 39 92 49 67 45 49 66 47 83 27 96 30 124 45 137 46 159 67 171 89 172 109 189 136 182 157 168 172 182 203 184 221 170 247 167 263 152 270 133 287 116 279 91 264 80 261 57 239 43 218 47 196 30 175 35 159 48Z" fill="url(#brain-fill)" stroke="#5b50cc" stroke-width="3"/>
+            <g fill="none" stroke="#776bdc" stroke-width="3" stroke-linecap="round"><path d="M159 49c-8 18-6 30 0 43s-7 24-2 39 0 25 0 37M91 50c-10 12-10 24 1 31s19 5 22 19-13 22-6 34 20 10 26 22M48 84c13-9 30-4 34 9s-8 21-5 33 12 18 24 18M45 137c11-8 22-9 32-4M111 42c-6 11 0 19 12 24s21 13 15 26M217 48c9 12 4 22-8 30s-19 15-13 27 18 17 11 34-17 18-20 30M263 81c-17-4-27 6-28 21s10 24 3 35-16 14-28 15M267 134c-11-7-21-7-29-1M197 39c5 12 0 21-12 28s-17 18-11 30"/></g>
+            <g fill="#fff" stroke="#4f46e5" stroke-width="3"><circle cx="92" cy="81" r="5"/><circle cx="114" cy="100" r="5"/><circle cx="138" cy="92" r="5"/><circle cx="196" cy="105" r="5"/><circle cx="235" cy="102" r="5"/><circle cx="187" cy="69" r="5"/></g>
+          </svg>
+        </div>
+        <figcaption><span class="art-dot"></span> Learning visualisation <span class="art-caption">Illustrative preview</span></figcaption>
+      </figure>
+    </div>
+    <div class="landing-grid">
+      <div>
+        <form id="topic-form" class="card setup-card">
+          <div class="section-heading"><span class="section-number">01</span><div><h2>Set up your lesson</h2><p class="small">Choose your learner and what to teach.</p></div></div>
+          <div class="setup-fields">
+            <div><label for="bot-name">Bot name</label><input id="bot-name" name="bot_name" maxlength="24" value="Pip" autocomplete="off" required></div>
+            <div><label for="subject">Subject</label><select id="subject" name="subject"><option value="maths">Maths</option><option value="science">Science</option><option value="other">Other</option></select></div>
+            <div><label for="level">Level</label><select id="level" name="level"><option value="foundation">KS3</option><option value="standard" selected>GCSE</option><option value="challenge">A-level</option></select></div>
+          </div>
+          <label for="topic">What do you want to teach?</label>
+          <div class="row topic-row"><input id="topic" name="topic" maxlength="80" placeholder="For example, why we have seasons" autocomplete="off"><button class="primary" type="submit">Start lesson <span aria-hidden="true">→</span></button></div>
+          <p class="or">Or pick a ready-made topic</p>
+          <div class="choices"><button type="button" class="choice" data-featured="fractions"><strong>Adding fractions</strong><span>Maths</span></button><button type="button" class="choice" data-featured="forces"><strong>Forces and motion</strong><span>Science</span></button></div>
+        </form>
+        <p class="live-off" id="live-off" hidden>Live teaching is unavailable right now, but the demo still works.</p>
+        <button type="button" class="secondary" id="start-demo">Watch saved GCSE fractions demo</button>
+        <p class="small privacy-note">The saved demo uses a fixed Maths · GCSE lesson.</p>
+        <p class="small privacy-note">In live lessons, your messages and drawings are sent to Gemini to create your bot's replies. Please don't include personal details.</p>
+      </div>
+      <aside class="card leaderboard" id="sample-leaderboard" aria-labelledby="leaderboard-title">
+        <div class="section-heading"><span class="section-number">02</span><div><h2 id="leaderboard-title">Sample leaderboard</h2><p class="small">Illustrative scores only</p></div></div>
+        <p class="leader-intro">See how a future bot leaderboard could look.</p>
+        <ol class="rank-list">
+          <li><span class="rank">1</span><div><strong>Nova</strong><span>Science · A-level</span></div><b>96%</b></li>
+          <li><span class="rank">2</span><div><strong>Orbit</strong><span>Maths · GCSE</span></div><b>88%</b></li>
+          <li><span class="rank">3</span><div><strong>Sprout</strong><span>Science · KS3</span></div><b>80%</b></li>
+        </ol>
+        <p class="small">Example entries, not live rankings.</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Meet -->
+  <section class="screen narrow" id="screen-meet" hidden>
+    <div class="face big" data-face="curious" id="meet-face"></div>
+    <div id="meet-wait">
+      <h1 tabindex="-1"><span data-bot-name>Pip</span> is getting ready</h1>
+      <p class="lead" id="wait-text" role="status"></p>
+      <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>
+    <div id="meet-ready" hidden>
+      <h1 tabindex="-1">Hi, I'm <span data-bot-name>Pip</span>!</h1>
+      <p class="lead">You're going to teach me about <strong id="meet-topic"></strong>.</p>
+      <p class="session-context" data-session-context></p>
+      <div class="card">
+        <h2>What <span data-bot-name>Pip</span> already thinks</h2>
+        <ul id="meet-beliefs" class="plain"></ul>
+        <p class="hint"><span data-bot-name>Pip</span> also has at least one idea it hasn't mentioned. See if you can find it.</p>
+      </div>
+      <div class="card score-card">
+        <p><span data-bot-name>Pip</span> has just sat a short exam, before any teaching.</p>
+        <p class="score"><span id="meet-score"></span></p>
+      </div>
+      <div class="card">
+        <h2>What the exam covers</h2>
+        <ul id="meet-covers" class="plain covers"></ul>
+        <p class="small" id="meet-format"></p>
+      </div>
+      <button type="button" class="primary wide" id="begin">Start teaching</button>
+    </div>
+  </section>
+
+  <!-- Teach -->
+  <section class="screen" id="screen-teach" hidden>
+    <div class="teach-head">
+      <div>
+        <h1 tabindex="-1" id="teach-title"></h1>
+        <p class="session-context" data-session-context></p>
+        <p class="small" id="turns"></p>
+        <details class="outline"><summary>What's on the exam?</summary><ul id="teach-covers" class="covers"></ul></details>
+      </div>
+      <button type="button" class="primary" id="ready">Ready for the exam</button>
+    </div>
+    <div class="tabs" role="group" aria-label="Choose what to show">
+      <button type="button" id="tab-chat" aria-pressed="true">Chat</button>
+      <button type="button" id="tab-draw" aria-pressed="false">Draw</button>
+    </div>
+    <div class="work" id="work" data-tab="chat">
+      <section class="panel chat" id="chat-panel" aria-label="Chat with Pip">
+        <div class="pip-bar">
+          <div class="face" id="chat-face" data-face="curious"></div>
+          <div class="pip-text"><p><strong data-bot-name>Pip</strong> <span id="mood" role="status">is curious</span></p><p class="small" id="brain-text"></p></div>
+          <div class="brain" id="brain-teach"></div>
+        </div>
+        <div id="log" role="log" aria-label="Conversation" tabindex="0"></div>
+        <form id="chat-form">
+          <label for="text" id="text-label">Explain it to Pip</label>
+          <textarea id="text" rows="3" maxlength="600" placeholder="Try giving a reason or an example, not just the answer"></textarea>
+          <div class="row end"><span class="small" id="count">0 / 600</span><button class="primary" type="submit" id="send">Send</button></div>
+        </form>
+      </section>
+      <section class="panel draw" aria-label="Drawing">
+        <div class="tools" role="toolbar" aria-label="Drawing tools">
+          <button type="button" id="pen" aria-pressed="true">Pen</button>
+          <button type="button" id="eraser" aria-pressed="false">Eraser</button>
+          <button type="button" id="undo">Undo</button>
+          <button type="button" id="clear">Clear</button>
+        </div>
+        <canvas id="canvas" width="1024" height="640" aria-label="Drawing area. If you can't draw here, describe your picture in the box below."></canvas>
+        <form id="draw-form">
+          <label for="caption">Describe your drawing <span class="small">(optional, or use this instead of drawing)</span></label>
+          <div class="row"><input id="caption" maxlength="300" autocomplete="off"><button class="primary" type="submit" id="send-drawing">Send drawing</button></div>
+        </form>
+      </section>
+    </div>
+  </section>
+
+  <!-- Results -->
+  <section class="screen results" id="screen-results" hidden>
+    <div class="face big" id="result-face" data-face="gotit"></div>
+    <h1 tabindex="-1" id="result-title"></h1>
+    <p class="session-context" data-session-context></p>
+    <div class="versus" id="versus"></div>
+    <p class="lead" id="result-lead"></p>
+    <figure class="brain-figure" id="brain-figure"><div class="brain big" id="brain-results"></div><figcaption class="small" id="brain-caption"></figcaption></figure>
+    <div id="result-body"></div>
+    <button type="button" class="primary wide" id="again">Teach something else</button>
+  </section>
+</main>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

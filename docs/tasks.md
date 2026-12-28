@@ -1,30 +1,19 @@
 # Work plan
 
-> Ordered execution board. Replace these example phases with concrete tasks from `spec.md`. Keep only applicable tasks, add acceptance criteria, and maintain the order where dependencies require it.
+## Current delivery
 
-## Milestone 1: Project setup
+- [x] Recover the Aarush application and its existing 3D brain.
+- [x] Preserve the original TeachBack plan as the product reference.
+- [x] Document the current application architecture and experience.
+- [x] Add a responsive landing page with bot naming, subject and level controls.
+- [x] Generate level-appropriate knowledge checks and carry preferences through the session.
+- [x] Show a clearly labelled sample leaderboard.
+- [x] Add Gemini configuration and structured responses with local mocked tests.
+- [x] Verify the saved learning flow, responsive UI and automated tests.
 
-- [ ] Confirm requirements, scope, and acceptance criteria in `docs/spec.md`.
-- [ ] Record stack, install/run/test commands in `README.md` and current structure in `docs/architecture.md`.
-- [ ] Confirm dependencies and a minimal project build or startup path.
+## Follow-up
 
-## Milestone 2: Core behavior
-
-- [ ] [RED] Add a focused test for the first core behavior; confirm it fails for the expected reason.
-- [ ] [GREEN] Implement the smallest change that passes the test.
-- [ ] [REFACTOR] Clean up while keeping relevant tests passing.
-
-## Milestone 3: Integration and user flow
-
-- [ ] Add tests for important boundaries and failure cases.
-- [ ] Implement the next user-visible flow in dependency order.
-- [ ] Update architecture and documentation for material changes.
-
-## Milestone 4: Delivery
-
-- [ ] Verify the defined acceptance criteria and project checks.
-- [ ] Document any known limitations and remaining work.
-
-## Task format
-
-For larger tasks, include a short description, dependencies, acceptance criteria, and verification command. Mark a task complete only after its acceptance criteria pass; note any skipped checks and why.
+- [ ] Verify live Gemini lesson quality with a configured API key.
+- [ ] Add persistent, opt-in rankings with topic and level filters.
+- [ ] Expand curated topic packs and validate their assessment blueprints with teachers.
+- [ ] Add the learning tree and concept map described in the original plan.
