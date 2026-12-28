@@ -5,8 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import brains, engine, guards, main, memory
-from app.models import (Agreement, Belief, CompareOut, DraftQuestion, ExaminerOut, Mark, MarkedAnswer,
-                        RewriteItem, RewriteOut, Session, Sitting, SolvedAnswer, SolverOut)
+from app.models import (Agreement, Belief, CompareOut, DraftQuestion, ExaminerOut, Mark, MarkedAnswer, MarkerOut,
+                        RewriteItem, RewriteOut, Session, Sitting, SolvedAnswer, SolverOut, TakerOut)
 from tests.test_engine import FakeLLM, taken
 from tests.fixture_exams import scored_exam, scored_sitting
 
@@ -51,6 +51,25 @@ def test_partial_credit_counts_unique_valid_supported_points():
     unsupported = marked.model_copy(update={"supported": False})
     assert guards.final_mark(answer, unsupported, [belief]).score == 0
     assert guards.final_mark(taken("q1", cites=("missing",)), marked, [belief]).score == 0
+
+
+@pytest.mark.parametrize("stage", ["taker", "marker"])
+@pytest.mark.parametrize("problem", ["missing", "duplicate", "unknown"])
+def test_incomplete_exam_responses_cannot_publish_results(stage, problem):
+    exam = scored_exam("Fractions")
+    answers = [taken(q.id, cites=("b1",)) for q in exam.questions]
+    marks = [MarkedAnswer(question_id=q.id, supported=True, correct=True, feedback="",
+                          earned_points=list(range(5))) for q in exam.questions]
+    items = answers if stage == "taker" else marks
+    if problem == "missing":
+        items.pop()
+    elif problem == "duplicate":
+        items[-1] = items[0]
+    else:
+        items[-1] = items[-1].model_copy(update={"question_id": "q99"})
+    fake = FakeLLM(taker=TakerOut(answers=answers), marker=MarkerOut(marks=marks, corrections=[]))
+    with pytest.raises(engine.LLMError):
+        engine.sit_exam(fake, exam, [Belief(id="b1", text="A taught idea", origin="taught")], final=True)
 
 
 def test_best_per_topic_accumulates_without_repeat_farming_and_reset_clears():
