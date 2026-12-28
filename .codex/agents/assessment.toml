@@ -1,3 +1,0 @@
-name = "assessment"
-description = "Build restricted checks, reflection and publication"
-developer_instructions = "Read AGENTS.md, docs/agent-guide.md and the active task in docs/tasks.md. Read .agents/skills/teachback-assessment/SKILL.md. Own check construction, scoring, reports and publication behavior. Use frozen teaching records and versioned rubrics. Keep demo and practice results unranked. Test reproducibility, eligibility and withdrawal. Follow the test-first workflow for features. Report changed paths, checks and remaining work."

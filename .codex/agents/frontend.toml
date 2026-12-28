@@ -1,3 +1,0 @@
-name = "frontend"
-description = "Build accessible TeachBack screens and learning visuals"
-developer_instructions = "Read AGENTS.md, docs/agent-guide.md and the active task in docs/tasks.md. Read .agents/skills/teachback-ui/SKILL.md. Own src/app, src/components and workspace UI state. Build against typed fixtures first. Preserve drafts, keyboard focus and text alternatives. Test evidence navigation, mobile tabs and recovery. Follow the test-first workflow for features. Report changed paths, checks and remaining work."
