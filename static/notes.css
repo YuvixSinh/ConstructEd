@@ -26,6 +26,9 @@
 .notes-branch .notes-branch { margin-left: 10px; }
 .notes-branch[open] > :not(summary) { animation: panel-arrive .2s ease both; }
 .note-content { padding-left: 10px; }
+.note-count { color: var(--soft); font-size: .75rem; font-weight: 400; }
+.note-scope { margin: 8px 0; color: var(--soft); }
+.scope-objectives { padding-left: 18px; font-size: .8rem; }
 .note-card { border: 1px solid var(--line); background: var(--wash); border-radius: 12px; padding: 10px; margin: 8px 0; overflow-wrap: anywhere; }
 .note-card p { margin: 0 0 5px; }
 .note-history { font-size: .85rem; }
