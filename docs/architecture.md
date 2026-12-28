@@ -11,7 +11,9 @@ FastAPI serves the static website and JSON API. The browser uses Three.js for th
 | `app/curriculum.py` | Seed and query the level-specific curriculum catalogue |
 | `app/data/curriculum.psv` | Editable topic aliases, scopes and learning objectives |
 | `app/brains.py` | Store lesson snapshots, history and result-backed leaderboard entries |
-| `app/memory.py` | Maintain one bot per local profile, restore topic memory and rank related ideas |
+| `app/memory.py` | Maintain one bot per local profile, restore topic memory and import earlier lessons |
+| `app/memory_graph.py` | Build weighted links and retrieve related ideas |
+| `app/memory_api.py` | Expose bot identity, topic history and graph endpoints |
 | `app/llm.py` | Gemini requests, structured responses and estimated spending |
 | `app/views.py` | Browser-facing session and result representations |
 | `static/` | Landing page, teaching interface, history and brain visualisation |
