@@ -1,5 +1,6 @@
 """Associative recall stays local to a bot and its relevant neighbourhood."""
 from contextlib import closing
+import sqlite3
 
 from app import memory, memory_graph
 from app.models import Belief, Session
@@ -39,6 +40,30 @@ def test_lexical_seed_and_replaced_nodes_and_repeat_save():
     assert [r["text"] for r in before] == ["Gradient describes steepness"]
     store(bot, "Unrelated title", "Gradient describes steepness")
     assert memory.recall(bot, "Gradient", "other", "standard") == before
+
+
+def test_partial_topic_name_retrieves_ideas_even_without_text_overlap():
+    bot = memory.ensure_bot("recall-topic-name")["bot_id"]
+    store(bot, "Quantum motion", "Particles change position")
+    assert [r["text"] for r in memory.recall(bot, "Quantum", "other", "standard")] == ["Particles change position"]
+
+
+def test_legacy_topic_names_are_indexed_on_first_connection():
+    # Reproduce the two relevant tables from a database created before topic-name indexing.
+    with closing(sqlite3.connect(memory.DB_PATH)) as db, db:
+        db.executescript("""
+            CREATE TABLE topics (bot_id TEXT NOT NULL, topic_key TEXT NOT NULL, topic TEXT NOT NULL,
+              subject TEXT NOT NULL, level TEXT NOT NULL, snapshot TEXT NOT NULL,
+              updated_at REAL NOT NULL, PRIMARY KEY(bot_id, topic_key));
+            CREATE TABLE nodes (id TEXT PRIMARY KEY, bot_id TEXT NOT NULL, topic_key TEXT NOT NULL,
+              belief_id TEXT NOT NULL, text TEXT NOT NULL, status TEXT NOT NULL, activation REAL NOT NULL);
+        """)
+        db.execute("INSERT INTO topics VALUES (?, ?, ?, ?, ?, ?, ?)",
+                   ("legacy-bot", "other:standard:quantum motion", "Quantum motion", "other", "standard", "{}", 0))
+        db.execute("INSERT INTO nodes VALUES (?, ?, ?, ?, ?, ?, ?)",
+                   ("legacy-node", "legacy-bot", "other:standard:quantum motion", "b1", "Particles change position", "active", 0.4))
+    assert [r["text"] for r in memory.recall("legacy-bot", "Quantum", "other", "standard")] == ["Particles change position"]
+    assert [r["text"] for r in memory.recall("legacy-bot", "Quantum", "other", "standard")] == ["Particles change position"]
 
 
 def test_recall_work_does_not_scale_with_unrelated_nodes():
