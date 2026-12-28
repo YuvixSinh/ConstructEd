@@ -82,6 +82,7 @@ def reset_bot(profile_id: str):
         main.retire_profile(profile_id)
         bot_id = bot["bot_id"]
         with memory._lock, closing(memory.connect()) as db, db:
+            db.execute("DELETE FROM topic_terms WHERE bot_id=?", (bot_id,))
             db.execute("DELETE FROM terms WHERE bot_id=?", (bot_id,))
             db.execute("DELETE FROM edges WHERE bot_id=?", (bot_id,))
             db.execute("DELETE FROM nodes WHERE bot_id=?", (bot_id,))

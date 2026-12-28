@@ -10,7 +10,7 @@ import uuid
 from contextlib import closing
 from pathlib import Path
 
-from . import curriculum, memory_graph
+from . import curriculum, memory_graph, memory_recall
 from .memory_api import BotName, profile_bot, router, set_bot
 from .models import Belief, Message, Session
 
@@ -49,6 +49,7 @@ def connect() -> sqlite3.Connection:
             weight REAL NOT NULL, PRIMARY KEY(bot_id, source, target)
         );
     """)
+    memory_recall.initialize(db)
     return db
 
 
@@ -70,6 +71,7 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
             ON CONFLICT(bot_id, topic_key) DO UPDATE SET
                 topic=excluded.topic, snapshot=excluded.snapshot, updated_at=excluded.updated_at
         """, (bot_id, key, topic, subject, level, snapshot, time.time()))
+        memory_recall.index_topic(db, bot_id, key, topic)
         existing = {r["id"]: r for r in db.execute(
             "SELECT * FROM nodes WHERE bot_id=? AND topic_key=?", (bot_id, key))}
         taught = [b for b in notebook if b.origin == "taught"]

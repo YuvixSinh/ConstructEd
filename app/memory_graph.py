@@ -68,30 +68,7 @@ def graph(db: sqlite3.Connection, bot_id: str) -> dict:
 
 
 def recall(db: sqlite3.Connection, bot_id: str, topic: str, key: str) -> list[dict]:
-    """Rank related ideas using topic seeds and two steps of weighted activation."""
-    nodes = {r["id"]: dict(r) for r in db.execute("""
-        SELECT n.id, n.text, n.topic_key, n.activation, t.topic
-        FROM nodes n JOIN topics t ON n.bot_id=t.bot_id AND n.topic_key=t.topic_key
-        WHERE n.bot_id=? AND n.status='active'
-    """, (bot_id,))}
-    edges = db.execute("SELECT source, target, weight FROM edges WHERE bot_id=?", (bot_id,)).fetchall()
-    query = _terms(topic)
-    scores = {}
-    for node_id, node in nodes.items():
-        words = _terms(node["text"] + " " + node["topic"])
-        overlap = len(query & words) / max(1, len(query))
-        scores[node_id] = 1.0 if node["topic_key"] == key else 0.45 * overlap
-    for _ in range(2):
-        next_scores = scores.copy()
-        for edge in edges:
-            a, b, weight = edge["source"], edge["target"], edge["weight"]
-            if a in scores and b in scores:
-                next_scores[a] = max(next_scores[a], scores[b] * weight * 0.65)
-                next_scores[b] = max(next_scores[b], scores[a] * weight * 0.65)
-        scores = next_scores
-    ranked = sorted(nodes, key=lambda n: (-scores[n] * nodes[n]["activation"], n))
-    return [{"text": nodes[n]["text"], "topic": nodes[n]["topic"],
-             "weight": round(scores[n] * nodes[n]["activation"], 3)}
-            for n in ranked if scores[n] >= 0.18][:8]
+    """Rank related ideas using indexed seeds and two weighted hops."""
+    from . import memory_recall
 
-
+    return memory_recall.recall(db, bot_id, topic, key)
