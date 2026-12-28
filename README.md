@@ -2,9 +2,33 @@
 
 TeachBack is a responsive learning website. Learners explain Photosynthesis to a curious AI beginner, inspect evidence of their explanations, and complete a restricted Bot Knowledge Check.
 
-## Planning status
+## Run locally
 
-This repository currently contains the product and implementation plans. The application and its automated test suite have not been scaffolded. Start with the first unchecked item in [the work board](docs/tasks.md).
+Use Node.js 22.13 or newer and npm.
+
+1. Run `npm ci` from the repository root.
+2. On Windows, open `Start-TeachBack.cmd`. The launcher opens the website at `http://127.0.0.1:3000`.
+3. Open `Stop-TeachBack.cmd` to stop the launched server.
+
+On macOS or Linux, use `npm run app:start` and `npm run app:stop`. The same commands work on Windows. Set `TEACHBACK_PORT` before starting to choose another port. Use `npm run app:start -- --no-open` to leave the browser closed.
+
+The launcher writes its process record and logs to `.local/`. It stops only the instance it started. For foreground development, run `npm run dev` and stop it with Ctrl+C.
+
+## Development checks
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Run unit and component tests |
+| `npm run typecheck` | Check TypeScript |
+| `npm run lint` | Run ESLint |
+| `npm run build` | Build the production website |
+| `npm run test:e2e` | Run Playwright browser tests |
+
+Playwright requires its browser installation. Run `npx playwright install chromium` before the browser suite if it is not already installed.
+
+## Status
+
+Version 1 targets the private Photosynthesis learning loop. See [the work board](docs/tasks.md) for completed and deferred milestones.
 
 ## Project map
 
@@ -25,11 +49,11 @@ This repository currently contains the product and implementation plans. The app
 | [Agent guide](docs/agent-guide.md) | Roles, ownership and handoff rules |
 | [Documentation index](docs/README.md) | Sources of truth |
 
-## Development
+## Architecture
 
-The planned stack is Next.js, TypeScript, Tailwind CSS, Zod, Vitest, React Testing Library and Playwright. Supabase and Vercel are planned for the shared deployment. Start with local guest persistence and deterministic fixtures.
+The website uses Next.js, React, TypeScript and Zod. The local session store uses Node.js SQLite. Browser speech is optional and text remains available. Shared deployment and reviewed rankings remain tracked in the work board.
 
-Foundation work must record the actual runtime version, install, development, test, lint and build commands here. No application commands are available yet.
+Page routes live in `src/app`, reusable views in `src/components`, domain logic in `src/features`, and persistence and shared contracts in `src/lib`. Topic data lives in `src/data`. Tests are grouped under `tests` and launchers under `scripts`.
 
 ## Working with agents
 
