@@ -1,7 +1,10 @@
 """Three-stage learner checks using original, versioned question forms."""
 from contextlib import closing
+import base64
+import binascii
 import hashlib
 import json
+import math
 import random
 import time
 from typing import Literal
@@ -34,11 +37,19 @@ def initialize(db):
             total INTEGER NOT NULL, completed_at REAL NOT NULL,
             PRIMARY KEY(profile_id, topic_id, stage), UNIQUE(profile_id, submission_id)
         );
+        CREATE INDEX IF NOT EXISTS outcome_studies_recent
+            ON outcome_studies(profile_id, started_at DESC, topic_id);
     """)
 
 
 def now():
     return time.time()
+
+
+def _generated_metadata(topic_id, scope):
+    return {"id": topic_id, **{k: scope[k] for k in ("topic", "subject", "level")},
+            "aliases": scope["aliases"], "source": scope.get("source"), "basis": "ai_checked",
+            "questions_per_form": 3, "delay_days": 7}
 
 
 def metadata(topic_id, db=None):
@@ -49,10 +60,7 @@ def metadata(topic_id, db=None):
         row = generated_outcomes.row_for(db, topic_id)
         if not row or not row["payload"]:
             raise HTTPException(404, "This independent check was not found.")
-        scope = json.loads(row["scope"])
-        return {"id": topic_id, **{k: scope[k] for k in ("topic", "subject", "level")},
-                "aliases": scope["aliases"], "source": scope.get("source"), "basis": "ai_checked",
-                "questions_per_form": 3, "delay_days": 7}
+        return _generated_metadata(topic_id, json.loads(row["scope"]))
     topic = outcome_bank.TOPICS.get(topic_id)
     if not topic:
         raise HTTPException(404, "This independent check was not found.")
@@ -128,14 +136,67 @@ def _phase(study, timestamp):
     return study["phase"]
 
 
-def _summary(db, study, timestamp):
-    rows = db.execute("""SELECT stage, score, total, completed_at FROM outcome_submissions
-        WHERE profile_id=? AND topic_id=?""", (study["profile_id"], study["topic_id"])).fetchall()
-    return {"topic": metadata(study["topic_id"], db), "method": study["method"],
+def _summary(db, study, timestamp, topic=None, rows=None):
+    if rows is None:
+        rows = db.execute("""SELECT stage, score, total, completed_at FROM outcome_submissions
+            WHERE profile_id=? AND topic_id=?""",
+                          (study["profile_id"], study["topic_id"])).fetchall()
+    return {"topic": topic if topic is not None else metadata(study["topic_id"], db), "method": study["method"],
             "phase": _phase(study, timestamp), "started_at": study["started_at"],
             "due_at": study["immediate_at"] + DELAY_SECONDS if study["immediate_at"] else None,
             "scores": {r["stage"]: {"score": r["score"], "total": r["total"],
                                      "completed_at": r["completed_at"]} for r in rows}}
+
+
+def _cursor(study):
+    data = json.dumps([study["started_at"], study["topic_id"]], separators=(",", ":")).encode()
+    return base64.urlsafe_b64encode(data).decode().rstrip("=")
+
+
+def _read_cursor(cursor):
+    try:
+        raw = base64.b64decode(cursor + "=" * (-len(cursor) % 4), altchars=b"-_", validate=True)
+        stamp, topic_id = json.loads(raw)
+        if (type(stamp) not in (int, float) or not math.isfinite(stamp)
+                or not isinstance(topic_id, str) or not 1 <= len(topic_id) <= 200):
+            raise ValueError
+        return float(stamp), topic_id
+    except (ValueError, TypeError, OverflowError, binascii.Error) as exc:
+        raise HTTPException(422, "Invalid learning-check cursor.") from exc
+
+
+def page_summaries(db, profile_id, timestamp, limit=30, cursor=None):
+    """Read one bounded page and batch its metadata and results."""
+    limit = max(1, min(100, limit))
+    where, args = "profile_id=?", [profile_id]
+    if cursor is not None:
+        stamp, topic_id = _read_cursor(cursor)
+        where += " AND (started_at<? OR (started_at=? AND topic_id>?))"
+        args.extend((stamp, stamp, topic_id))
+    studies = db.execute(f"""SELECT * FROM outcome_studies WHERE {where}
+        ORDER BY started_at DESC, topic_id LIMIT ?""", (*args, limit + 1)).fetchall()
+    more = len(studies) > limit
+    studies = studies[:limit]
+    if not studies:
+        return {"checks": [], "next_cursor": None}
+    ids = [study["topic_id"] for study in studies]
+    slots = ",".join("?" for _ in ids)
+    scores = {ident: [] for ident in ids}
+    for row in db.execute(f"""SELECT topic_id, stage, score, total, completed_at FROM outcome_submissions
+        WHERE profile_id=? AND topic_id IN ({slots})""", (profile_id, *ids)):
+        scores[row["topic_id"]].append(row)
+    generated = [ident for ident in ids if ident.startswith("generated-")]
+    topics = {}
+    if generated:
+        slots = ",".join("?" for _ in generated)
+        for row in db.execute(f"""SELECT id, scope FROM outcome_generated_banks
+            WHERE payload IS NOT NULL AND id IN ({slots})""", generated):
+            topics[row["id"]] = _generated_metadata(row["id"], json.loads(row["scope"]))
+    for ident in ids:
+        if ident not in topics:
+            topics[ident] = metadata(ident, db)
+    return {"checks": [_summary(db, study, timestamp, topics[study["topic_id"]], scores[study["topic_id"]])
+                       for study in studies], "next_cursor": _cursor(studies[-1]) if more else None}
 
 
 def _view(db, profile_id, topic_id, timestamp):
@@ -167,11 +228,10 @@ def _view(db, profile_id, topic_id, timestamp):
 
 
 @router.get("/api/profiles/{profile_id}/outcome-checks")
-def list_checks(profile_id: str):
+def list_checks(profile_id: str, limit: int = Query(30, ge=1, le=100), cursor: str | None = Query(None, max_length=500)):
     with closing(memory.connect()) as db:
-        rows = db.execute("""SELECT * FROM outcome_studies WHERE profile_id=?
-            ORDER BY started_at DESC, topic_id""", (profile_id,)).fetchall()
-        return {"checks": [_summary(db, row, now()) for row in rows]}
+        db.execute("BEGIN")
+        return page_summaries(db, profile_id, now(), limit, cursor)
 
 
 @router.get("/api/profiles/{profile_id}/outcome-checks/{topic_id}")

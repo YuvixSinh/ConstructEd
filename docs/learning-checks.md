@@ -55,6 +55,13 @@ questions or generation instructions, and retain readers for existing versions
 while studies still refer to them. A curriculum scope change produces a new
 generated bank identifier.
 
+The progress view initially shows the 20 most recently started checks. Older
+checks load on demand through `GET /api/profiles/{profile_id}/outcome-checks`.
+The endpoint accepts `limit` from 1 to 100 and returns a `next_cursor` when
+another page is available. Pass that cursor on the next request. Pages are
+ordered by start time and topic ID, and scores and generated metadata are
+loaded in batches.
+
 ## Pilot allowance
 
 Set `PILOT_TRIAL_ENABLED=true` to offer three free sessions of up to 15

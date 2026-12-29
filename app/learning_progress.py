@@ -54,9 +54,7 @@ def overview(profile_id: str, limit: int = 20, recent: int = 10, now: float | No
                    "practice_attempts": 0, "practiced_topics": 0,
                    "worked_practice_attempts": 0, "worked_practice_topics": 0,
                    "bot_assessed_topics": score_summary["topics"], "bot_points": score_summary["points"]}
-        outcome_rows = db.execute("""SELECT * FROM outcome_studies WHERE profile_id=?
-            ORDER BY started_at DESC, topic_id""", (profile_id,)).fetchall()
-        outcome_summaries = [outcome_checks._summary(db, row, now) for row in outcome_rows]
+        outcome_page = outcome_checks.page_summaries(db, profile_id, now, limit=20)
         candidates: dict[str, float] = {}
         events = []
         worked, worked_metadata = {}, {}
@@ -195,7 +193,7 @@ def overview(profile_id: str, limit: int = 20, recent: int = 10, now: float | No
         for event in events:
             event.update(_identity(event["topic_key"], metadata))
         return {"summary": summary, "topics": topics, "activity": events, "next_review": next_review,
-                "outcome_checks": outcome_summaries,
+                "outcome_checks": outcome_page["checks"], "outcome_next_cursor": outcome_page["next_cursor"],
                 "has_more": len(candidates) > limit}
 
 

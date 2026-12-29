@@ -58,3 +58,29 @@ test("progress reports failed reads and permits a retry", async (t) => {
   await walk(host).find((n) => n.textContent === "Refresh progress").click();
   assert.match(walk(host).map((n) => n.textContent).join(" "), /Progress updated/);
 });
+
+test("older independent checks load on demand and can be retried", async (t) => {
+  const original = globalThis.document;
+  globalThis.document = { createElement: (tag) => new Element(tag) };
+  t.after(() => { globalThis.document = original; });
+  const host = new Element("div");
+  const check = (topic) => ({ topic: { topic, level: "standard" }, scores: {}, phase: "baseline" });
+  let fail = true;
+  const ui = setupLearningProgress({ container: host, profileId: "profile", api: async (path) => {
+    if (path.includes("learning-progress")) return { ...payload, outcome_checks: [check("First")], outcome_next_cursor: "abc" };
+    if (path.includes("outcome-checks?")) {
+      assert.match(path, /limit=20&cursor=abc/);
+      if (fail) throw Error("offline");
+      return { checks: [check("Older")], next_cursor: null };
+    }
+    return { topics: [] };
+  } });
+  await ui.refresh();
+  const more = walk(host).find((n) => n.textContent === "Load older checks");
+  await more.click();
+  assert.match(walk(host).map((n) => n.textContent).join(" "), /Could not load older checks/);
+  fail = false;
+  await more.click();
+  assert.ok(walk(host).some((n) => n.textContent === "Older"));
+  assert.equal(more.hidden, true);
+});

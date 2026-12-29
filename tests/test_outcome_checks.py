@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+import json
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -117,3 +118,54 @@ def test_workflow(monkeypatch):
 
 def test_workflow_postgres(monkeypatch, postgres):
     workflow(monkeypatch)
+
+
+def check_paged_summaries():
+    profile, other = str(uuid4()), str(uuid4())
+    authored = list(outcome_bank.TOPICS)[:3]
+    generated = "generated-" + uuid4().hex
+    scope = {"topic": "Example", "subject": "maths", "level": "standard", "aliases": ["Example"]}
+    with closing(memory.connect()) as db, db:
+        db.execute("""INSERT INTO outcome_generated_banks (id, scope, payload, updated_at)
+            VALUES (?, ?, ?, ?)""", (generated, json.dumps(scope), "ready", 100))
+        for ident in [*authored, generated]:
+            db.execute("""INSERT INTO outcome_studies VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                       (profile, ident, "v1", "get_it", "[]", "study", 100, None))
+            db.execute("""INSERT INTO outcome_submissions VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                       (profile, ident, "baseline", str(uuid4()), "[]", 2, 3, 101))
+        db.execute("""INSERT INTO outcome_studies VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                   (other, authored[0], "v1", "usual", "[]", "baseline", 200, None))
+
+    class CountingDB:
+        def __init__(self, db):
+            self.db, self.calls = db, 0
+
+        def execute(self, *args):
+            self.calls += 1
+            return self.db.execute(*args)
+
+    with closing(memory.connect()) as db:
+        counted = CountingDB(db)
+        first = outcome_checks.page_summaries(counted, profile, 200, limit=2)
+        assert counted.calls == 3
+        second = outcome_checks.page_summaries(db, profile, 200, limit=2, cursor=first["next_cursor"])
+        assert second["next_cursor"] is None
+        checks = first["checks"] + second["checks"]
+        assert [c["topic"]["id"] for c in checks] == sorted([*authored, generated])
+        for check in checks:
+            study = outcome_checks._study(db, profile, check["topic"]["id"])
+            assert check == outcome_checks._summary(db, study, 200)
+        assert outcome_checks.page_summaries(db, other, 200)["checks"][0]["method"] == "usual"
+    with TestClient(main.app) as client:
+        path = f"/api/profiles/{profile}/outcome-checks"
+        assert client.get(path, params={"limit": 2}).json()["next_cursor"]
+        assert client.get(path, params={"cursor": "invalid!"}).status_code == 422
+        assert client.get(path, params={"limit": 101}).status_code == 422
+
+
+def test_paged_summaries():
+    check_paged_summaries()
+
+
+def test_paged_summaries_postgres(postgres):
+    check_paged_summaries()

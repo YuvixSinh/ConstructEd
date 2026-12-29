@@ -71,15 +71,42 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
       const section = node("section", undefined, "revision-section");
       section.append(node("h2", "Independent learning checks"));
       const list = node("ul");
-      for (const check of data.outcome_checks) {
+      const appendCheck = (check) => {
         const row = node("li");
         const marks = Object.entries(check.scores).map(([stage, value]) => `${stage} ${value.score}/${value.total}`).join(" · ");
         row.append(node("strong", check.topic.topic), node("p", `${levelName(check.topic.level)} · ${marks || "No scores yet"}`, "small"));
         if (check.phase === "waiting") row.append(node("p", `Follow-up opens ${formatOutcomeDate(check.due_at)}.`, "small"));
         if (openTopic) row.append(button("Open learning check", () => openTopic(check.topic)));
         list.append(row);
+      };
+      data.outcome_checks.forEach(appendCheck);
+      let cursor = data.outcome_next_cursor;
+      const current = run;
+      if (cursor) {
+        const message = node("p", "", "small");
+        message.setAttribute("role", "status");
+        const more = button("Load older checks", async () => {
+          if (!cursor || more.disabled) return;
+          more.disabled = true;
+          message.textContent = "Loading older checks…";
+          try {
+            const page = await api(`/profiles/${encodeURIComponent(profileId)}/outcome-checks?limit=20&cursor=${encodeURIComponent(cursor)}`, undefined, "GET");
+            if (current !== run) return;
+            page.checks.forEach(appendCheck);
+            cursor = page.next_cursor;
+            message.textContent = cursor ? "Older checks loaded." : "All checks are shown.";
+            if (!cursor) more.hidden = true;
+          } catch {
+            if (current === run) message.textContent = "Could not load older checks. Try again.";
+          } finally {
+            if (current === run) more.disabled = false;
+          }
+        });
+        section.append(list, more, message);
+      } else {
+        section.append(list);
       }
-      section.append(list); body.append(section);
+      body.append(section);
     }
     if (data.next_review) {
       const next = data.next_review;
