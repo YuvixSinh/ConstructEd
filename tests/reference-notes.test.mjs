@@ -13,6 +13,8 @@ test("original reference notes match only their subject and level", () => {
     assert.equal(referenceNotes({ topic, level, subject: "physics" }), null);
   }
   assert.ok(referenceNotes({ topic: "Fractions", level: "foundation", subject: "maths" }));
+  assert.equal(referenceNotes({ topic: "Cell structure", level: "standard", subject: "science" }).subject, "biology");
+  assert.equal(referenceNotes({ topic: "Fractions", level: "standard", subject: "science" }), null);
 });
 
 test("reference notes and worked example are included in a local download", () => {

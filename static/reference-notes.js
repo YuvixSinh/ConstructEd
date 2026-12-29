@@ -66,8 +66,14 @@ const notes = [
 
 export function referenceNotes(selection = {}) {
   const topic = String(selection.topic || "").trim().toLowerCase().replace(/\s+/g, " ");
-  return notes.find((entry) => entry.subject === selection.subject && entry.level === selection.level &&
-    entry.topic.toLowerCase() === topic) || null;
+  const matches = notes.filter((entry) => entry.level === selection.level && entry.topic.toLowerCase() === topic);
+  const exact = matches.find((entry) => entry.subject === selection.subject);
+  if (exact) return exact;
+  if (selection.subject === "science") {
+    const sciences = matches.filter((entry) => ["biology", "chemistry", "physics"].includes(entry.subject));
+    if (sciences.length === 1) return sciences[0];
+  }
+  return null;
 }
 
 export function createReferenceNotes(selection) {

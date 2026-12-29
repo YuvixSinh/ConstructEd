@@ -99,7 +99,7 @@ def apply_changes(session: Session, out: UpdaterOut, message_id: str, text: str,
             if any(same_evidence(h) for h in target.history):
                 continue
         if op == "add":
-            if any(_norm(b.text) == _norm(new_text) and b.status == "active" for b in session.notebook):
+            if any(_belief_text(b.text) == _belief_text(new_text) and b.status == "active" for b in session.notebook):
                 continue
             change.after = new_text
             new_belief(new_text, change)

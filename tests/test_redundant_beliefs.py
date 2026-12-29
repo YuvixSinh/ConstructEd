@@ -56,6 +56,15 @@ def test_mathematical_differences_remain_distinct():
     assert session.notebook[0].replaced_by == "b2" and session.notebook[1].text == "x"
 
 
+def test_added_beliefs_preserve_meaningful_case_and_punctuation():
+    session = initial()
+    session.notebook[0].text = "Co"
+    apply(session, "m1", proposal("add", None, "CO"))
+    apply(session, "m2", proposal("add", None, "x!"))
+    apply(session, "m3", proposal("add", None, "x"))
+    assert [b.text for b in session.notebook] == ["Co", "CO", "x!", "x"]
+
+
 def test_repeated_identical_text_turns_keep_original_evidence_and_all_turns():
     session = initial()
     for i in range(1, 101):
