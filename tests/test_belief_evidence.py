@@ -81,6 +81,47 @@ def test_belief_evidence_postgres(monkeypatch, postgres):
     workflow(monkeypatch)
 
 
+def test_exact_evidence_and_learner_corrections(monkeypatch):
+    profile, _ = seed()
+
+    class EvidenceModel(Model):
+        def call(self, role, instructions, content, schema):
+            if role == "belief_repair":
+                self.calls.append(role)
+                return schema(prompt=f"What fraction does this group represent, example {len(self.calls)}?",
+                              expected_answer="3/8", criteria=["Identifies three parts", "Uses eight as the whole"])
+            return schema(classification="supported", explanation="The answer names the whole.",
+                          next_step="Try a new example.", evidence_quote=self.quote)
+
+    model = EvidenceModel()
+    model.quote = "three of eight"
+    monkeypatch.setattr(main, "llm", model)
+    base = f"/api/profiles/{profile}/bot/belief-evidence/b1"
+    query = "?topic=Fractions&subject=maths&level=standard"
+    with TestClient(main.app) as client:
+        fingerprint = client.get(base + query).json()["belief"]["fingerprint"]
+        ident = str(uuid4())
+        path = base + "/repair-checks"
+        client.post(path + query, json={"attempt_id": ident, "fingerprint": fingerprint, "consent": True})
+        correction_path = path + f"/{ident}/corrections" + query
+        correction = {"correction_id": str(uuid4()), "text": "I meant the numerator counts the selected parts."}
+        assert client.post(correction_path, json=correction).status_code == 409
+        result = client.post(path + f"/{ident}/answer" + query, json={"answer": "It is three of eight."}).json()
+        assert result["feedback"]["evidence_quote"] == "three of eight"
+        saved = client.post(correction_path, json=correction).json()
+        assert saved["feedback"]["learner_corrections"][0]["text"] == correction["text"]
+        assert client.post(correction_path, json=correction).json() == saved
+        assert client.post(correction_path, json={**correction, "text": "Different"}).status_code == 409
+        assert client.get(path + query).json()["attempts"][0] == saved
+        model.quote = "a phrase not in the answer"
+        other = str(uuid4())
+        client.post(path + query, json={"attempt_id": other, "fingerprint": fingerprint, "consent": True})
+        uncertain = client.post(path + f"/{other}/answer" + query, json={"answer": "It is three of eight."}).json()
+        assert uncertain["feedback"]["classification"] == "not_enough_evidence"
+        assert uncertain["feedback"]["evidence_quote"] is None
+        assert profile_data.export(profile)["memory"]["belief_repair_checks"]
+
+
 def test_untraceable_quote_is_not_shown():
     profile, lesson = seed()
     lesson.notebook[0].history[0].message_id = "missing"

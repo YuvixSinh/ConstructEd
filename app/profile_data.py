@@ -111,6 +111,8 @@ def export(profile_id: str) -> dict:
                               ("topic_link_topics", ()), ("study_plan_settings", ()), ("study_plan_focus", ()),
                               ("authored_practice_attempts", ("answers", "result")), ("pilot_checkout_offers", ()),
                               ("belief_repair_checks", ("question", "feedback")),
+                              ("fraction_diagnostics", ("first_question", "plan", "feedback")),
+                              ("fraction_diagnostic_assistance", ("question", "result")),
                                ("outcome_studies", ("form_order",)), ("outcome_submissions", ("answers",)),
                                ("pilot_trial_sessions", ())):
             memory_data[table] = _records(db, f"SELECT * FROM {table} WHERE profile_id=?", (profile_id,), fields)
@@ -144,6 +146,7 @@ def _delete_memory(profile_id: str) -> None:
                 db.execute(f"DELETE FROM {table} WHERE bot_id=?", (bot,))
         for table in ("note_annotations", "annotation_topics", "topic_links", "topic_link_topics",
                        "study_plan_settings", "study_plan_focus", "authored_practice_attempts", "pilot_checkout_offers", "belief_repair_checks",
+                       "fraction_diagnostics", "fraction_diagnostic_assistance",
                        "outcome_studies", "outcome_submissions", "pilot_trial_sessions"):
             db.execute(f"DELETE FROM {table} WHERE profile_id=?", (profile_id,))
         db.execute("DELETE FROM bots WHERE profile_id=?", (profile_id,))

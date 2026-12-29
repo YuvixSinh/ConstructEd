@@ -144,6 +144,27 @@ class RepairFeedback(BaseModel):
     classification: Literal["supported", "not_enough_evidence", "needs_review"]
     explanation: Text
     next_step: Text
+    evidence_quote: Text | None = None
+
+
+class InterpretationCorrection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    correction_id: UUID
+    text: str = Field(min_length=1, max_length=600)
+
+
+def checked_feedback(feedback: RepairFeedback, answer: str) -> dict:
+    """Keep only excerpts that occur verbatim in the learner's saved answer."""
+    result = feedback.model_dump()
+    quote = result.get("evidence_quote")
+    if quote and quote not in answer:
+        quote = None
+    result["evidence_quote"] = quote
+    if not quote and result["classification"] != "not_enough_evidence":
+        result.update(classification="not_enough_evidence",
+                      explanation="No exact supporting excerpt could be identified.",
+                      next_step="Explain the rule and how you used it in this example.")
+    return result
 
 
 QUESTION_INSTRUCTIONS = """Write one fresh, short question that tests application of the specified idea
@@ -153,7 +174,9 @@ the question. Avoid assumptions about the learner's understanding. Return the re
 MARK_INSTRUCTIONS = """Review the learner's answer against the supplied question, expected answer and criteria.
 Use supported only when the answer demonstrates the relevant reasoning. Use not_enough_evidence for
 brief, ambiguous or incomplete answers and needs_review for conflicting or potentially incorrect reasoning.
-Explain which evidence supports the feedback and suggest a focused next step. Do not diagnose a
+Copy a short exact excerpt from the learner's answer into evidence_quote when it supports the
+classification. Use null when no excerpt supports a judgement. Explain which evidence supports
+the feedback and suggest a focused next step. Do not diagnose a
 misconception or claim mastery from one answer. Return the requested structure."""
 
 
@@ -281,7 +304,7 @@ def answer_repair(profile_id: str, belief_id: str, attempt_id: UUID, body: Repai
             _current(db, profile_id, key, belief_id, row["fingerprint"])
             db.execute("""UPDATE belief_repair_checks SET status='answered', feedback=?, answered_at=?,
                 token=NULL, lease_until=NULL WHERE profile_id=? AND attempt_id=? AND token=?""",
-                       (feedback.model_dump_json(), time.time(), profile_id, str(attempt_id), token))
+                       (json.dumps(checked_feedback(feedback, answer), ensure_ascii=False), time.time(), profile_id, str(attempt_id), token))
             return _public(_row(db, profile_id, attempt_id))
     except Exception as exc:
         with closing(memory.connect()) as db, db:
@@ -292,3 +315,32 @@ def answer_repair(profile_id: str, belief_id: str, attempt_id: UUID, body: Repai
         if isinstance(exc, ValueError):
             raise HTTPException(502, "The AI returned invalid feedback. Please try again.") from exc
         raise
+
+
+@router.post("/api/profiles/{profile_id}/bot/belief-evidence/{belief_id}/repair-checks/{attempt_id}/corrections")
+def correct_interpretation(profile_id: str, belief_id: str, attempt_id: UUID, body: InterpretationCorrection,
+                           topic: str = Query(min_length=3, max_length=80), subject: Subject = ..., level: Level = ...):
+    from . import memory, profile_data
+
+    key, _, _, _ = _key(topic, subject, level)
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(422, "Write a correction before saving.")
+    with profile_data.operation(profile_id), closing(memory.connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        row = _row(db, profile_id, attempt_id)
+        if not row or row["topic_key"] != key or row["belief_id"] != belief_id:
+            raise HTTPException(404, "This repair check was not found.")
+        if row["status"] != "answered":
+            raise HTTPException(409, "Complete the check before correcting its interpretation.")
+        feedback = json.loads(row["feedback"])
+        corrections = feedback.setdefault("learner_corrections", [])
+        previous = next((item for item in corrections if item["id"] == str(body.correction_id)), None)
+        if previous:
+            if previous["text"] != text:
+                raise HTTPException(409, "This correction was already saved with different text.")
+        else:
+            corrections.append({"id": str(body.correction_id), "text": text, "created_at": time.time()})
+            db.execute("UPDATE belief_repair_checks SET feedback=? WHERE profile_id=? AND attempt_id=?",
+                       (json.dumps(feedback, ensure_ascii=False), profile_id, str(attempt_id)))
+        return _public(_row(db, profile_id, attempt_id))

@@ -20,6 +20,12 @@ One answer can support a suggestion for further review and cannot establish
 mastery or diagnose a misconception. Repair checks do not change the bot's
 notebook or award points.
 
+Feedback can highlight a short excerpt copied exactly from the saved answer.
+An excerpt that does not occur in the answer is discarded. A judgement without
+an exact excerpt is recorded as insufficient evidence. Learners can append
+their own correction to the interpretation. The original feedback and answer
+remain visible, and saving a correction makes no model request.
+
 Worked practice keeps saved attempts available for review. Open **Review mistakes**
 to see the original question, selected answer, correct answer and explanation.
 An all-correct attempt offers **Review answers**. Reopening a saved attempt uses
@@ -39,7 +45,7 @@ due time, which is shown on that page if it is still waiting. Durations are
 planning estimates. Activities that cannot fit before the exam are counted
 in the plan status.
 
-Original reference notes and worked examples are available for the 41 authored
+Original reference notes and worked examples are available for the 56 authored
 independent-check scopes. Other recognised topics offer a shared study guide
 on request. Taught notes continue to update locally in the background.
 
@@ -67,3 +73,16 @@ image is shown when the location is unavailable. No proposed belief changes are 
 confirmation. Confirmation uses a second model request with the learner's
 description. The model can miss ambiguities, so drawings should still be
 reviewed against the saved notes.
+
+## Fraction addition diagnostic
+
+GCSE fractions notes offer a locally marked first question and a separate
+follow-up. The follow-up is selected from a small bank to distinguish possible
+answer rules. When no rule fits, or several still fit, the result reports
+insufficient evidence. A matching pattern remains a hypothesis about the
+answers. The learner can open worked answers and request an assisted retry.
+The first response, follow-up and assisted response are stored separately.
+
+New diagnostics select a different first question from a finite local pool
+where possible. The pool can eventually repeat. No model request is needed.
+Diagnostic records are included in profile export and deletion.

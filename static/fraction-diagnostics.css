@@ -1,0 +1,16 @@
+.fraction-diagnostic-content { display: grid; gap: 10px; }
+.fraction-diagnostic-content h3, .fraction-diagnostic-content h4,
+.fraction-diagnostic-content p { margin: 0; }
+.fraction-diagnostic-content > button, .fraction-diagnostic-form button { justify-self: start; }
+.fraction-diagnostic-question {
+  font-size: 1.35rem;
+  font-weight: 700;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--accent-wash, #eeedfd);
+  color: var(--accent-dark, #4038c7);
+}
+.fraction-diagnostic-form { display: grid; gap: 10px; max-width: 460px; }
+.fraction-diagnostic-form label { margin: 0; }
+.fraction-diagnostic-form input { margin-top: 5px; }
+.fraction-diagnostic [role="status"]:not(:empty) { margin-top: 12px; }

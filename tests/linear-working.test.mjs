@@ -31,10 +31,26 @@ test("flags changed solutions and changed solution sets", () => {
 
 test("unsupported notation and nonlinear steps remain uncertain", () => {
   for (const b of ["x^2 = 4", "x*x = 4", "1/x = 2", "x = 1/0", "x + = 3",
-    "x = 2 = 3", "sqrt(x) = 2", "x < 3", "x = 1 2", "x = ", "x = 1234567890123"]) {
+    "x = 2 = 3", "sqrt(x) = 2", "x < 3", "x = 1 2", "x = ", "x = 1234567890123",
+    "x = 1/2x", "x = 1/2(x + 1)", "x = 0/0", "x/(x - 1) = 2"]) {
     assert.equal(status("x = 2", b), "uncertain", b);
   }
   assert.equal(status("x^2 = 4", "x = 2"), "uncertain");
+});
+
+test("checks generated affine rearrangements and changed solutions exactly", () => {
+  let seed = 42;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed % 19 - 9; };
+  for (let i = 0; i < 2000; i++) {
+    const a = rand() || 1, b = rand(), c = rand(), d = rand(), e = rand(), k = rand() || -1;
+    const original = "(" + a + ")x + (" + b + ") = " + c;
+    const rearranged = "(" + k + ")*((" + a + ")x + (" + b + ") + (" + d + ")x + (" + e + ")) = " +
+      "(" + k + ")*((" + c + ") + (" + d + ")x + (" + e + "))";
+    const changed = "(" + k + ")*((" + c + ") + (" + d + ")x + (" + e + ") + 1)";
+    assert.equal(status(original, rearranged), "valid", original);
+    assert.equal(status(original, rearranged.split(" = ")[0] + " = " + changed), "questionable", original);
+    assert.equal(status(original, "x = (" + (c - b) + ")/(" + a + ")"), "valid", original);
+  }
 });
 
 test("retains the first divergence and checks later lines against their predecessor", () => {

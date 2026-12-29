@@ -30,7 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import authored_practice, brains, curriculum, engine, learner_checks, learning_progress, materials, memory, note_annotations, pilot_checkout, pilot_feedback, profile_data, review, revision, session_runtime, study_guides, study_plan, topic_links, topic_practice, turn_persistence, views
 from . import outcome_checks, pilot_trial, teaching_help
-from . import belief_evidence
+from . import belief_evidence, fraction_diagnostics
 from .llm import LLM, LLMError, Spend
 from .models import CurriculumMatch, Level, Session, Subject, TeachingMinutes
 from .spend_storage import PostgresLedger
@@ -80,6 +80,7 @@ app.include_router(authored_practice.router)
 app.include_router(pilot_checkout.router)
 app.include_router(study_guides.router)
 app.include_router(belief_evidence.router)
+app.include_router(fraction_diagnostics.router)
 app.include_router(outcome_checks.router)
 app.include_router(pilot_trial.router)
 llm = LLM(Spend("live", float(os.getenv("LIVE_BUDGET_USD", "2.50")),

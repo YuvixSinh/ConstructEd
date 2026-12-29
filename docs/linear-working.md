@@ -1,21 +1,9 @@
-# Typed linear-equation working
+# Typed linear working
 
-The local checker compares the solution sets of successive equations in one
-variable, `x`. It uses exact rational arithmetic, including for decimal
-inputs. It supports addition, subtraction, multiplication, division by non-zero
-constants, parentheses and common implicit multiplication such as `3x` and
-`2(x + 1)`.
+The checker compares the solution sets of two consecutive equations locally using exact rational arithmetic. It supports one variable, `x`, integer and decimal constants, fractions, brackets, addition, subtraction, multiplication by constants and division by nonzero constants. It accepts implicit multiplication such as `3x` and `2(x + 1)`, and the symbols `−`, `×` and `÷`.
 
-Use one equals sign per line. Write ambiguous divisions with parentheses,
-such as `(x/2) + 1 = 3`. Expressions involving other variables, powers,
-nonlinear products, variable denominators, unsupported symbols or division by
-zero are marked uncertain. The learner can edit or remove a line and check again.
+Examples of equivalent steps include `3x + 5 = 17` → `3x = 12` → `x = 4`, and `2(x + 3) = 10` → `x + 3 = 5`. Equations with no solution or infinitely many solutions are compared as such.
 
-The first line with a different solution set is marked questionable. Later
-lines are compared with their immediate predecessor so a carried-forward step
-can be identified. A matching solution set establishes equivalence for the
-supported expressions. It does not establish that the learner used a
-particular operation or correctly explained their reasoning.
+The checker marks a step questionable when supported equations have different solution sets. It marks unsupported notation uncertain. Powers, roots, other variables, inequalities, variable denominators and nonlinear expressions need review. Division immediately followed by implicit multiplication is ambiguous, so write `(1/2)x` or `1/2*x` instead of `1/2x`. Numeric literals are limited to 12 digits and equations to 180 characters.
 
-The checker runs in the browser without an AI request and does not award a
-score. It does not recognise handwriting. Hints and explanations are optional.
+A valid result means the adjacent equations have the same solution set within the supported notation. It does not verify the learner's stated operation or reasoning. After a questionable or uncertain step, later results are relative to the preceding line. Learners can edit their lines and check again, then reveal a question hint and an explanation on request.

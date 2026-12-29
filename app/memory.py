@@ -10,7 +10,7 @@ from contextlib import closing
 from pathlib import Path
 
 from . import authored_practice, belief_evidence, curriculum, learner_checks, learning_progress, materials, memory_graph, memory_recall, note_annotations, pilot_checkout, pilot_feedback, pilot_offers, review, revision, storage, study_guides, study_plan, topic_links, topic_practice
-from . import generated_outcomes, outcome_checks, pilot_trial
+from . import fraction_diagnostics, generated_outcomes, outcome_checks, pilot_trial
 from .memory_api import BotName, profile_bot, router, set_bot
 from .models import Belief, Message, Session
 
@@ -75,6 +75,7 @@ def _initialize(db: sqlite3.Connection) -> None:
     authored_practice.initialize(db)
     study_guides.initialize(db)
     belief_evidence.initialize(db)
+    fraction_diagnostics.initialize(db)
     outcome_checks.initialize(db)
     generated_outcomes.initialize(db)
     pilot_trial.initialize(db)

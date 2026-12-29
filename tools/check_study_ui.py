@@ -37,7 +37,7 @@ def main():
                           criteria=["Identifies eight parts", "States that the parts are equal"])
         if role == "belief_repair_mark":
             return schema(classification="supported", explanation="Your answer identifies eight equal parts.",
-                          next_step="Try the same reasoning with 5/12.")
+                          next_step="Try the same reasoning with 5/12.", evidence_quote="Eight equal parts")
         if schema is teaching_help.HelpOutput:
             context = json.loads(content)
             help_calls.append(context)
@@ -165,6 +165,10 @@ def main():
             page.locator("#save-reflection").click()
             page.locator("#quick-excerpts summary").wait_for()
             shot("recall")
+            page.get_by_role("button", name="Open independent check").click()
+            page.locator(".outcome-check").get_by_role("button", name="Start baseline check").wait_for()
+            expect(page.locator(".outcome-check")).to_have_attribute("tabindex", "-1", timeout=5000)
+            page.locator("#notes-back").click()
             page.locator("#quick-again").click()
             page.locator("#review-start").click()
             page.locator("#review-prompt").wait_for()
@@ -277,6 +281,11 @@ def main():
             belief.get_by_role("button", name="Send answer for feedback").click()
             belief.get_by_text("Supported by your answer").wait_for()
             belief.get_by_text("Your answer · Eight equal parts.").wait_for()
+            belief.locator("mark").get_by_text("Eight equal parts").wait_for()
+            belief.get_by_text("Correct this interpretation").click()
+            belief.get_by_label("How should this interpretation be corrected?").fill("I meant eight equal parts in the whole.")
+            belief.get_by_role("button", name="Save your correction").click()
+            belief.get_by_text("Your correction · I meant eight equal parts in the whole.").wait_for()
             practice = page.locator(".topic-practice")
             practice.get_by_text("Open topic practice").click()
             consent = practice.locator(".topic-practice-consent input")
@@ -475,6 +484,9 @@ def main():
             first_question.locator("summary").click() if not first_question.locator("dl").is_visible() else None
             first_question.get_by_text("Earlier test question").wait_for()
             assert "set 1" in first_question.inner_text() and "set 2" in first_question.inner_text()
+            page.locator("#result-body").get_by_role("button", name="Open independent check").click()
+            page.locator(".outcome-check").get_by_role("button", name="Start baseline check").wait_for()
+            page.locator("#notes-back").click()
             page.locator("#again").click()
             page.locator("#practice-mode").select_option("quick")
             page.set_viewport_size({"width": 390, "height": 844})

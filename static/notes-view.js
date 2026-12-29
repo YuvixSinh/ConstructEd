@@ -7,6 +7,8 @@ import { createReferenceNotes } from "./reference-notes.js";
 import { createStudyGuide } from "./study-guide.js";
 import { createOutcomeCheck } from "./outcome-checks.js";
 import { createBeliefEvidence, createLinearWorkingAction } from "./belief-evidence.js";
+import { createPhysicsChallenge } from "./physics-challenge.js";
+import { createFractionDiagnostic } from "./fraction-diagnostics.js";
 
 const element = (tag, text = "", className = "") => {
   const el = document.createElement(tag);
@@ -128,12 +130,14 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
   const authoredPractice = createAuthoredPractice({ api, profileId, selection });
   const outcome = createOutcomeCheck({ api, profileId, selection });
   const working = createLinearWorkingAction(selection);
-  const practicePanels = [outcome, authoredPractice, practice, working].filter(Boolean);
+  const challenge = createPhysicsChallenge({ selection, profileId });
+  const diagnostic = createFractionDiagnostic({ api, profileId, selection });
+  const practicePanels = [outcome, authoredPractice, practice, working, challenge, diagnostic].filter(Boolean);
   const personalResources = createPersonalResources({ api, profileId, selection });
   const replace = (nodes, taught = null) => {
     const navigation = notesNavigation(body, [["Reference", reference || guide], ["Taught notes", taught],
       ["Learning check", outcome], ["Worked practice", authoredPractice], ["Taught practice", practice],
-      ["Resources", resources], ["Annotations", annotations]]);
+      ["Force challenge", challenge], ["Fraction diagnostic", diagnostic], ["Resources", resources], ["Annotations", annotations]]);
     body.replaceChildren(navigation, ...nodes);
   };
   replace([download, ...referencePanels, loading, ...practicePanels, resources, personalResources, annotations]);

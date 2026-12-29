@@ -80,6 +80,34 @@ export function createBeliefEvidence({ note, api, profileId, selection }) {
       host.append(node("p", check.question.prompt), node("p", `Your answer · ${check.answer}`),
         node("h4", labels[check.feedback.classification] || "Needs review"), node("p", check.feedback.explanation),
         node("p", `Suggested next step · ${check.feedback.next_step}`), node("p", `Example answer · ${check.expected_answer}`));
+      const quote = check.feedback.evidence_quote;
+      if (quote && check.answer.includes(quote)) {
+        const excerpt = node("blockquote");
+        excerpt.append(node("mark", quote));
+        host.append(node("p", "Supporting excerpt from your answer", "small"), excerpt);
+      } else {
+        host.append(node("p", "No exact supporting excerpt was identified.", "small"));
+      }
+      for (const correction of check.feedback.learner_corrections || []) {
+        host.append(node("p", `Your correction · ${correction.text}`, "note-evidence"));
+      }
+      const details = node("details"), form = node("form"), label = node("label", "How should this interpretation be corrected?");
+      const input = node("textarea"); input.required = true; input.maxLength = 600; label.append(input);
+      const submit = node("button", "Save your correction", "secondary"); submit.type = "submit";
+      form.append(label, submit); details.append(node("summary", "Correct this interpretation"), form); host.append(details);
+      let pending = null;
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault(); if (busy || !input.value.trim()) return;
+        const text = input.value.trim();
+        if (!pending || pending.text !== text) pending = { correction_id: randomTurnId(), text };
+        busy = submit.disabled = true; status.textContent = "Saving your correction…";
+        try {
+          const result = await api(path(`/repair-checks/${encodeURIComponent(check.attempt_id)}/corrections`), pending);
+          showCheck(result, host); status.textContent = "Your correction is saved alongside the original feedback.";
+        } catch (error) {
+          status.textContent = error.message || "Could not save your correction. Please retry.";
+        } finally { busy = submit.disabled = false; }
+      });
       return;
     }
     if (check.status !== "ready" || !check.question) return;

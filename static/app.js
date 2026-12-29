@@ -712,6 +712,7 @@ function renderQuickReview(host, result) {
 }
 function showQuickResults(result) {
   renderQuickReview($("quick-result-body"), result);
+  appendLessonCheck($("quick-result-body"));
   show("quick-results");
   if (session) materialsUI?.excerpts($("quick-excerpts"), {
     topic: session.curriculum?.topic || session.topic, subject: session.subject, level: session.level
@@ -754,6 +755,17 @@ function section(title, intro) {
   s.append(el("h2", "", title));
   if (intro) s.append(el("p", "small", intro));
   return s;
+}
+function appendLessonCheck(host) {
+  if (!session?.curriculum?.topic) return;
+  const selection = { topic: session.curriculum.topic, subject: session.subject, level: session.level };
+  const card = section("Check your own understanding",
+    "Try an independent question set on this topic. Your answers are marked separately from the bot.");
+  const open = el("button", "secondary", "Open independent check");
+  open.type = "button";
+  open.addEventListener("click", () => { openTopic(selection); focusOutcomeCheck(); });
+  card.append(open);
+  host.append(card);
 }
 function showResults(r) {
   stopClock();
@@ -840,6 +852,7 @@ function showResults(r) {
     }
     body.append(s);
   }
+  appendLessonCheck(body);
   show("results");
   placeBrain();
 }
