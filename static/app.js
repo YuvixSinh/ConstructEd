@@ -5,6 +5,7 @@ import { setupTopicSearch } from "./topic-search.js";
 import { setupNotesSidebar } from "./notes-sidebar.js";
 import { buildNotesHash, parseNotesHash } from "./notes-route.js";
 import { renderNotesView } from "./notes-view.js";
+import { createTurnDraft, randomTurnId } from "./turn-draft.js";
 import { setupWelcome } from "./welcome.js";
 import { setupReview } from "./review.js";
 import { setupMaterials } from "./materials.js";
@@ -29,6 +30,7 @@ import("./brain.js").then((m) => { brain = m.createBrain(); brainUnavailable = !
   else $("brain-hero-caption").textContent = "Illustrative preview · 3D unavailable";
 });
 const drawings = {}; // message id -> picture, kept in this browser tab only
+const turnDraft = createTurnDraft(randomTurnId);
 let session = null, busy = false, run = 0;
 let clockOffset = 0, clockInterval = null, warned = false, expiredAnnounced = false;
 let savedBrainsRun = 0;
@@ -253,7 +255,7 @@ function showHistoryBrain() {
   if (!historySnapshot) return;
   const graph = graphForTopic(historySnapshot.curriculum?.topic || historySnapshot.topic, historySnapshot.subject, historySnapshot.level);
   if (graph) {
-    brain?.showGraph($("brain-history"), graph);
+    renderBrain("showGraph", $("brain-history"), graph);
     $("history-caption").textContent = `Current topic brain for ${historySnapshot.bot_name}: ${brainCaption(graph)}. The teaching record below is read-only.`;
   } else $("history-caption").textContent = "Stored graph unavailable. The teaching record below is read-only.";
 }
@@ -335,13 +337,25 @@ function updateNames() {
   });
   $("chat-panel").setAttribute("aria-label", "Chat with " + botName());
 }
+function renderBrain(method, host, value) {
+  if (!brain) return false;
+  try { brain[method](host, value); return true; }
+  catch (error) {
+    console.warn("3D brain rendering is unavailable.", error);
+    brain = null; brainUnavailable = true;
+    document.body.classList.add("no-brain");
+    host.querySelectorAll("canvas").forEach((canvas) => canvas.remove());
+    host.classList.remove("has-brain");
+    return false;
+  }
+}
 function showHeroBrain() {
   if (!brain) return;
   const host = $("brain-hero");
   const graph = profileGraph;
-  if (graph) brain.showGraph(host, graph);
-  else brain.show(host, [1, 2, 3, 4, 5].map((n) => ({ id: "b" + n, kind: "idea" })));
-  host.classList.add("has-brain");
+  const shown = graph ? renderBrain("showGraph", host, graph)
+    : renderBrain("show", host, [1, 2, 3, 4, 5].map((n) => ({ id: "b" + n, kind: "idea" })));
+  if (shown) host.classList.add("has-brain");
 }
 function lessonOptions() {
   return { profile_id: profileId, subject: $("subject").value, level: $("level").value,
@@ -512,7 +526,7 @@ function placeBrain() {
   const words = graph ? brainCaption(graph) : "Stored graph loading or unavailable";
   $("brain-text").textContent = words;
   $("brain-caption").textContent = `${botName()}'s topic brain: ${words.toLowerCase()}. Connections show links between taught ideas.`;
-  if (graph) brain?.showGraph(host, graph);
+  if (graph) renderBrain("showGraph", host, graph);
 }
 
 // ---------- teach ----------
@@ -587,8 +601,10 @@ async function send(text, picture, after) {
   $("log").scrollTop = $("log").scrollHeight;
   $("mood").textContent = "is thinking";
   tab("chat");
+  const turnId = turnDraft.idFor(waitingFor, text, picture || null);
   try {
-    const next = await api(`/sessions/${waitingFor}/messages`, { text, drawing_png: picture || null });
+    const next = await api(`/sessions/${waitingFor}/messages`, { text, drawing_png: picture || null, turn_id: turnId });
+    turnDraft.complete(turnId);
     if (mine !== run) return;
     acceptSession(next);
     if (picture) drawings[session.messages.at(-2).id] = picture;
@@ -959,7 +975,8 @@ async function initialise() {
     show("start");
     syncNotesRoute();
     await resume();
-  } catch {
+  } catch (error) {
+    console.error("Could not initialise the learner profile.", error);
     profileLoad = null;
     welcome.failed();
     show("welcome");
