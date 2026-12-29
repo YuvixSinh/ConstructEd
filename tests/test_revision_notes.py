@@ -1,6 +1,10 @@
 """Revision notes are generated only from a profile's active taught ideas."""
 from uuid import uuid4
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from threading import Event
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app import main, memory
@@ -118,3 +122,87 @@ def test_doubted_ideas_are_qualified_and_diagrams_use_only_active_ideas(monkeypa
         memory.remember(lesson)
         model.payload["diagram"]["nodes"][0]["belief_ids"] = ["b4"]
         assert post(client, profile).status_code == 502
+
+
+def test_same_topic_revisions_are_cached_per_profile(monkeypatch):
+    first, second = str(uuid4()), str(uuid4())
+    saved_lesson(first)
+    other_lesson = saved_lesson(second)
+    other_lesson.notebook[0].text = "A denominator tells us how many equal parts there are."
+    memory.remember(other_lesson)
+    model = RevisionModel()
+    monkeypatch.setattr(main, "llm", model)
+    with TestClient(main.app) as client:
+        assert post(client, first).json()["cached"] is False
+        assert post(client, second).json()["cached"] is False
+        assert post(client, first).json()["cached"] is True
+        assert len(model.calls) == 2
+        assert "A denominator tells us" not in model.calls[0][1]
+        assert "A denominator tells us" in model.calls[1][1]
+
+
+@pytest.mark.parametrize("target", ["missing", "n1"])
+def test_invalid_diagram_edges_are_not_published(monkeypatch, target):
+    profile = str(uuid4())
+    saved_lesson(profile)
+    model = RevisionModel()
+    model.payload["diagram"]["edges"] = [{"source": "n1", "target": target, "label": "relates to"}]
+    monkeypatch.setattr(main, "llm", model)
+    with TestClient(main.app) as client:
+        assert post(client, profile).status_code == 502
+        model.payload = revision_payload()
+        assert post(client, profile).json()["cached"] is False
+        assert len(model.calls) == 2
+
+
+def test_changed_notebook_during_generation_is_not_cached(monkeypatch):
+    profile = str(uuid4())
+    lesson = saved_lesson(profile)
+
+    class ChangingModel(RevisionModel):
+        def call(self, *args, **kwargs):
+            output = super().call(*args, **kwargs)
+            if len(self.calls) == 1:
+                lesson.notebook[0].text += " The denominator counts them."
+                memory.remember(lesson)
+            return output
+
+    model = ChangingModel()
+    monkeypatch.setattr(main, "llm", model)
+    with TestClient(main.app) as client:
+        assert post(client, profile).status_code == 409
+        response = post(client, profile)
+        assert response.status_code == 200 and response.json()["cached"] is False
+        assert len(model.calls) == 2
+
+
+def test_reset_clears_cached_notes_and_rejects_in_flight_generation(monkeypatch):
+    profile = str(uuid4())
+    lesson = saved_lesson(profile)
+    model = RevisionModel()
+    monkeypatch.setattr(main, "llm", model)
+    with TestClient(main.app) as client:
+        assert post(client, profile).status_code == 200
+        lesson.notebook[0].text += " An additional example."
+        memory.remember(lesson)
+        started, release = Event(), Event()
+
+        class BlockingModel(RevisionModel):
+            def call(self, *args, **kwargs):
+                output = super().call(*args, **kwargs)
+                started.set()
+                assert release.wait(5)
+                return output
+
+        monkeypatch.setattr(main, "llm", BlockingModel())
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(post, client, profile)
+            try:
+                assert started.wait(5)
+                assert client.post(f"/api/profiles/{profile}/bot/reset", json={}).status_code == 200
+            finally:
+                release.set()
+            assert pending.result(timeout=5).status_code == 409
+        assert post(client, profile).json()["status"] == "empty"
+    with closing(memory.connect()) as db:
+        assert db.execute("SELECT COUNT(*) FROM revision_notes").fetchone()[0] == 0
