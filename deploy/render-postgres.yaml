@@ -1,0 +1,32 @@
+# Optional paid PostgreSQL deployment. Review current pricing before applying.
+# Select this file as the Blueprint path in Render. No resources are created by
+# committing this file alone.
+services:
+  - type: web
+    name: getit-postgres
+    runtime: python
+    region: frankfurt
+    plan: 1c-2g
+    buildCommand: pip install -r requirements-postgres.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 2
+    healthCheckPath: /api/ready
+    envVars:
+      - key: LEARNER_DATABASE_URL
+        fromDatabase:
+          name: getit-learner-db
+          property: connectionString
+      - key: LEARNER_DB_POOL_SIZE
+        value: "4"
+      - key: LESSON_GUARD_CONNECTIONS
+        value: "8"
+      - key: CURRICULUM_DB
+        value: /tmp/getit-curriculum.sqlite3
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: LIVE_BUDGET_USD
+        value: "2.50"
+databases:
+  - name: getit-learner-db
+    region: frankfurt
+    plan: 0.5c-1g
+    postgresMajorVersion: "17"

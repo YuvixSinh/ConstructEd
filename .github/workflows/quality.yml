@@ -28,7 +28,18 @@ jobs:
         with:
           node-version: "22"
       - run: python -m pip install -r requirements-ui.txt -r requirements-postgres.txt
+      - name: Install PostgreSQL 17 client tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
       - run: python -m pytest -q
+        env:
+          TEST_POSTGRES_DSN: postgresql://postgres:test@127.0.0.1:5432/postgres
+          PG_BIN: /usr/lib/postgresql/17/bin
+      - name: Exercise lessons across PostgreSQL workers
+        run: python -m tools.benchmark_http --postgres --workers 2 --profiles 6 --reads 1 --concurrency 3
         env:
           TEST_POSTGRES_DSN: postgresql://postgres:test@127.0.0.1:5432/postgres
       - run: node --test tests/*.test.mjs
