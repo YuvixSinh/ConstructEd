@@ -110,7 +110,7 @@ def export(profile_id: str) -> dict:
         for table, fields in (("note_annotations", ()), ("annotation_topics", ()), ("topic_links", ()),
                               ("topic_link_topics", ()), ("study_plan_settings", ()), ("study_plan_focus", ()),
                               ("authored_practice_attempts", ("answers", "result")), ("pilot_checkout_offers", ()),
-                              ("belief_repair_checks", ("question", "feedback")),
+                              ("belief_repair_checks", ("question", "feedback")), ("belief_repair_followups", ()),
                               ("fraction_diagnostics", ("first_question", "plan", "feedback")),
                               ("fraction_diagnostic_assistance", ("question", "result")),
                                ("outcome_studies", ("form_order",)), ("outcome_submissions", ("answers",)),
@@ -145,7 +145,7 @@ def _delete_memory(profile_id: str) -> None:
                           "revision_drafts", "topic_terms", "terms", "edges", "nodes", "topics", "pilot_feedback"):
                 db.execute(f"DELETE FROM {table} WHERE bot_id=?", (bot,))
         for table in ("note_annotations", "annotation_topics", "topic_links", "topic_link_topics",
-                       "study_plan_settings", "study_plan_focus", "authored_practice_attempts", "pilot_checkout_offers", "belief_repair_checks",
+                       "study_plan_settings", "study_plan_focus", "authored_practice_attempts", "pilot_checkout_offers", "belief_repair_checks", "belief_repair_followups",
                        "fraction_diagnostics", "fraction_diagnostic_assistance",
                        "outcome_studies", "outcome_submissions", "pilot_trial_sessions"):
             db.execute(f"DELETE FROM {table} WHERE profile_id=?", (profile_id,))

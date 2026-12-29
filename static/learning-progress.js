@@ -9,7 +9,7 @@ export function outcomeScoreLines(scores = {}) {
 }
 
 // Read-only progress overview. All actions open existing study flows.
-export function setupLearningProgress({ api, profileId, container, openReview, openTopic, openPractice,
+export function setupLearningProgress({ api, profileId, container, openReview, openTopic, openPractice, openBelief,
   subjectName = (x) => x, levelName = (x) => x }) {
   const host = typeof container === "string" ? document.getElementById(container) : container;
   if (!host) throw new Error("A progress container is required.");
@@ -75,6 +75,18 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
     }
     body.append(node("h2", "Progress summary"), stats,
       node("p", "Taught-note practice can contain mistakes from the notes. Worked practice uses original questions. Reviews are self-rated. Bot checks measure the bot’s answers.", "small"));
+    if (data.belief_followups?.length && openBelief) {
+      const section = node("section", undefined, "revision-section"), list = node("ul");
+      section.append(node("h2", "Focused follow-ups due"),
+        node("p", "Revisit a previously checked idea with a fresh question. Feedback remains separate from your bot's score.", "small"));
+      for (const item of data.belief_followups) {
+        const row = node("li");
+        row.append(node("strong", item.topic), node("p", `${subjectName(item.subject)} · ${levelName(item.level)}`, "small"),
+          button("Open idea follow-up", () => openBelief(item)));
+        list.append(row);
+      }
+      section.append(list); body.append(section);
+    }
     if (data.outcome_checks?.length) {
       const section = node("section", undefined, "revision-section");
       section.append(node("h2", "Independent learning checks"));

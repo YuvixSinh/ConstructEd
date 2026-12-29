@@ -9,7 +9,7 @@ export function displayDay(value, locale) {
   return new Date(year, month - 1, day).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
 }
 
-export function setupStudyPlan({ api, profileId, show, goHome, openTopic, openReview, openOutcome, subjectName, levelName }) {
+export function setupStudyPlan({ api, profileId, show, goHome, openTopic, openReview, openOutcome, openBelief, subjectName, levelName }) {
   const $ = (id) => document.getElementById(id);
   const base = `/profiles/${encodeURIComponent(profileId)}/bot/study-plan`;
   const form = $("plan-form"), exam = $("plan-exam-date"), minutes = $("plan-minutes");
@@ -43,11 +43,13 @@ export function setupStudyPlan({ api, profileId, show, goHome, openTopic, openRe
         const row = node("div", undefined, "plan-item");
         const text = node("div", undefined, "plan-item-copy");
         const reason = { overdue: "Overdue", due: "Due today", upcoming: "Upcoming review" }[item.reason] || "Review";
-        const activity = item.kind === "outcome" ? "Independent follow-up · " : "";
+        const activity = item.kind === "outcome" ? "Independent follow-up · " : item.kind === "belief" ? "Focused follow-up · " : "";
         text.append(node("strong", item.topic), node("p", `${activity}${subjectName(item.subject)} · ${levelName(item.level)} · ${item.minutes} min · ${reason}`, "small"));
         const actions = node("div", undefined, "plan-actions");
         if (item.kind === "outcome") {
           actions.append(button("Open follow-up", () => openOutcome(item)), button("Notes", () => openTopic(item), "link"));
+        } else if (item.kind === "belief") {
+          actions.append(button("Open idea follow-up", () => openBelief(item)), button("Notes", () => openTopic(item), "link"));
         } else {
           actions.append(button("Review", () => openReview(item.topic_key, open)), button("Notes", () => openTopic(item), "link"));
         }

@@ -67,6 +67,8 @@ def schedule(settings: PlanSettings | None, today: date, rows: list[dict]) -> di
         item = {key: row[key] for key in ("topic_key", "topic", "subject", "level", "due_at")}
         if row.get("kind") == "outcome":
             item.update(kind="outcome", topic_id=row["topic_id"])
+        elif row.get("kind") == "belief":
+            item.update(kind="belief", belief_id=row["belief_id"], attempt_id=row["attempt_id"])
         item.update(minutes=minutes, reason=reason)
         days.setdefault(day, []).append(item)
         used[day] = used.get(day, 0) + minutes
@@ -75,7 +77,7 @@ def schedule(settings: PlanSettings | None, today: date, rows: list[dict]) -> di
 
 
 def _read(profile_id: str, today: date) -> dict:
-    from . import memory, outcome_bank, outcome_checks
+    from . import belief_evidence, memory, outcome_bank, outcome_checks
 
     with closing(memory.connect()) as db:
         saved = db.execute("""SELECT s.exam_date, s.daily_minutes, f.subject FROM study_plan_settings s
@@ -110,6 +112,8 @@ def _read(profile_id: str, today: date) -> dict:
                                **{key: scope[key] for key in ("topic", "subject", "level")},
                                "due_at": check["immediate_at"] + outcome_checks.DELAY_SECONDS,
                                "minutes": 5 if count <= 3 else 10, "lapses": 0})
+        for followup in belief_evidence.scheduled_followups(db, profile_id, cutoff - 0.001, settings.subject, limit=1000):
+            activities.append({**followup, "kind": "belief", "minutes": 5, "lapses": 0})
     return schedule(settings, today, activities)
 
 

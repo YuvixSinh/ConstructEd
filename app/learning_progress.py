@@ -33,6 +33,24 @@ def _identity(key: str, metadata: dict) -> dict:
     return {"topic_key": key, "topic": topic, "subject": subject, "level": level}
 
 
+def _latest_selected(db, table, owner, owner_id, stamp, keys):
+    """Read the latest attempt and count for each selected topic using its index.
+
+    The table and column names come from fixed call sites. A small key list
+    avoids ranking every historical attempt with a window function.
+    """
+    if not keys:
+        return []
+    values = ",".join("(?)" for _ in keys)
+    columns = {"topic_practice_attempts": "a.topic_key, a.score, a.total, a.completed_at",
+               "review_attempts": "a.topic_key, a.rating, a.reviewed_at"}[table]
+    return db.execute(f"""WITH selected(topic_key) AS (VALUES {values})
+        SELECT {columns}, (SELECT COUNT(*) FROM {table} n WHERE n.{owner}=? AND n.topic_key=k.topic_key) AS attempts
+        FROM selected k JOIN {table} a ON a.id=(SELECT l.id FROM {table} l
+            WHERE l.{owner}=? AND l.topic_key=k.topic_key ORDER BY l.{stamp} DESC, l.id DESC LIMIT 1)
+        """, (*keys, owner_id, owner_id)).fetchall()
+
+
 def overview(profile_id: str, limit: int = 20, recent: int = 10, now: float | None = None) -> dict:
     """Build an overview without loading notebook text or calling a model.
 
@@ -40,7 +58,7 @@ def overview(profile_id: str, limit: int = 20, recent: int = 10, now: float | No
     learner self-assessments, practice marks are answers to generated questions
     on taught notes, and bot marks are the bot's completed knowledge checks.
     """
-    from . import authored_practice, brains, memory, outcome_checks, progress
+    from . import authored_practice, belief_evidence, brains, memory, outcome_checks, progress
 
     limit, recent = max(1, min(50, limit)), max(1, min(30, recent))
     now = time.time() if now is None else now
@@ -55,6 +73,7 @@ def overview(profile_id: str, limit: int = 20, recent: int = 10, now: float | No
                    "worked_practice_attempts": 0, "worked_practice_topics": 0,
                    "bot_assessed_topics": score_summary["topics"], "bot_points": score_summary["points"]}
         outcome_page = outcome_checks.page_summaries(db, profile_id, now, limit=20)
+        belief_followups = belief_evidence.scheduled_followups(db, profile_id, now, limit=20)
         candidates: dict[str, float] = {}
         events = []
         worked, worked_metadata = {}, {}
@@ -72,12 +91,14 @@ def overview(profile_id: str, limit: int = 20, recent: int = 10, now: float | No
             worked_metadata[key] = {"topic_key": key, "topic": name, "subject": subject, "level": level}
             return key
 
-        for row in db.execute("""SELECT topic_id, score, total, completed_at, attempts FROM (
-            SELECT topic_id, score, total, completed_at,
-                COUNT(*) OVER (PARTITION BY topic_id) AS attempts,
-                ROW_NUMBER() OVER (PARTITION BY topic_id ORDER BY completed_at DESC, attempt_id DESC) AS rn
-            FROM authored_practice_attempts WHERE profile_id=?
-            ) ranked WHERE rn=1 ORDER BY completed_at DESC, topic_id LIMIT ?""", (profile_id, limit + 1)):
+        for row in db.execute("""WITH counts AS (
+            SELECT topic_id, COUNT(*) AS attempts FROM authored_practice_attempts
+            WHERE profile_id=? GROUP BY topic_id)
+            SELECT a.topic_id, a.score, a.total, a.completed_at, c.attempts FROM counts c
+            CROSS JOIN authored_practice_attempts a WHERE a.profile_id=? AND a.attempt_id=(
+                SELECT l.attempt_id FROM authored_practice_attempts l WHERE l.profile_id=? AND l.topic_id=c.topic_id
+                ORDER BY l.completed_at DESC, l.attempt_id DESC LIMIT 1)
+            ORDER BY a.completed_at DESC, c.topic_id LIMIT ?""", (profile_id, profile_id, profile_id, limit + 1)):
             key = worked_key(row["topic_id"])
             if key:
                 worked[key] = {"attempts": row["attempts"], "latest": {
@@ -141,12 +162,14 @@ def overview(profile_id: str, limit: int = 20, recent: int = 10, now: float | No
                 missing_worked[ident] = key
         if missing_worked:
             slots = ",".join("?" for _ in missing_worked)
-            for row in db.execute(f"""SELECT topic_id, score, total, completed_at, attempts FROM (
-                SELECT topic_id, score, total, completed_at,
-                    COUNT(*) OVER (PARTITION BY topic_id) AS attempts,
-                    ROW_NUMBER() OVER (PARTITION BY topic_id ORDER BY completed_at DESC, attempt_id DESC) AS rn
-                FROM authored_practice_attempts WHERE profile_id=? AND topic_id IN ({slots})
-                ) ranked WHERE rn=1""", (profile_id, *missing_worked)):
+            for row in db.execute(f"""WITH counts AS (
+                SELECT topic_id, COUNT(*) AS attempts FROM authored_practice_attempts
+                WHERE profile_id=? AND topic_id IN ({slots}) GROUP BY topic_id)
+                SELECT a.topic_id, a.score, a.total, a.completed_at, c.attempts FROM counts c
+                CROSS JOIN authored_practice_attempts a WHERE a.profile_id=? AND a.attempt_id=(
+                    SELECT l.attempt_id FROM authored_practice_attempts l WHERE l.profile_id=? AND l.topic_id=c.topic_id
+                    ORDER BY l.completed_at DESC, l.attempt_id DESC LIMIT 1)""",
+                                  (profile_id, *missing_worked, profile_id, profile_id)):
                 worked[missing_worked[row["topic_id"]]] = {"attempts": row["attempts"], "latest": {
                     "score": row["score"], "total": row["total"], "completed_at": row["completed_at"]}}
         events.sort(key=lambda event: (-event["at"], event["kind"], event["topic_key"]))
@@ -165,18 +188,10 @@ def overview(profile_id: str, limit: int = 20, recent: int = 10, now: float | No
                     WHERE bot_id=? AND topic_key IN ({slots})""", (bot_id, *keys)):
                     metadata[row["topic_key"]] = dict(row)
                     taught_at[row["topic_key"]] = row["updated_at"]
-                for row in db.execute(f"""SELECT topic_key, score, total, completed_at, attempts FROM (
-                    SELECT topic_key, score, total, completed_at, COUNT(*) OVER (PARTITION BY topic_key) AS attempts,
-                        ROW_NUMBER() OVER (PARTITION BY topic_key ORDER BY completed_at DESC, id DESC) AS rn
-                    FROM topic_practice_attempts WHERE bot_id=? AND topic_key IN ({slots})
-                    ) ranked WHERE rn=1""", (bot_id, *keys)):
+                for row in _latest_selected(db, "topic_practice_attempts", "bot_id", bot_id, "completed_at", keys):
                     practice[row["topic_key"]] = {"attempts": row["attempts"], "latest": {
                         "score": row["score"], "total": row["total"], "completed_at": row["completed_at"]}}
-                for row in db.execute(f"""SELECT topic_key, rating, reviewed_at, attempts FROM (
-                    SELECT topic_key, rating, reviewed_at, COUNT(*) OVER (PARTITION BY topic_key) AS attempts,
-                        ROW_NUMBER() OVER (PARTITION BY topic_key ORDER BY reviewed_at DESC, id DESC) AS rn
-                    FROM review_attempts WHERE bot_id=? AND topic_key IN ({slots})
-                    ) ranked WHERE rn=1""", (bot_id, *keys)):
+                for row in _latest_selected(db, "review_attempts", "bot_id", bot_id, "reviewed_at", keys):
                     reviews[row["topic_key"]] = {"attempts": row["attempts"], "last_rating": row["rating"],
                                                  "reviewed_at": row["reviewed_at"]}
                 for row in db.execute(f"""SELECT topic_key, due_at FROM review_schedule
@@ -193,6 +208,7 @@ def overview(profile_id: str, limit: int = 20, recent: int = 10, now: float | No
         for event in events:
             event.update(_identity(event["topic_key"], metadata))
         return {"summary": summary, "topics": topics, "activity": events, "next_review": next_review,
+                "belief_followups": belief_followups,
                 "outcome_checks": outcome_page["checks"], "outcome_next_cursor": outcome_page["next_cursor"],
                 "has_more": len(candidates) > limit}
 

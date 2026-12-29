@@ -24,7 +24,8 @@ def main():
     args = parser.parse_args()
     from playwright.sync_api import expect, sync_playwright
     from tests.ui_preview import app
-    from app import main as app_main, teaching_help
+    from app import belief_evidence, main as app_main, memory, teaching_help
+    from contextlib import closing
 
     # Keep the shared preview model unchanged. Help has its own response schema.
     help_calls = []
@@ -32,6 +33,10 @@ def main():
 
     def preview_with_help(role, instructions, content, schema, *args, **kwargs):
         if role == "belief_repair":
+            if "delayed independent follow-up" in content:
+                return schema(prompt="What does the denominator tell you in 5/12?",
+                              expected_answer="The whole is divided into twelve equal parts.",
+                              criteria=["Identifies twelve parts", "States that the parts are equal"])
             return schema(prompt="What does the denominator tell you in 3/8?",
                           expected_answer="The whole is divided into eight equal parts.",
                           criteria=["Identifies eight parts", "States that the parts are equal"])
@@ -286,6 +291,18 @@ def main():
             belief.get_by_label("How should this interpretation be corrected?").fill("I meant eight equal parts in the whole.")
             belief.get_by_role("button", name="Save your correction").click()
             belief.get_by_text("Your correction · I meant eight equal parts in the whole.").wait_for()
+            profile = page.evaluate("localStorage.getItem('gotit-profile')")
+            with closing(memory.connect()) as db, db:
+                db.execute("UPDATE belief_repair_checks SET answered_at=? WHERE profile_id=? AND status='answered'",
+                           (time.time() - belief_evidence.FOLLOWUP_DELAY - 1, profile))
+            page.locator("#notes-back").click()
+            page.locator("#progress-open").click()
+            page.get_by_role("button", name="Open idea follow-up").click()
+            belief = page.locator(".source-notes .note-card").filter(has_text="A denominator names equal parts.").first
+            belief.get_by_role("button", name="Create delayed follow-up").click()
+            belief.get_by_label("What does the denominator tell you in 5/12?").fill("Eight equal parts")
+            belief.get_by_role("button", name="Send answer for feedback").click()
+            belief.get_by_text("Delayed follow-up of an earlier check.").wait_for()
             practice = page.locator(".topic-practice")
             practice.get_by_text("Open topic practice").click()
             consent = practice.locator(".topic-practice-consent input")

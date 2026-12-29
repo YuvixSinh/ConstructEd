@@ -17,6 +17,7 @@ from .models import Level, Subject
 
 router = APIRouter()
 LEASE_SECONDS = 180
+FOLLOWUP_DELAY = 7 * 86400
 Text = Annotated[str, Field(min_length=1, max_length=600)]
 
 
@@ -31,6 +32,12 @@ def initialize(db) -> None:
         );
         CREATE INDEX IF NOT EXISTS belief_repair_history ON belief_repair_checks
             (profile_id, topic_key, belief_id, created_at DESC, attempt_id DESC);
+        CREATE TABLE IF NOT EXISTS belief_repair_followups (
+            profile_id TEXT NOT NULL, parent_id TEXT NOT NULL, child_id TEXT NOT NULL,
+            PRIMARY KEY(profile_id, parent_id), UNIQUE(profile_id, child_id)
+        );
+        CREATE INDEX IF NOT EXISTS belief_repair_due ON belief_repair_checks(profile_id, status, answered_at);
+        CREATE INDEX IF NOT EXISTS belief_node_lookup ON nodes(bot_id, topic_key, belief_id);
     """)
 
 
@@ -127,6 +134,7 @@ class RepairRequest(BaseModel):
     attempt_id: UUID
     fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
     consent: StrictBool
+    followup_of: UUID | None = None
 
 
 class RepairQuestion(BaseModel):
@@ -180,21 +188,88 @@ the feedback and suggest a focused next step. Do not diagnose a
 misconception or claim mastery from one answer. Return the requested structure."""
 
 
-def _public(row):
+def _public(row, db=None):
     question = json.loads(row["question"]) if row["question"] else None
     status = row["status"]
     if status in ("generating", "marking") and (row["lease_until"] or 0) <= time.time():
         status = "expired" if status == "generating" else "ready"
-    return {"attempt_id": row["attempt_id"], "fingerprint": row["fingerprint"], "belief_text": row["belief_text"],
+    result = {"attempt_id": row["attempt_id"], "fingerprint": row["fingerprint"], "belief_text": row["belief_text"],
             "status": status, "created_at": row["created_at"], "answered_at": row["answered_at"],
             "question": {"prompt": question["prompt"]} if question else None, "answer": row["answer"] if status == "answered" else None,
             "feedback": json.loads(row["feedback"]) if row["feedback"] else None,
             "expected_answer": question["expected_answer"] if question and row["status"] == "answered" else None}
+    if db is not None:
+        link = db.execute("""SELECT parent_id, child_id FROM belief_repair_followups
+            WHERE profile_id=? AND (parent_id=? OR child_id=?)""", (row["profile_id"], row["attempt_id"], row["attempt_id"])).fetchone()
+        parent = link["parent_id"] if link and link["child_id"] == row["attempt_id"] else None
+        child = link["child_id"] if link and link["parent_id"] == row["attempt_id"] else None
+        result.update(followup_of=parent, followup_id=child,
+                      followup_due_at=row["answered_at"] + FOLLOWUP_DELAY if status == "answered" and not parent else None)
+    return result
 
 
 def _row(db, profile_id, attempt_id):
     return db.execute("SELECT * FROM belief_repair_checks WHERE profile_id=? AND attempt_id=?",
                       (profile_id, str(attempt_id))).fetchone()
+
+
+def scheduled_followups(db, profile_id, cutoff, subject=None, limit=20):
+    """Find the latest unfinished follow-up per still-current taught idea.
+
+    Compare saved text with the current graph before offering a follow-up.
+    The exact belief fingerprint is checked again when the learner starts it.
+    """
+    focus = " AND t.subject=?" if subject else ""
+    args = [profile_id, cutoff - FOLLOWUP_DELAY]
+    if subject:
+        args.append(subject)
+    args.append(limit)
+    rows = db.execute("""SELECT c.attempt_id, c.belief_id, c.fingerprint, c.answered_at, c.topic_key,
+        t.topic, t.subject, t.level FROM belief_repair_checks c
+        JOIN bots b ON b.profile_id=c.profile_id
+        JOIN topics t ON t.bot_id=b.bot_id AND t.topic_key=c.topic_key
+        JOIN nodes n ON n.bot_id=b.bot_id AND n.topic_key=c.topic_key AND n.belief_id=c.belief_id
+        WHERE c.profile_id=? AND c.status='answered' AND c.answered_at<=?
+        AND n.status<>'replaced' AND n.text=c.belief_text
+        AND NOT EXISTS (SELECT 1 FROM belief_repair_followups f
+            WHERE f.profile_id=c.profile_id AND f.child_id=c.attempt_id)
+        AND NOT EXISTS (SELECT 1 FROM belief_repair_followups f JOIN belief_repair_checks child
+            ON child.profile_id=f.profile_id AND child.attempt_id=f.child_id
+            WHERE f.profile_id=c.profile_id AND f.parent_id=c.attempt_id AND child.status='answered')
+        AND NOT EXISTS (SELECT 1 FROM belief_repair_checks newer
+            WHERE newer.profile_id=c.profile_id AND newer.topic_key=c.topic_key AND newer.belief_id=c.belief_id
+            AND newer.status='answered' AND (newer.created_at>c.created_at OR
+                (newer.created_at=c.created_at AND newer.attempt_id>c.attempt_id))
+            AND NOT EXISTS (SELECT 1 FROM belief_repair_followups f
+                WHERE f.profile_id=newer.profile_id AND f.child_id=newer.attempt_id))""" + focus +
+        " ORDER BY c.answered_at, c.attempt_id LIMIT ?", args).fetchall()
+    if not rows:
+        return []
+    # A teaching event can change a belief's history without changing its text.
+    # Verify fingerprints in batches so those stale reminders are not offered.
+    from . import storage
+    from .models import Belief
+    keys = sorted({row["topic_key"] for row in rows})
+    current = {}
+    for offset in range(0, len(keys), 200):
+        batch = keys[offset:offset + 200]
+        slots = ",".join("?" for _ in batch)
+        snapshots = db.execute(f"""SELECT t.topic_key, t.snapshot FROM topics t JOIN bots b ON b.bot_id=t.bot_id
+            WHERE b.profile_id=? AND t.topic_key IN ({slots})""", (profile_id, *batch))
+        for snapshot in snapshots:
+            for item in json.loads(storage.unpack_json(snapshot["snapshot"]))["notebook"]:
+                belief = Belief.model_validate(item)
+                if belief.origin == "taught" and belief.status != "replaced":
+                    current[(snapshot["topic_key"], belief.id)] = fingerprint(belief)
+    result = []
+    for row in rows:
+        if current.get((row["topic_key"], row["belief_id"])) != row["fingerprint"]:
+            continue
+        item = dict(row)
+        item.pop("fingerprint")
+        item["due_at"] = row["answered_at"] + FOLLOWUP_DELAY
+        result.append(item)
+    return result
 
 
 def _current(db, profile_id, key, belief_id, digest):
@@ -212,7 +287,20 @@ def repair_history(profile_id: str, belief_id: str, topic: str = Query(min_lengt
     with closing(memory.connect()) as db:
         rows = db.execute("""SELECT * FROM belief_repair_checks WHERE profile_id=? AND topic_key=?
             AND belief_id=? ORDER BY created_at DESC, attempt_id DESC LIMIT 20""", (profile_id, key, belief_id))
-        return {"attempts": [_public(r) for r in rows]}
+        attempts = [_public(r) for r in rows]
+        links = db.execute("""SELECT f.parent_id, f.child_id FROM belief_repair_followups f
+            JOIN belief_repair_checks c ON c.profile_id=f.profile_id AND c.attempt_id=f.child_id
+            WHERE c.profile_id=? AND c.topic_key=? AND c.belief_id=?
+            ORDER BY c.created_at DESC LIMIT 20""", (profile_id, key, belief_id)).fetchall()
+        parents = {r["parent_id"]: r["child_id"] for r in links}
+        children = {r["child_id"]: r["parent_id"] for r in links}
+        for attempt in attempts:
+            ident = attempt["attempt_id"]
+            attempt["followup_of"] = children.get(ident)
+            attempt["followup_id"] = parents.get(ident)
+            attempt["followup_due_at"] = (attempt["answered_at"] + FOLLOWUP_DELAY
+                if attempt["status"] == "answered" and ident not in children else None)
+        return {"attempts": attempts}
 
 
 @router.post("/api/profiles/{profile_id}/bot/belief-evidence/{belief_id}/repair-checks")
@@ -233,19 +321,36 @@ def create_repair(profile_id: str, belief_id: str, body: RepairRequest,
         if old:
             if (old["topic_key"], old["belief_id"], old["fingerprint"]) != (key, belief_id, body.fingerprint):
                 raise HTTPException(409, "This attempt ID belongs to a different idea.")
+            link = db.execute("SELECT parent_id FROM belief_repair_followups WHERE profile_id=? AND child_id=?",
+                              (profile_id, attempt)).fetchone()
+            if (link["parent_id"] if link else None) != (str(body.followup_of) if body.followup_of else None):
+                raise HTTPException(409, "This attempt ID has a different follow-up link.")
             if old["status"] != "generating" or (old["lease_until"] or 0) > now:
-                return JSONResponse(_public(old), status_code=202 if old["status"] == "generating" else 200)
+                return JSONResponse(_public(old, db), status_code=202 if old["status"] == "generating" else 200)
+            db.execute("DELETE FROM belief_repair_followups WHERE profile_id=? AND child_id=?", (profile_id, attempt))
             db.execute("DELETE FROM belief_repair_checks WHERE profile_id=? AND attempt_id=?", (profile_id, attempt))
         belief = _current(db, profile_id, key, belief_id, body.fingerprint)
+        if body.followup_of:
+            parent = _row(db, profile_id, body.followup_of)
+            if not parent or (parent["topic_key"], parent["belief_id"], parent["fingerprint"]) != (key, belief_id, body.fingerprint):
+                raise HTTPException(404, "The original check for this idea was not found.")
+            if parent["status"] != "answered" or now < (parent["answered_at"] or now) + FOLLOWUP_DELAY:
+                raise HTTPException(409, "This follow-up is not due yet.")
+            if db.execute("SELECT 1 FROM belief_repair_followups WHERE profile_id=? AND (parent_id=? OR child_id=?)",
+                          (profile_id, str(body.followup_of), str(body.followup_of))).fetchone():
+                raise HTTPException(409, "This check already has a follow-up or is itself a follow-up.")
         if len(belief.text) > 4000:
             raise HTTPException(422, "This idea is too long for a focused check.")
         db.execute("""INSERT INTO belief_repair_checks
             (profile_id, attempt_id, topic_key, belief_id, fingerprint, belief_text, status, token, lease_until, created_at)
             VALUES (?, ?, ?, ?, ?, ?, 'generating', ?, ?, ?)""",
                    (profile_id, attempt, key, belief_id, body.fingerprint, belief.text, token, now + LEASE_SECONDS, now))
+        if body.followup_of:
+            db.execute("INSERT INTO belief_repair_followups VALUES (?, ?, ?)", (profile_id, str(body.followup_of), attempt))
     try:
         content = json.dumps({"topic": topic, "subject": subject, "level": level, "idea": belief.text,
-                              "avoid_repeating": previous, "variation": token}, ensure_ascii=False)
+                              "avoid_repeating": previous, "variation": token,
+                              "purpose": "delayed independent follow-up" if body.followup_of else "focused practice"}, ensure_ascii=False)
         output = RepairQuestion.model_validate(main.llm.call("belief_repair", QUESTION_INSTRUCTIONS, content, RepairQuestion))
         if " ".join(output.prompt.casefold().split()) in {" ".join(q.casefold().split()) for q in previous}:
             raise HTTPException(502, "The AI repeated an earlier question. Please try again.")
@@ -257,9 +362,12 @@ def create_repair(profile_id: str, belief_id: str, body: RepairRequest,
                 raise HTTPException(409, "This check expired. Please try again.")
             db.execute("""UPDATE belief_repair_checks SET status='ready', question=?, token=NULL, lease_until=NULL
                 WHERE profile_id=? AND attempt_id=? AND token=?""", (output.model_dump_json(), profile_id, attempt, token))
-            return _public(_row(db, profile_id, attempt))
+            return _public(_row(db, profile_id, attempt), db)
     except Exception as exc:
         with closing(memory.connect()) as db, db:
+            db.execute("""DELETE FROM belief_repair_followups WHERE profile_id=? AND child_id=? AND EXISTS
+                (SELECT 1 FROM belief_repair_checks WHERE profile_id=? AND attempt_id=? AND token=?)""",
+                       (profile_id, attempt, profile_id, attempt, token))
             db.execute("DELETE FROM belief_repair_checks WHERE profile_id=? AND attempt_id=? AND token=?",
                        (profile_id, attempt, token))
         if isinstance(exc, LLMError):
@@ -286,7 +394,7 @@ def answer_repair(profile_id: str, belief_id: str, attempt_id: UUID, body: Repai
         if row["status"] == "answered" or (row["status"] == "marking" and (row["lease_until"] or 0) > now):
             if row["answer"] != answer:
                 raise HTTPException(409, "This check already has a different answer.")
-            return JSONResponse(_public(row), status_code=202 if row["status"] == "marking" else 200)
+            return JSONResponse(_public(row, db), status_code=202 if row["status"] == "marking" else 200)
         if row["status"] not in ("ready", "marking"):
             raise HTTPException(409, "This check is not ready.")
         _current(db, profile_id, key, belief_id, row["fingerprint"])
@@ -305,7 +413,7 @@ def answer_repair(profile_id: str, belief_id: str, attempt_id: UUID, body: Repai
             db.execute("""UPDATE belief_repair_checks SET status='answered', feedback=?, answered_at=?,
                 token=NULL, lease_until=NULL WHERE profile_id=? AND attempt_id=? AND token=?""",
                        (json.dumps(checked_feedback(feedback, answer), ensure_ascii=False), time.time(), profile_id, str(attempt_id), token))
-            return _public(_row(db, profile_id, attempt_id))
+            return _public(_row(db, profile_id, attempt_id), db)
     except Exception as exc:
         with closing(memory.connect()) as db, db:
             db.execute("""UPDATE belief_repair_checks SET status='ready', answer=NULL, token=NULL, lease_until=NULL
@@ -343,4 +451,4 @@ def correct_interpretation(profile_id: str, belief_id: str, attempt_id: UUID, bo
             corrections.append({"id": str(body.correction_id), "text": text, "created_at": time.time()})
             db.execute("UPDATE belief_repair_checks SET feedback=? WHERE profile_id=? AND attempt_id=?",
                        (json.dumps(feedback, ensure_ascii=False), profile_id, str(attempt_id)))
-        return _public(_row(db, profile_id, attempt_id))
+        return _public(_row(db, profile_id, attempt_id), db)

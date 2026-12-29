@@ -136,7 +136,7 @@ function diagramView(diagram) {
   return section;
 }
 
-export function renderNotesView({ selection, api, profileId, subjectName, levelName }) {
+export function renderNotesView({ selection, api, profileId, subjectName, levelName, beliefId = null }) {
   const title = document.getElementById("notes-view-title");
   const context = document.getElementById("notes-view-context");
   const body = document.getElementById("notes-view-body");
@@ -185,11 +185,22 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
       }
       const sources = element("details", "", "revision-section source-notes");
       sources.append(element("summary", `Original taught ideas (${notes.notes.length})`));
-      notes.notes.forEach((note) => sources.append(createBeliefEvidence({ note, api, profileId, selection })));
+      notes.notes.forEach((note) => sources.append(createBeliefEvidence({ note, api, profileId, selection,
+        openRepair: note.id === beliefId })));
+      const focusBelief = () => {
+        if (!beliefId) return;
+        const card = document.getElementById(`belief-${beliefId}`);
+        if (!card || !sources.contains(card)) return;
+        sources.open = true;
+        const details = card.querySelector("details");
+        if (details) { details.open = true; details.querySelector("summary")?.focus(); }
+        card.scrollIntoView({ block: "start" });
+      };
       const revision = await api(`${path}/revision?${new URLSearchParams(selection)}`, undefined, "GET");
       if (!body.contains(loading)) return;
       if (revision.status === "empty" || !revision.revision) {
         replace([download, ...referencePanels, element("p", "No current notes for this topic yet. Teach your bot to build its notes.", "note-empty"), sources, ...practicePanels, resources, personalResources, annotations], sources);
+        focusBelief();
         return;
       }
       const content = [];
@@ -208,6 +219,7 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
       const diagram = diagramView(revision.revision.diagram);
       if (diagram) content.push(diagram);
       replace([download, ...referencePanels, ...content, sources, ...practicePanels, resources, personalResources, annotations], content[0] || sources);
+      focusBelief();
     } catch {
       if (!body.contains(loading)) return;
       const retry = element("button", "Try again", "secondary");

@@ -26,6 +26,14 @@ an exact excerpt is recorded as insufficient evidence. Learners can append
 their own correction to the interpretation. The original feedback and answer
 remain visible, and saving a correction makes no model request.
 
+Seven days after a focused answer, learners can request a fresh follow-up on
+the same saved idea. It appears in Learning progress and the revision plan
+while the idea remains current. The follow-up uses a separate question and
+feedback, retains the original answer, and requires an explicit request to the
+AI service. A changed idea must be checked against its new evidence. The
+latest focused check per idea supplies the reminder. Follow-ups do not award
+bot points or establish mastery.
+
 Worked practice keeps saved attempts available for review. Open **Review mistakes**
 to see the original question, selected answer, correct answer and explanation.
 An all-correct attempt offers **Review answers**. Reopening a saved attempt uses

@@ -56,3 +56,14 @@ synthetic SQLite data. The local run seeded 10,000 studies and 20,000 results.
 The overview measured 33.27 ms p95 and the older-check page 6.71 ms p95 across
 100 iterations. This measures direct database and application calls, including
 connection setup. It excludes HTTP, concurrent writes and live hosting.
+
+## Repeated practice history
+
+Run `python -m tools.benchmark_progress_history --topics 30 --repeats 1000 --requests 10`
+to measure the overview with repeated taught, review and worked-practice
+attempts in isolated SQLite stores. On the development machine the median
+fell from 131.49 ms to 64.08 ms and p95 from 166.46 ms to 68.61 ms after
+replacing history window ranking with indexed latest-row lookups. These are
+short direct-call measurements, excluding HTTP, concurrent writes and hosting.
+Counts still scan the relevant index entries, so larger histories require
+measurement on the intended deployment.

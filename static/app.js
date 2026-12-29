@@ -48,7 +48,7 @@ let profileReady = false, profileName = null, profileGraph = null, profileTopics
 const topicGraphs = new Map(), graphRequests = new Map();
 let notesSidebar = null, reviewUI = null, progressUI = null, materialsUI = null, learnerCheck = null, trialUI = null, leaderboardRun = 0;
 let profileFetchRun = 0, profileLoad = null, lastProfileRefresh = "";
-let currentScreen = "welcome", notesActive = false, notesPrevious = "start";
+let currentScreen = "welcome", notesActive = false, notesPrevious = "start", pendingBeliefId = null;
 function browserProfileId() {
   let id;
   try { id = localStorage.getItem("gotit-profile"); } catch { /* Storage is optional. */ }
@@ -419,7 +419,8 @@ function syncNotesRoute() {
     if (!notesActive) notesPrevious = currentScreen;
     notesActive = true;
     show("notes");
-    renderNotesView({ selection, api, profileId, subjectName, levelName });
+    renderNotesView({ selection, api, profileId, subjectName, levelName, beliefId: pendingBeliefId });
+    pendingBeliefId = null;
   } else if (notesActive) {
     notesActive = false;
     show(notesPrevious);
@@ -428,6 +429,10 @@ function syncNotesRoute() {
 function openTopic(topic) {
   history.pushState({ notesNavigation: true }, "", buildNotesHash(topic));
   syncNotesRoute();
+}
+function openBelief(topic) {
+  pendingBeliefId = topic.belief_id;
+  openTopic(topic);
 }
 function goHome() {
   if (busy) return;
@@ -988,7 +993,7 @@ learnerCheck = setupLearnerCheck({ api, profileId, show });
 reviewUI = setupReview({ api, profileId, show, goHome, openTopic, subjectName, levelName,
   showExcerpts: (item, text) => materialsUI.excerpts($("review-excerpts"), item, text) });
 progressUI = setupLearningProgress({ api, profileId, container: "learning-progress", subjectName, levelName,
-  openTopic,
+  openTopic, openBelief,
   openReview: (key) => reviewUI.openTopic(key, () => show("learning-progress"), "progress"),
   openPractice: (topic) => {
     openTopic(topic);
@@ -998,6 +1003,7 @@ progressUI = setupLearningProgress({ api, profileId, container: "learning-progre
 $("progress-open").addEventListener("click", () => show("learning-progress"));
 $("progress-back").addEventListener("click", goHome);
 setupStudyPlan({ api, profileId, show, goHome, openTopic, subjectName, levelName,
+  openBelief,
   openOutcome: (item) => { openTopic(item); focusOutcomeCheck(); },
   openReview: (key, onReturn) => reviewUI.openTopic(key, onReturn) });
 setupPilotFeedback({ api, profileId, show, goHome });

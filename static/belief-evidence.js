@@ -27,7 +27,7 @@ export function createLinearWorkingAction(selection) {
   return section;
 }
 
-export function createBeliefEvidence({ note, api, profileId, selection }) {
+export function createBeliefEvidence({ note, api, profileId, selection, openRepair = false }) {
   const card = node("article", undefined, "note-card");
   card.id = `belief-${note.id}`;
   card.append(node("p", note.text), node("p", `${note.status} · ${note.confidence} confidence`, "small"));
@@ -37,7 +37,7 @@ export function createBeliefEvidence({ note, api, profileId, selection }) {
   status.setAttribute("role", "status"); details.append(content, status); card.append(details);
   const base = `/profiles/${encodeURIComponent(profileId)}/bot/belief-evidence/${encodeURIComponent(note.id)}`;
   const path = (suffix = "", extra = {}) => `${base}${suffix}?${new URLSearchParams({ ...selection, ...extra })}`;
-  let loaded = false, fingerprint, busy = false, pendingId = null;
+  let loaded = false, fingerprint, busy = false, pendingId = null, pendingFollowup = null;
 
   function showChanges(changes, next) {
     const host = node("div");
@@ -70,7 +70,7 @@ export function createBeliefEvidence({ note, api, profileId, selection }) {
     return host;
   }
 
-  function showCheck(check, host) {
+  function showCheck(check, host, current = false) {
     host.replaceChildren();
     if (check.status === "generating" || check.status === "marking") {
       host.append(node("p", "This check is being prepared or marked.", "small"), button("Refresh checks", loadChecks)); return;
@@ -91,6 +91,16 @@ export function createBeliefEvidence({ note, api, profileId, selection }) {
       for (const correction of check.feedback.learner_corrections || []) {
         host.append(node("p", `Your correction · ${correction.text}`, "note-evidence"));
       }
+      if (current && check.followup_of) host.append(node("p", "Delayed follow-up of an earlier check.", "small"));
+      if (current && check.followup_due_at && !check.followup_id) {
+        const due = new Date(check.followup_due_at * 1000);
+        if (due.getTime() > Date.now()) {
+          host.append(node("p", `A fresh delayed check is available ${due.toLocaleString("en-GB")}.`, "small"));
+        } else {
+          host.append(node("p", "A fresh delayed question can help you revisit this idea without hints. Creating it sends the idea and topic to the AI service.", "small"),
+            button("Create delayed follow-up", () => createCheck(check)));
+        }
+      }
       const details = node("details"), form = node("form"), label = node("label", "How should this interpretation be corrected?");
       const input = node("textarea"); input.required = true; input.maxLength = 600; label.append(input);
       const submit = node("button", "Save your correction", "secondary"); submit.type = "submit";
@@ -102,8 +112,8 @@ export function createBeliefEvidence({ note, api, profileId, selection }) {
         if (!pending || pending.text !== text) pending = { correction_id: randomTurnId(), text };
         busy = submit.disabled = true; status.textContent = "Saving your correction…";
         try {
-          const result = await api(path(`/repair-checks/${encodeURIComponent(check.attempt_id)}/corrections`), pending);
-          showCheck(result, host); status.textContent = "Your correction is saved alongside the original feedback.";
+          await api(path(`/repair-checks/${encodeURIComponent(check.attempt_id)}/corrections`), pending);
+          await loadChecks(); status.textContent = "Your correction is saved alongside the original feedback.";
         } catch (error) {
           status.textContent = error.message || "Could not save your correction. Please retry.";
         } finally { busy = submit.disabled = false; }
@@ -129,6 +139,23 @@ export function createBeliefEvidence({ note, api, profileId, selection }) {
   }
 
   const checks = node("div");
+  async function createCheck(parent = null, expired = null) {
+    if (busy) return;
+    busy = true; status.textContent = "Preparing a fresh question…";
+    if (parent) {
+      if (pendingFollowup?.parent !== parent.attempt_id) pendingFollowup = { parent: parent.attempt_id, id: expired?.attempt_id || randomTurnId() };
+    } else {
+      if (expired) pendingId = expired.attempt_id;
+      pendingId ||= randomTurnId();
+    }
+    try {
+      const result = await api(path("/repair-checks"), { attempt_id: parent ? pendingFollowup.id : pendingId,
+        fingerprint, consent: true, ...(parent ? { followup_of: parent.attempt_id } : {}) });
+      if (result.status !== "generating") { if (parent) pendingFollowup = null; else pendingId = null; }
+      showCheck(result, checks); status.textContent = "";
+    } catch (error) { status.textContent = error.message || "Could not create the check. Please retry."; }
+    finally { busy = false; }
+  }
   async function loadChecks() {
     status.textContent = "Loading repair checks…";
     try {
@@ -136,20 +163,11 @@ export function createBeliefEvidence({ note, api, profileId, selection }) {
       const current = data.attempts.find((a) => a.fingerprint === fingerprint);
       if (current && current.status !== "generating") pendingId = null;
       checks.replaceChildren();
-      if (current) showCheck(current, checks);
+      if (current) showCheck(current, checks, true);
       if (!current || current.status === "answered" || current.status === "expired") {
-        const create = button(current ? "Create a fresh check" : "Create a focused check", async () => {
-          if (busy) return;
-          busy = create.disabled = true; status.textContent = "Preparing a fresh question…";
-          if (current?.status === "expired") pendingId = current.attempt_id;
-          pendingId ||= randomTurnId();
-          try {
-            const result = await api(path("/repair-checks"), { attempt_id: pendingId, fingerprint, consent: true });
-            if (result.status !== "generating") pendingId = null;
-            showCheck(result, checks); status.textContent = "";
-          } catch (error) { status.textContent = error.message || "Could not create the check. Please retry."; }
-          finally { busy = create.disabled = false; }
-        });
+        const create = button(current ? "Create a fresh check" : "Create a focused check", () =>
+          createCheck(current?.status === "expired" && current.followup_of ? { attempt_id: current.followup_of } : null,
+            current?.status === "expired" ? current : null));
         checks.append(node("p", "Creating a check sends this idea and its topic to the AI service. Your answer is sent when you request feedback.", "small"), create);
       }
       const earlier = data.attempts.filter((a) => a.status === "answered" && a.attempt_id !== current?.attempt_id);
@@ -158,7 +176,7 @@ export function createBeliefEvidence({ note, api, profileId, selection }) {
         for (const check of earlier) {
           const entry = node("div", undefined, "note-evidence");
           entry.append(node("p", `Idea at the time · ${check.belief_text}`));
-          showCheck(check, entry); history.append(entry);
+          showCheck(check, entry, check.fingerprint === fingerprint); history.append(entry);
         }
         checks.append(history);
       }
@@ -177,6 +195,7 @@ export function createBeliefEvidence({ note, api, profileId, selection }) {
         content.append(button("Teach a correction", () => window.dispatchEvent(new CustomEvent("teach-correction", { detail: selection }))));
         const repair = button("Repair this idea", () => { repair.hidden = true; content.append(checks); loadChecks(); });
         content.append(repair);
+        if (openRepair) { repair.hidden = true; content.append(checks); loadChecks(); }
       } else if (result.belief.replaced_by) {
         const replacement = node("a", "Go to the revised belief");
         replacement.href = `#belief-${result.belief.replaced_by}`;
