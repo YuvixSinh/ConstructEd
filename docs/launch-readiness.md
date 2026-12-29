@@ -42,7 +42,7 @@ The aggregate pilot report reads existing lesson records without printing profil
 .\.venv\Scripts\python.exe -m tools.pilot_report
 ```
 
-It reports lesson completion and week-two returns only for profiles with a full 14-day observation window after their first completion. Payment and refund data are not recorded by the app and must be measured separately. Browser-local profiles can undercount or split a person across devices.
+It reports lesson completion and week-two returns only for profiles with a full 14-day observation window after their first completion. Payment and refund data can be recorded manually with the pilot sales tool and must be reconciled with actual payment records. Browser-local profiles can undercount or split a person across devices.
 
 The optional in-app pilot survey records usefulness, intended reuse, a UK-pound monthly price range and the main obstacle. Responses are linked to the browser profile and can be edited or removed. Run `python -m tools.feedback_report` for aggregate counts without profile identifiers. Survey responses are self-selected statements of intent. They do not establish actual purchases or retention.
 
@@ -79,3 +79,5 @@ On the development machine, 20,000 ideas across 20 profiles produced approximate
 - Have subject specialists review the pilot topics and compare independently scored delayed recall against an equal-time alternative.
 - Measure paid conversion, repeat use, refunds and actual model cost. No checkout, subscription billing or cross-device account recovery is implemented.
 - Establish hosting capacity, backup ownership, support and data-retention expectations before opening a public paid service.
+
+The [operator pilot dashboard](pilot-dashboard.md) combines available feedback, recorded offers and refunds, observed return and estimated model usage into an explicitly limited decision report. Its suggested gates are planning thresholds and require real pilot data.
