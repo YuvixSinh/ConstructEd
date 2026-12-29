@@ -15,6 +15,15 @@ On macOS, if the launcher is not executable, run `chmod +x "Start Get It.command
 
 Keep `.env` private. Without a Gemini key the site can open, but live lessons and revision summaries require one.
 
+### Get a free Gemini API key
+
+1. Sign in to [Google AI Studio](https://aistudio.google.com/apikey) with your Google account.
+2. On the **API Keys** page, copy your default key or select **Create API key** and choose a Google Cloud project. If you already have a Cloud project that is not listed, import it from **Dashboard → Projects** first.
+3. For eligible projects and models, the free tier has usage limits and does not require setting up paid billing. Google may require project verification. Check [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) and [rate limits](https://aistudio.google.com/rate-limit) for current availability. Avoid enabling paid billing if you only want free-tier use.
+4. Open `.env` in the repository root and set `GEMINI_API_KEY=your_key_here`. Save it, stop the app, then start it again. Keep the actual key out of GitHub and screenshots.
+
+Google's free-tier data-use terms differ from paid-tier terms. Review the [Gemini API terms](https://ai.google.dev/gemini-api/terms) before entering personal or sensitive information.
+
 ### Manual setup
 
 ~~~powershell
