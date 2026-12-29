@@ -24,7 +24,7 @@ def curriculum_bank():
     """Load the original short checks. Each group is a three-form skill."""
     paths = [Path(__file__).parent / "data" / name for name in (
         "outcome_curriculum_v1.psv", "outcome_curriculum_v1_supplement.psv",
-        "outcome_curriculum_v1_social.psv")]
+        "outcome_curriculum_v1_social.psv", "outcome_curriculum_v1_languages.psv")]
     groups = {}
     current = None
     levels = {"foundation": "ks3", "standard": "gcse", "challenge": "a-level"}

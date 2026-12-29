@@ -199,6 +199,12 @@ def write_exam(llm, topic: str, level: Level = "standard", subject: Subject = "o
     for attempt in range(3):
         context = "\n".join(parts + [block("generation_attempt", attempt + 1)])
         instructions = prompts.EXAMINER
+        if subject in ("french", "spanish", "german"):
+            instructions += ("\nFor this modern-language assessment, write clear instructions and explanations in "
+                             "British English. Use accurate target-language examples and responses where the "
+                             "objective requires them. Preserve accents, spelling and capitalisation. In each "
+                             "mark scheme, allow valid equivalent target-language responses and distinguish "
+                             "meaningful grammatical or spelling differences.")
         if scope:
             instructions += ("\nThis is the final assessment. Keep the supplied fixed scope, coverage headings and "
                              "assumed skills unchanged. Write new questions using different examples and scenarios.")

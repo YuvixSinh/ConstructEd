@@ -68,7 +68,7 @@ Notes update automatically when teaching is saved. Opening notes reads the local
 
 ## Curriculum
 
-The catalogue contains 574 topic and level entries across the supported subjects. Type in the topic field to see matching names and aliases. A match uses its stored objectives. Unlisted topics can still be scoped by Gemini. See the [curriculum sources and coverage](docs/curriculum.md) for details.
+The catalogue contains 643 topic and level entries across the supported subjects, including French, Spanish and German at KS3, GCSE and A-level. Type in the topic field to see matching names and aliases. A match uses its stored objectives. Unlisted topics can still be scoped by Gemini. See the [curriculum sources and coverage](docs/curriculum.md) for details.
 
 ## Tests
 

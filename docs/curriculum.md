@@ -1,6 +1,6 @@
 # Curriculum catalogue
 
-The catalogue contains topic and level entries for maths, biology, chemistry, physics, computing, English, history, geography, business, economics, psychology, sociology and religious studies. Science searches combine the three sciences. The topic picker searches names and aliases within the selected subject and level.
+The catalogue contains topic and level entries for maths, biology, chemistry, physics, computing, English, history, geography, business, economics, psychology, sociology, religious studies, French, Spanish and German. Science searches combine the three sciences. The topic picker searches names and aliases within the selected subject and level.
 
 Business, economics, psychology and sociology at foundation level are introductory
 preparation topics. They draw on related KS3 citizenship or science content and

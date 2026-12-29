@@ -12,7 +12,7 @@ Op = Literal["add", "strengthen", "doubt", "replace"]
 Evidence = Literal["answer_only", "rule", "reason", "example", "counterexample"]
 Level = Literal["foundation", "standard", "challenge"]
 Subject = Literal["maths", "science", "biology", "chemistry", "physics", "computing", "english", "history", "geography",
-                  "business", "economics", "psychology", "sociology", "religious_studies", "other"]
+                  "business", "economics", "psychology", "sociology", "religious_studies", "french", "spanish", "german", "other"]
 TeachingMinutes = Literal[5, 10, 15]
 
 

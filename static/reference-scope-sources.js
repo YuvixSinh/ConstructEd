@@ -24,12 +24,18 @@ export const scopeSources = {
   "english|challenge|Language analysis": "https://www.gov.uk/government/publications/gce-as-and-a-level-for-english-literature",
   "english|foundation|Language analysis": "https://www.gov.uk/government/publications/national-curriculum-in-england-english-programmes-of-study",
   "english|standard|Language analysis": "https://www.gov.uk/government/publications/gcse-english-language-and-gcse-english-literature-new-content",
+  "french|challenge|Subjunctive triggers": "https://www.aqa.org.uk/subjects/french/a-level/french-7652/specification/subject-content/grammar",
+  "french|foundation|Present tense of regular verbs": "https://www.gov.uk/government/publications/national-curriculum-in-england-languages-progammes-of-study/national-curriculum-in-england-languages-progammes-of-study",
+  "french|standard|Past tense narration": "https://www.gov.uk/government/publications/gcse-french-german-and-spanish-subject-content",
   "geography|challenge|Climate": "https://www.gov.uk/government/publications/gce-as-and-a-level-geography",
   "geography|challenge|Rivers": "https://www.gov.uk/government/publications/gce-as-and-a-level-geography",
   "geography|foundation|Climate": "https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study",
   "geography|foundation|Rivers": "https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study",
   "geography|standard|Climate": "https://www.gov.uk/government/publications/gcse-geography",
   "geography|standard|Rivers": "https://www.gov.uk/government/publications/gcse-geography",
+  "german|challenge|Subordinate clause word order": "https://www.aqa.org.uk/subjects/german/a-level/german-7662/specification/subject-content/grammar",
+  "german|foundation|Present tense of regular verbs": "https://www.gov.uk/government/publications/national-curriculum-in-england-languages-progammes-of-study/national-curriculum-in-england-languages-progammes-of-study",
+  "german|standard|Past tense narration": "https://www.gov.uk/government/publications/gcse-french-german-and-spanish-subject-content",
   "history|challenge|Historical sources": "https://www.gov.uk/government/publications/gce-as-and-a-level-for-history",
   "history|foundation|Historical sources": "https://www.gov.uk/government/publications/national-curriculum-in-england-history-programmes-of-study",
   "history|standard|Historical sources": "https://www.gov.uk/government/publications/gcse-history",
@@ -55,5 +61,8 @@ export const scopeSources = {
   "religious_studies|standard|Arguments about existence": "https://www.gov.uk/government/publications/gcse-religious-studies",
   "sociology|challenge|Sociological perspectives": "https://www.gov.uk/government/publications/gce-as-and-a-level-for-sociology",
   "sociology|foundation|Social groups": "https://www.gov.uk/government/publications/national-curriculum-in-england-citizenship-programmes-of-study",
-  "sociology|standard|Socialisation": "https://www.gov.uk/government/publications/gcse-sociology"
+  "sociology|standard|Socialisation": "https://www.gov.uk/government/publications/gcse-sociology",
+  "spanish|challenge|Subjunctive triggers": "https://www.aqa.org.uk/subjects/spanish/a-level/spanish-7692/specification/subject-content/grammar",
+  "spanish|foundation|Present tense of regular verbs": "https://www.gov.uk/government/publications/national-curriculum-in-england-languages-progammes-of-study/national-curriculum-in-england-languages-progammes-of-study",
+  "spanish|standard|Past tense narration": "https://www.gov.uk/government/publications/gcse-french-german-and-spanish-subject-content"
 };

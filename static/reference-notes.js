@@ -1,5 +1,6 @@
 import { extraReferenceNotes } from "./reference-notes-extra.js";
 import { socialReferenceNotes } from "./reference-notes-social.js";
+import { languageReferenceNotes } from "./reference-notes-languages.js";
 
 // Original reference notes. These are separate from a learner's taught ideas.
 const notes = [
@@ -64,6 +65,7 @@ const notes = [
   },
   ...extraReferenceNotes,
   ...socialReferenceNotes,
+  ...languageReferenceNotes,
 ];
 
 export function referenceNotes(selection = {}) {

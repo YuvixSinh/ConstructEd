@@ -1,0 +1,92 @@
+# Original language checks. Three skills, each with one item per form A/B/C.
+# prompt|correct|distractor|distractor|explanation
+@french|foundation|Present tense of regular verbs
+Complete: je ___ français (parler).|parle|parles|parlons|Je takes the regular -er ending -e.
+Complete: tu ___ la musique (aimer).|aimes|aime|aimons|Tu takes -es.
+Complete: elle ___ à Paris (habiter).|habite|habites|habitez|Elle takes -e.
+Complete: nous ___ ensemble (travailler).|travaillons|travaillez|travaillent|Nous takes -ons.
+Complete: vous ___ le film (regarder).|regardez|regardons|regardent|Vous takes -ez.
+Complete: ils ___ au jardin (jouer).|jouent|joue|jouons|Ils takes the written ending -ent.
+Which subject matches parlons?|nous|vous|ils|The ending -ons matches nous.
+Which subject matches dansez?|vous|nous|elles|The ending -ez matches vous.
+Which subject matches chantent?|elles|elle|tu|The ending -ent matches ils or elles.
+@french|standard|Past tense narration
+Complete the past: j’___ parlé (avoir).|ai|as|a|The first-person singular auxiliary is ai.
+Complete the past: nous ___ joué (avoir).|avons|avez|ont|Nous takes avons.
+Complete the past: ils ___ fini (avoir).|ont|a|avons|Ils takes ont.
+Choose the past participle of regarder.|regardé|regarder|regardons|A regular -er participle ends in -é.
+Choose the past participle of choisir.|choisi|choisir|choisis|A regular -ir participle such as choisi ends in -i.
+Choose the past participle of vendre.|vendu|vendre|vendez|The regular participle is vendu.
+What does hier mean?|yesterday|tomorrow|today|Hier places an event yesterday.
+Which sentence says ‘We watched a film’?|Nous avons regardé un film.|Nous regardons un film.|Nous allons regarder un film.|Avoir plus the participle expresses the completed past here.
+Which sentence says ‘She finished’?|Elle a fini.|Elle finit toujours.|Elle va finir.|A plus fini forms the passé composé.
+@french|challenge|Subjunctive triggers
+Complete: Il faut que nous ___ prêts (être).|soyons|sommes|êtes|Il faut que introduces the subjunctive; nous soyons is the subjunctive form.
+Complete: Il est possible qu’elle ___ le temps (avoir).|ait|a|as|Possibility commonly introduces the subjunctive ait.
+Complete: Bien qu’il ___ froid (faire).|fasse|fait|fais|Bien que normally takes the subjunctive.
+Which expression commonly introduces the subjunctive of necessity?|il faut que|je sais que|il est certain que|Il faut que expresses necessity.
+Which expression commonly introduces a concessive subjunctive?|bien que|parce que|puisque|Bien que introduces a concession.
+Which clause completes ‘Il est essentiel que tu…’?|viennes|viens|venir|The subjunctive of venir for tu is viennes.
+Complete: Il faut qu’elle ___ attention (faire).|fasse|fait|fais|The present subjunctive of faire is fasse for elle.
+Complete: Il est possible que vous ___ raison (avoir).|ayez|avez|aviez|Vous takes ayez in the present subjunctive.
+Which is the standard complement after ‘Il faut…’ when the subject is unexpressed?|partir|que partir|que partons|Il faut can take an infinitive directly.
+@spanish|foundation|Present tense of regular verbs
+Complete: yo ___ español (hablar).|hablo|hablas|habla|Yo takes -o in the regular present.
+Complete: tú ___ arroz (comer).|comes|come|comemos|Tú takes -es for a regular -er verb.
+Complete: ella ___ en Madrid (vivir).|vive|vivo|vivimos|Ella takes -e for a regular -ir verb.
+Complete: nosotros ___ mucho (hablar).|hablamos|habláis|hablan|Nosotros takes -amos for regular -ar verbs.
+Complete: vosotros ___ agua (beber).|bebéis|bebemos|beben|Vosotros takes -éis for regular -er verbs.
+Complete: ellos ___ aquí (vivir).|viven|vivís|vive|Ellos takes -en for regular -ir verbs.
+Which subject matches hablamos?|nosotros|vosotros|ellos|The ending -amos matches nosotros.
+Which subject matches comes?|tú|yo|ella|The ending -es matches tú for comer.
+Which subject matches escriben?|ellos|él|vosotros|The ending -en matches ellos for escribir.
+@spanish|standard|Past tense narration
+Complete the preterite: yo ___ ayer (hablar).|hablé|hablo|hablaste|Yo takes -é for a regular -ar verb in the preterite.
+Complete the preterite: tú ___ arroz (comer).|comiste|comes|comió|Tú takes -iste for regular -er verbs.
+Complete the preterite: ella ___ en Sevilla (vivir).|vivió|vive|viví|Ella takes -ió for regular -ir verbs.
+Complete the preterite: ellos ___ en la fiesta (bailar).|bailaron|bailan|bailó|Ellos takes -aron for regular -ar verbs.
+Complete the preterite: nosotros ___ el arroz (comer).|comimos|comemos|comieron|Nosotros takes -imos for regular -er verbs in the preterite.
+Complete the preterite: vosotros ___ cartas (escribir).|escribisteis|escribís|escribieron|Vosotros takes -isteis for regular -ir verbs.
+What does ayer mean?|yesterday|tomorrow|every day|Ayer places the event yesterday.
+Which sentence says ‘She danced’?|Ella bailó.|Ella baila.|Ella bailará.|Bailó is the third-person singular preterite.
+Which sentence says ‘I ate’?|Comí.|Como.|Comeré.|Comí is the first-person singular preterite.
+@spanish|challenge|Subjunctive triggers
+Complete: Quiero que ella ___ español (hablar).|hable|habla|hablar|A wish about another subject commonly takes the subjunctive hable.
+Complete: Es necesario que tú ___ más (comer).|comas|comes|comer|Necessity introduces the subjunctive comas.
+Complete: Dudo que él ___ aquí (estar).|esté|está|estás|Doubt introduces the subjunctive esté.
+Which expression of desire commonly takes a subjunctive clause?|quiero que|sé que|está claro que|Quiero que expresses a wish.
+Which expression commonly signals doubt?|dudo que|es cierto que|veo que|Dudo que introduces doubt.
+Complete: Me alegra que ellos ___ aquí (vivir).|vivan|viven|vivir|An emotional reaction commonly takes the subjunctive vivan.
+Complete: Ojalá que tú ___ tiempo (tener).|tengas|tienes|tener|Ojalá introduces a wish and takes the subjunctive.
+Complete: Es posible que nosotros ___ (ser) útiles.|seamos|somos|son|The present subjunctive of ser for nosotros is seamos.
+Choose the usual complement when the same person wants to speak: Quiero…|hablar|que hablo|que hablar|With the same subject, querer commonly takes an infinitive.
+@german|foundation|Present tense of regular verbs
+Complete: ich ___ Fußball (spielen).|spiele|spielst|spielen|Ich takes -e for this weak verb.
+Complete: du ___ Deutsch (lernen).|lernst|lernt|lernen|Du takes -st for this weak verb.
+Complete: er ___ ein Bild (malen).|malt|male|malen|Er takes -t for this weak verb.
+Complete: wir ___ Musik (hören).|hören|hört|hörst|Wir takes -en.
+Complete: ihr ___ Tennis (spielen).|spielt|spielst|spielen|Ihr takes -t.
+Complete: sie (they) ___ ein Buch (kaufen).|kaufen|kauft|kaufst|Plural sie takes -en.
+Which subject matches mache?|ich|du|wir|The ending -e matches ich in this verb.
+Which subject matches lernst?|du|er|ihr|The ending -st matches du.
+Which subject matches spielen?|wir|du|er|Wir takes -en, which also matches plural sie.
+@german|standard|Past tense narration
+Complete the Perfekt: ich ___ gespielt (haben).|habe|hast|bin|Ich takes habe with spielen.
+Complete the Perfekt: wir ___ gegangen (sein).|sind|haben|seid|Gehen uses sein, and wir takes sind.
+Complete the Perfekt: er ___ gelernt (haben).|hat|habe|ist|Lernen takes haben, and er takes hat.
+Choose the participle of machen.|gemacht|machen|macht|A common weak participle uses ge- and -t.
+Choose the participle of spielen.|gespielt|spielte|spielen|Gespielt is the participle used with haben.
+Choose the participle of kaufen.|gekauft|kaufte|kaufen|Gekauft is the past participle.
+Which sentence says ‘Yesterday we played’?|Gestern haben wir gespielt.|Gestern wir spielen.|Gestern sind wir spielen.|The finite auxiliary is second and the participle comes last.
+Which sentence says ‘She went home’?|Sie ist nach Hause gegangen.|Sie hat nach Hause gehen.|Sie ist nach Hause gehen.|Gehen takes sein and the participle gegangen.
+Which sentence places the participle correctly?|Er hat Deutsch gelernt.|Er gelernt hat Deutsch.|Er hat gelernt Deutsch.|In this simple main clause the participle comes at the end.
+@german|challenge|Subordinate clause word order
+Complete: Ich bleibe zu Hause, weil ich krank ___.|bin|ist|sein|The finite verb comes last in the weil clause.
+Complete: Sie sagt, dass er heute ___.|kommt|kommen|kommst|The finite verb kommt follows the subject and adverb.
+Complete: Obwohl es regnet, ___ wir spazieren.|gehen|wir gehen|geht|After the initial subordinate clause, the main-clause verb comes next.
+Choose the correct weil clause.|weil du morgen lernst|weil du lernst morgen|weil lernst du morgen|The finite verb lernst comes last.
+Choose the correct dass clause.|dass wir Zeit haben|dass wir haben Zeit|dass haben wir Zeit|The finite verb haben comes at the end.
+Choose the correct perfect-tense subordinate clause.|weil er das Buch gelesen hat|weil er hat das Buch gelesen|weil hat er das Buch gelesen|The finite auxiliary follows the participle.
+Which conjunction normally sends the finite verb to the end of its clause?|weil|denn|und|Weil introduces a subordinate clause.
+Choose the correct sentence.|Wenn es regnet, bleibe ich hier.|Wenn es regnet, ich bleibe hier.|Wenn es regnet, ich hier bleibe.|The main-clause finite verb follows the initial subordinate clause.
+Complete: Er weiß, dass ich Deutsch ___.|spreche|sprechen|spricht|The finite verb spreche comes last and agrees with ich.

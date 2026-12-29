@@ -22,7 +22,7 @@ DB_PATH = Path(os.getenv("CURRICULUM_DB", ROOT / ".local" / "curriculum.sqlite3"
 LEVELS = ("foundation", "standard", "challenge")
 SUBJECTS = ("maths", "science", "biology", "chemistry", "physics", "computing",
             "english", "history", "geography", "business", "economics", "psychology", "sociology",
-            "religious_studies", "other")
+            "religious_studies", "french", "spanish", "german", "other")
 SCIENCES = ("biology", "chemistry", "physics")
 router = APIRouter()
 _lock = threading.Lock()
@@ -73,6 +73,14 @@ def normalize(text: str) -> str:
 
 
 def source(subject: str, level: str, topic: str = "") -> str:
+    if subject in ("french", "spanish", "german"):
+        if level == "foundation":
+            return ("https://www.gov.uk/government/publications/national-curriculum-in-england-languages-progammes-of-study/"
+                    "national-curriculum-in-england-languages-progammes-of-study")
+        if level == "standard":
+            return "https://www.gov.uk/government/publications/gcse-french-german-and-spanish-subject-content"
+        code = {"french": "7652", "spanish": "7692", "german": "7662"}[subject]
+        return f"https://www.aqa.org.uk/subjects/{subject}/a-level/{subject}-{code}/specification/subject-content/grammar"
     if level == "foundation":
         if subject in ("business", "economics", "sociology"):
             return "https://www.gov.uk/government/publications/national-curriculum-in-england-citizenship-programmes-of-study"

@@ -7,14 +7,15 @@ follow-up. Progress shows started checks and when a follow-up opens. The
 questions assess the learner directly and never use the bot's taught notebook.
 Answer explanations appear after the follow-up is submitted.
 
-The ready-to-use catalogue contains 56 topic and level combinations. It
+The ready-to-use catalogue contains 65 topic and level combinations. It
 includes maths, biology, chemistry, physics, computing, English, history,
-geography, business, economics, psychology, sociology and religious studies
+geography, business, economics, psychology, sociology, religious studies,
+French, Spanish and German
 at KS3, GCSE and A-level. The Science selector can use the relevant
 biology, chemistry or physics topic. The Other selector can use an unambiguous
-catalogue match. The original banks contain 549 questions in total.
+catalogue match. The original banks contain 630 questions in total.
 
-Each of the 56 authored check scopes also has original local reference notes
+Each of the 65 authored check scopes also has original local reference notes
 and a worked example. These appear immediately on the topic notes page without
 an AI request. Other recognised topics can use the optional shared study guide.
 The [offline review packet](outcome-review.md) helps subject specialists review
