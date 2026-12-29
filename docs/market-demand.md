@@ -1,5 +1,7 @@
 # Demand and willingness to pay
 
+The optional in-app pilot survey records usefulness, intended reuse, a monthly UK-pound price range and the main obstacle. Run `python -m tools.feedback_report` for aggregate responses. The survey is self-selected, and price intentions cannot substitute for a real purchase decision. Record invitations, payments and refunds separately.
+
 Research date 29 December 2026. Public evidence is about adjacent products and learning methods. No source below establishes demand or willingness to pay for Get It? itself.
 
 ## Evidence

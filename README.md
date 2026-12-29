@@ -44,7 +44,8 @@ For manual startup, stop the server with Ctrl+C in its terminal.
 - Add course references to a topic from **Manage course material**. Paste text or extract it locally from a PDF, DOCX or UTF-8 TXT file up to 5 MB. Review the extracted text before saving. References can be consulted during teaching and recall. They stay separate from the bot's taught ideas and do not enter AI prompts automatically.
 - Choose **Practice** on a saved reference to create five learner questions. With explicit consent, a reference of 40–12,000 characters is sent to Gemini to create a cached check for that version. See supporting excerpts after answering. Attempts and scores are saved to the profile, and do not affect the bot leaderboard.
 - Use **Your review queue** after teaching. Recall a missing term from a saved idea, reveal the notes and rate the attempt. The next review is scheduled locally.
-- Open **Revision plan** to set an exam date and daily review time. The schedule uses saved review dates and opens each suggested review directly.
+- Open **Revision plan** to set an exam date, daily review time and optional subject focus. The schedule uses saved review dates and opens each suggested review directly.
+- Use the optional pilot survey to share usefulness, intended reuse, price expectations and the main obstacle. You can edit or remove your response.
 - Choose **Full bot knowledge check** to generate a 50-mark exam. The countdown begins when teaching starts. At expiry, finish the selected check.
 - Close a lesson to keep its visual history. Later lessons use the same bot and restore knowledge for the selected topic.
 - In full-check mode, Gemini generates a fresh, level-appropriate knowledge check for each lesson. The check samples the selected topic's scope and carries 50 marks.
@@ -77,6 +78,8 @@ node --test $testFiles
 Tests use isolated local fixtures and mocked provider responses. Live lessons and revision summaries require Gemini access and may incur API charges. The estimated spending limit and model are configurable in `.env`. An optional live API check is available with `python evals/check_api.py` in the activated environment and may incur a charge.
 
 The optional browser smoke test uses an isolated fake model. Install `requirements-ui.txt` and run `python -m tools.check_study_ui` with Edge installed. The [launch guide](docs/launch-readiness.md) also covers storage benchmarks and the persistent deployment template.
+
+For aggregate voluntary survey results, run `python -m tools.feedback_report` in the application environment. Responses are linked to browser profiles and do not establish actual purchases.
 
 ## Project map
 

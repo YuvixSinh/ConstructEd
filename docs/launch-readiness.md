@@ -16,7 +16,7 @@ Use the persistent blueprint as the Render blueprint file, or configure the equi
 
 `/api/ready` checks the data stores and initializes the catalogue. `/api/health` reports whether live teaching is available. Availability also depends on the configured spending limit. The default $2.50 limit is cumulative and stops new model calls when exhausted. An operator must choose an appropriate budget and reconcile the ledger with provider billing. This estimate is not a provider-enforced spending cap.
 
-SQLite uses WAL for the learner stores and serializes writes. The persistent disk is attached to one instance. An optional [PostgreSQL backend](postgres.md) provides managed learner storage and bounded connection pools. Writes remain serialized per store. Horizontal scaling and shared session coordination remain future work. The current architecture should be load tested with the intended traffic before admitting a large cohort.
+SQLite uses WAL for the learner stores and serializes writes. The persistent disk is attached to one instance. An optional [PostgreSQL backend](postgres.md) provides managed learner storage and bounded connection pools. Teaching-memory writes can overlap across bots. Other writes remain serialized per store. Horizontal scaling and shared session coordination remain future work. The current architecture should be load tested with the intended traffic before admitting a large cohort.
 
 ## Data operations
 
@@ -39,6 +39,8 @@ The aggregate pilot report reads existing lesson records without printing profil
 ```
 
 It reports lesson completion and week-two returns only for profiles with a full 14-day observation window after their first completion. Payment and refund data are not recorded by the app and must be measured separately. Browser-local profiles can undercount or split a person across devices.
+
+The optional in-app pilot survey records usefulness, intended reuse, a UK-pound monthly price range and the main obstacle. Responses are linked to the browser profile and can be edited or removed. Run `python -m tools.feedback_report` for aggregate counts without profile identifiers. Survey responses are self-selected statements of intent. They do not establish actual purchases or retention.
 
 ## Measured local workload
 

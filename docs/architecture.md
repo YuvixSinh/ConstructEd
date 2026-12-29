@@ -78,4 +78,4 @@ The SQLite databases under `.local/` by default hold curriculum references, bot 
 
 Learner stores use WAL. SQLite serializes writes and requires a persistent local disk. Session locks, background tasks and spending coordination are process-local. The supported deployment uses one worker. See [launch readiness](launch-readiness.md) for deployment, backup and workload details.
 
-An optional PostgreSQL adapter stores learner memory and history in separate schemas. Curriculum remains in SQLite. The adapter serializes writes per logical store and supports consistent read snapshots. Application sessions remain process-local, so PostgreSQL does not enable multiple workers. See the [migration guide](postgres.md).
+An optional PostgreSQL adapter stores learner memory and history in separate schemas. Curriculum remains in SQLite. Teaching-memory writes coordinate per bot, while global store operations retain exclusive access. The adapter supports consistent read snapshots. Application sessions remain process-local, so PostgreSQL does not enable multiple workers. See the [migration guide](postgres.md).

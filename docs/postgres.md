@@ -6,7 +6,7 @@ PostgreSQL is optional. Without `LEARNER_DATABASE_URL`, the app continues to use
 
 Install `requirements-postgres.txt` alongside the normal application requirements, then set `LEARNER_DATABASE_URL` in the application environment. The database user needs to create the two application schemas and their tables on first startup. Use UTF-8 database encoding. Start one application worker and check `/api/ready`, a teaching turn, a note, a review and lesson history.
 
-The connection pool is bounded per logical store. `LEARNER_DB_POOL_SIZE` defaults to 8. Writes are serialized per store to preserve transaction behaviour. A PostgreSQL service can provide managed storage and more concurrent reads, but this implementation has not been validated for multi-worker deployment. Active lessons, the background worker and estimated spending still depend on one process. Test the intended workload on the deployment host before admitting a large cohort.
+The connection pool is bounded per logical store. `LEARNER_DB_POOL_SIZE` defaults to 8. Teaching-memory writes for different bots can overlap. Writes for the same bot and global store operations are coordinated. Other write paths still take the global store lock. PostgreSQL can provide managed storage and more concurrent reads, but the application has not been validated for multi-worker deployment. Active lessons, the background worker and estimated spending still depend on one process. Test the intended workload on the deployment host before admitting a large cohort.
 
 ## Move an existing SQLite installation
 
@@ -25,3 +25,5 @@ The test suite normally runs without PostgreSQL. To run the additional integrati
 The synthetic benchmark also creates and removes its own database. With `TEST_POSTGRES_DSN` set to a disposable instance, run `python -m tools.benchmark_postgres --profiles 20 --topics 100 --ideas 10 --requests 120 --workers 8`.
 
 One local PostgreSQL 17.12 run with 20,000 synthetic ideas recorded graph p95 17 ms, recall p95 55 ms and review write p95 47 ms, at about 103 mixed iterations per second. It measured direct database operations on the development machine. It does not establish HTTP throughput, model latency or production capacity. Results vary with hardware and connection latency.
+
+To measure teaching-write contention, run `python -m tools.benchmark_teaching_writes --workers 6 --writes-per-worker 10 --ideas 6 --repeats 2 --pool-size 8` against a disposable PostgreSQL instance. The tool creates and removes a uniquely named database. On one local run, distinct-bot writes achieved 310–404 writes/s against 219–241 writes/s for a synthetic serialized control. The comparison excludes model calls and background note processing. Same-bot writes still serialize. These small synthetic measurements do not establish production capacity.
