@@ -33,7 +33,7 @@ export function setupNotesSidebar({ api, profileId, subjectName, levelName, open
   const sidebar = $("notes-sidebar"), toggle = $("notes-toggle"), close = $("notes-close");
   const backdrop = $("notes-backdrop"), tree = $("notes-tree");
   const compact = matchMedia("(max-width: 999px)");
-  let open = false, signature = null, savedTopics = [], expandedKeys = new Set(), currentFeedback = null;
+  let open = false, signature = null, savedTopics = [], expandedKeys = new Set();
   const catalogueCache = new Map();
 
   function syncViewport() {
@@ -84,31 +84,15 @@ export function setupNotesSidebar({ api, profileId, subjectName, levelName, open
 
   function addTopic(parent, topic) {
     const link = node("button", "", "notes-topic-link");
-    const feedback = node("p", "", "topic-feedback");
-    feedback.setAttribute("role", "status");
     link.type = "button";
     link.setAttribute("aria-label", `View notes for ${topic.topic}`);
     link.append(node("span", topic.topic));
     if (topic.node_count) link.append(node("span", `${topic.node_count} ideas`, "note-count"));
-    link.addEventListener("click", async () => {
-      if (currentFeedback) currentFeedback.textContent = "";
-      currentFeedback = null;
-      if (!topic.node_count) {
-        if (profileId) {
-          try {
-            const query = new URLSearchParams({ topic: topic.topic, subject: topic.subject, level: topic.level });
-            const result = await api(`/profiles/${encodeURIComponent(profileId)}/bot/notes?${query}`);
-            if (result.notes?.length) { setOpen(false); openTopic(topic); return; }
-          } catch { feedback.textContent = "Could not check this topic. Try again."; return; }
-        }
-        feedback.textContent = "No teaching ideas yet";
-        currentFeedback = feedback;
-        return;
-      }
+    link.addEventListener("click", () => {
       setOpen(false);
       openTopic(topic);
     });
-    parent.append(link, feedback);
+    parent.append(link);
   }
 
   function addLevel(parent, subject, level) {
@@ -124,21 +108,26 @@ export function setupNotesSidebar({ api, profileId, subjectName, levelName, open
       try {
         if (!catalogueCache.has(cacheKey)) {
           const query = new URLSearchParams({ subject, level });
-          catalogueCache.set(cacheKey, api(`/curriculum?${query}`)
+          catalogueCache.set(cacheKey, api(`/curriculum?${query}`, undefined, "GET")
             .then((data) => selectCatalogueTopics(data.topics || [], subject)));
         }
         const catalogue = await catalogueCache.get(cacheKey);
         let saved = savedTopics.filter((t) => t.subject === subject && t.level === level), next = null;
+        let annotated = [];
         const fetchPage = async (after = "") => {
           const query = new URLSearchParams({ subject, level, after });
-          return api(`/profiles/${encodeURIComponent(profileId)}/bot/topics?${query}`);
+          return api(`/profiles/${encodeURIComponent(profileId)}/bot/topics?${query}`, undefined, "GET");
         };
         if (profileId) {
-          const page = await fetchPage();
-          saved = page.topics || []; next = page.next;
+          const query = new URLSearchParams({ subject, level });
+          const [page, annotations] = await Promise.all([
+            fetchPage().catch((error) => { if (error.status === 404) return { topics: [], next: null }; throw error; }),
+            api(`/profiles/${encodeURIComponent(profileId)}/bot/note-annotations/topics?${query}`, undefined, "GET"),
+          ]);
+          saved = page.topics || []; next = page.next; annotated = annotations.topics || [];
         }
         const render = () => {
-          const entries = mergeTopics(catalogue, saved);
+          const entries = mergeTopics(catalogue, [...annotated, ...saved]);
           content.replaceChildren();
           if (!entries.length) content.append(node("p", "No topics available.", "small"));
           for (const topic of entries) addTopic(content, { ...topic, subject, level });
@@ -173,7 +162,7 @@ export function setupNotesSidebar({ api, profileId, subjectName, levelName, open
     savedTopics = saved;
     expandedKeys = new Set([...tree.querySelectorAll("details[data-key][open]")].map((d) => d.dataset.key));
     tree.replaceChildren();
-    const subjects = new Set(["maths", "biology", "chemistry", "physics", "computing", "english", "history", "geography"]);
+    const subjects = new Set(["maths", "science", "biology", "chemistry", "physics", "computing", "english", "history", "geography", "other"]);
     for (const topic of saved) subjects.add(topic.subject);
     for (const subject of [...subjects].sort((a, b) => subjectName(a).localeCompare(subjectName(b)))) {
       const subjectBranch = branch(subjectName(subject), JSON.stringify([subject]));

@@ -40,6 +40,7 @@ For manual startup, stop the server with Ctrl+C in its terminal.
 
 - Name your bot from the global header, then choose a subject, study level, topic and teaching time. The topic picker uses the curriculum catalogue and also accepts custom topics.
 - Teach through text or drawings. The brain visualises stored ideas and their weighted connections. Open a topic in the notes browser for compact revision notes and diagrams.
+- Open topic-specific revision and practice links from the notes page, save your own resource links, and download your notes and annotations as Markdown. The download uses saved material without a model request. See [resource coverage](docs/topic-resources.md) for the supported topics and level labels.
 - Choose **Quick recall** for a short lesson without an initial exam. After teaching, write what you remember and compare it with the recorded ideas. Quick recall has no verified score or leaderboard points.
 - Add course references to a topic from **Manage course material**. Paste text or extract it locally from a PDF, DOCX or UTF-8 TXT file up to 5 MB. Review the extracted text before saving. References can be consulted during teaching and recall. They stay separate from the bot's taught ideas and do not enter AI prompts automatically.
 - Choose **Practice** on a saved reference to create five learner questions. With explicit consent, a reference of 40–12,000 characters is sent to Gemini to create a cached check for that version. See supporting excerpts after answering. Attempts and scores are saved to the profile, and do not affect the bot leaderboard.
@@ -53,7 +54,7 @@ For manual startup, stop the server with Ctrl+C in its terminal.
 
 The browser stores a local learner profile identifier. History is associated with that browser and is not a sign-in account. The server stores topic memory, references, reviews, lesson snapshots and the seeded curriculum catalogue under `.local/` by default. Use the [backup and deployment instructions](docs/launch-readiness.md) to preserve data.
 
-An optional PostgreSQL backend stores learner memory and lesson history. Install `requirements-postgres.txt` and set `LEARNER_DATABASE_URL` to enable it. The curriculum remains local. See the [PostgreSQL migration guide](docs/postgres.md) before moving existing data. The application still runs with one worker.
+An optional PostgreSQL backend stores learner memory, lesson history and estimated model usage. Install `requirements-postgres.txt` and set `LEARNER_DATABASE_URL` to enable it. The curriculum remains local. PostgreSQL supports coordinated lesson workers. SQLite deployments use one worker. See the [PostgreSQL migration guide](docs/postgres.md) before moving existing data and the [optional deployment blueprint](deploy/render-postgres.yaml) for a paid configuration.
 
 Notes update automatically when teaching is saved. Opening notes reads the locally maintained record and makes no Gemini request. The ideas reflect what was taught and may need checking against course materials. Quick recall uses one combined Gemini request per teaching turn. Full checks use separate notebook and reply requests.
 

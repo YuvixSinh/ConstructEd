@@ -67,6 +67,22 @@
 .revision-points li { padding: .35em 0; }
 .uncertain-tag { display: inline-block; margin-left: .5em; padding: .12em .6em; border-radius: 999px; background: #fff0d2; color: #674300; font-size: .75rem; font-weight: 650; }
 .source-notes > summary { color: var(--accent-dark); font-weight: 650; cursor: pointer; }
+.annotation-form { display: grid; gap: 8px; margin-top: 16px; }
+.annotation-form label { font-weight: 650; }
+.annotation-form textarea { width: 100%; min-height: 85px; resize: vertical; font: inherit; }
+.annotation-form .annotation-actions { margin-top: 4px; }
+.annotation-card { border-top: 1px solid var(--line); padding: 12px 0; }
+.annotation-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
+.annotation-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.annotation-actions[hidden] { display: none; }
+.annotation-actions button { min-height: 36px; padding: .4em .8em; }
+.annotation-status:empty { display: none; }
+.notes-export { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; }
+.personal-resource-form > summary { color: var(--accent-dark); font-weight: 650; cursor: pointer; }
+.personal-resource-list a { color: var(--accent-dark); overflow-wrap: anywhere; }
+.topic-resource-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.topic-resource-list li { display: grid; gap: 3px; }
+.topic-resource-list a { color: var(--accent-dark); font-weight: 650; text-decoration: underline; text-underline-offset: .15em; }
 .diagram-layout { display: grid; grid-template-columns: minmax(160px, .8fr) minmax(0, 1fr); gap: 20px; align-items: center; }
 .diagram-layout svg { width: 100%; max-width: 350px; margin: auto; }
 .diagram-layout line { stroke: #8178dc; stroke-width: 1.8; }

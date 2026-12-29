@@ -1,12 +1,15 @@
 """Run an isolated browser smoke test. Requires Playwright and an installed browser."""
 import argparse
 import socket
+import sys
 import threading
 import time
 from datetime import date, timedelta
 from pathlib import Path
 
 import uvicorn
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 def main():
@@ -39,7 +42,13 @@ def main():
             context = browser.new_context(viewport={"width": 1440, "height": 900})
             page = context.new_page()
             errors = []
+            failed_requests = []
+            console_messages = []
+            page.on("console", lambda message: console_messages.append(message.text) if message.type == "error" else None)
             page.on("pageerror", lambda error: errors.append(str(error)))
+            page.on("response", lambda response: failed_requests.append(f"{response.status} {response.url}")
+                    if response.status >= 400 else None)
+            page.on("requestfailed", lambda request: failed_requests.append(f"{request.failure} {request.url}"))
 
             def shot(name):
                 if args.screenshots:
@@ -76,8 +85,22 @@ def main():
             page.locator("#topic-form button[type=submit]").click()
             page.locator("#begin").click()
             page.locator("#text").fill("A denominator names equal parts.")
+            turn_ids = []
+            def simulate_lost_turn_response(route):
+                turn_ids.append(route.request.post_data_json.get("turn_id"))
+                if len(turn_ids) == 1:
+                    response = route.fetch()
+                    assert response.ok, f"Teaching request failed with {response.status}"
+                    route.abort()
+                else:
+                    route.continue_()
+            page.route("**/api/sessions/*/messages", simulate_lost_turn_response)
+            page.locator("#send").click()
+            page.locator("#error").wait_for()
             page.locator("#send").click()
             page.locator("#log").get_by_text("Could you give me an example?").wait_for()
+            assert len(turn_ids) == 2 and turn_ids[0] and turn_ids[0] == turn_ids[1]
+            page.unroute("**/api/sessions/*/messages", simulate_lost_turn_response)
             shot("teaching")
             page.locator("#ready").click()
             page.locator("#reflection-text").fill("A denominator names equal parts.")
@@ -93,6 +116,61 @@ def main():
             page.locator("#review-empty").wait_for()
             shot("review")
             page.locator("#review-home").click()
+            page.locator("#notes-toggle").click()
+            page.locator("#notes-tree > details > summary").filter(has_text="Maths").click()
+            page.locator("#notes-tree > details[open] > details > summary").filter(has_text="GCSE").click()
+            page.get_by_role("button", name="View notes for Fractions", exact=True).click()
+            page.locator("#notes-view-title").get_by_text("Fractions", exact=True).wait_for()
+            resources = page.locator(".topic-resources")
+            resources.get_by_role("heading", name="External revision resources").wait_for()
+            fractions_notes = resources.get_by_role("link", name="Basic Fractions", exact=True)
+            assert fractions_notes.get_attribute("href").startswith("https://www.savemyexams.com/gcse/maths/")
+            assert fractions_notes.get_attribute("target") == "_blank"
+            assert resources.get_by_text("Physics & Maths Tutor", exact=False).count() > 0
+            personal_links = page.locator(".personal-resources")
+            personal_links.get_by_text("Add your own resource link").click()
+            personal_links.locator("#resource-title").fill("Fraction practice")
+            personal_links.locator("#resource-url").fill("https://example.org/fractions/questions.pdf")
+            personal_links.locator("#resource-kind").select_option("practice_questions")
+            personal_links.get_by_role("button", name="Save resource").click()
+            page.get_by_text("Resource saved.").wait_for()
+            assert personal_links.get_by_role("link", name="Fraction practice").get_attribute("href") == "https://example.org/fractions/questions.pdf"
+            page.locator("#annotation-text").fill("Use the same denominator.")
+            page.locator("#annotation-kind").select_option("correction")
+            page.get_by_role("button", name="Add annotation").click()
+            page.get_by_text("Annotation saved.").wait_for()
+            with page.expect_download() as download_event:
+                page.get_by_role("button", name="Download Markdown").click()
+            download = download_event.value
+            assert download.suggested_filename == "fractions-notes.md"
+            markdown = Path(download.path()).read_text(encoding="utf-8")
+            assert "## Personal annotations" in markdown and "Use the same denominator." in markdown
+            assert "https://example.org/fractions/questions.pdf" in markdown
+            page.reload(wait_until="networkidle")
+            try:
+                page.get_by_text("Use the same denominator.").first.wait_for(timeout=10000)
+            except Exception as exc:
+                raise AssertionError(f"Annotation missing after reload at {page.url}. Visible text: "
+                                     f"{page.locator('body').inner_text()[:2500]}. Errors: {errors}. "
+                                     f"Requests: {failed_requests}. Console: {console_messages}") from exc
+            personal_links = page.locator(".personal-resources")
+            personal_links.get_by_role("link", name="Fraction practice").wait_for()
+            personal_links.get_by_role("button", name="Edit", exact=True).click()
+            personal_links.locator("#resource-title").fill("Updated fraction practice")
+            personal_links.get_by_role("button", name="Save changes").click()
+            page.get_by_text("Resource saved.").wait_for()
+            personal_links.get_by_role("button", name="Delete", exact=True).click()
+            personal_links.get_by_role("button", name="Confirm delete").click()
+            page.get_by_text("Resource deleted.").wait_for()
+            annotations = page.locator(".personal-annotations")
+            annotations.get_by_role("button", name="Edit", exact=True).click()
+            page.locator("#annotation-text").fill("Rewrite with equal parts.")
+            annotations.get_by_role("button", name="Save changes").click()
+            page.get_by_text("Annotation saved.").wait_for()
+            annotations.get_by_role("button", name="Delete", exact=True).click()
+            annotations.get_by_role("button", name="Confirm delete").click()
+            page.get_by_text("Annotation deleted.").wait_for()
+            page.locator("#notes-back").click()
             page.get_by_text("Browse ideas and links as text").click()
             page.locator(".brain-browser input").fill("denominator")
             page.locator(".brain-idea-list").get_by_text("A denominator names equal parts.").wait_for()
@@ -140,6 +218,7 @@ def main():
             if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
                 raise AssertionError("Mobile revision plan has horizontal overflow.")
             page.locator("#plan-back").click()
+            page.locator("#topic").fill("Adding fractions")
             page.locator("#topic-form button[type=submit]").click()
             page.locator("#begin").click()
             page.locator("#tab-draw").click()

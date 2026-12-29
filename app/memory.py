@@ -9,7 +9,7 @@ import uuid
 from contextlib import closing
 from pathlib import Path
 
-from . import curriculum, learner_checks, materials, memory_graph, memory_recall, note_annotations, pilot_feedback, pilot_offers, review, revision, storage, study_plan
+from . import curriculum, learner_checks, materials, memory_graph, memory_recall, note_annotations, pilot_feedback, pilot_offers, review, revision, storage, study_plan, topic_links
 from .memory_api import BotName, profile_bot, router, set_bot
 from .models import Belief, Message, Session
 
@@ -67,6 +67,7 @@ def _initialize(db: sqlite3.Connection) -> None:
     pilot_feedback.initialize(db)
     pilot_offers.initialize(db)
     note_annotations.initialize(db)
+    topic_links.initialize(db)
 
 
 def connect() -> sqlite3.Connection:
