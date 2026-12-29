@@ -22,25 +22,28 @@ TOPICS = {
 @lru_cache(maxsize=1)
 def curriculum_bank():
     """Load the original short checks. Each group is a three-form skill."""
-    path = Path(__file__).parent / "data" / "outcome_curriculum_v1.psv"
+    paths = [Path(__file__).parent / "data" / name for name in (
+        "outcome_curriculum_v1.psv", "outcome_curriculum_v1_supplement.psv")]
     groups = {}
     current = None
     levels = {"foundation": "ks3", "standard": "gcse", "challenge": "a-level"}
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        if not raw or raw.startswith("#"):
-            continue
-        if raw.startswith("@"):
-            subject, level, topic = raw[1:].split("|")
-            slug = topic.lower().replace(" ", "-")
-            ident = f"{subject}-{levels[level]}-{slug}"
-            if ident in groups:
-                raise ValueError(f"Duplicate outcome topic: {ident}")
-            current = groups[ident] = {"topic": topic, "subject": subject, "level": level, "items": []}
-        else:
-            fields = raw.split("|")
-            if current is None or len(fields) != 5 or len(set(fields[1:4])) != 3:
-                raise ValueError(f"Invalid outcome question: {raw}")
-            current["items"].append(fields)
+    for path in paths:
+        current = None
+        for raw in path.read_text(encoding="utf-8").splitlines():
+            if not raw or raw.startswith("#"):
+                continue
+            if raw.startswith("@"):
+                subject, level, topic = raw[1:].split("|")
+                slug = topic.lower().replace(" ", "-")
+                ident = f"{subject}-{levels[level]}-{slug}"
+                if ident in groups:
+                    raise ValueError(f"Duplicate outcome topic: {ident}")
+                current = groups[ident] = {"topic": topic, "subject": subject, "level": level, "items": []}
+            else:
+                fields = raw.split("|")
+                if current is None or len(fields) != 5 or len(set(fields[1:4])) != 3:
+                    raise ValueError(f"Invalid outcome question: {raw}")
+                current["items"].append(fields)
     for group in groups.values():
         if len(group["items"]) != 9:
             raise ValueError(f"Outcome topic requires nine questions: {group['topic']}")

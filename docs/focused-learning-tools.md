@@ -31,7 +31,7 @@ due time, which is shown on that page if it is still waiting. Durations are
 planning estimates. Activities that cannot fit before the exam are counted
 in the plan status.
 
-Original reference notes and worked examples are available for the 32 authored
+Original reference notes and worked examples are available for the 41 authored
 independent-check scopes. Other recognised topics offer a shared study guide
 on request. Taught notes continue to update locally in the background.
 

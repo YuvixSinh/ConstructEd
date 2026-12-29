@@ -8,6 +8,16 @@ from app import main, memory, outcome_bank, outcome_checks, profile_data
 from tests.test_postgres_storage import postgres, postgres_url
 
 
+def test_supplement_covers_each_level_with_local_checks():
+    for subject, topic in (("biology", "Photosynthesis"), ("chemistry", "Chemical bonding"),
+                           ("geography", "Climate")):
+        for level in ("foundation", "standard", "challenge"):
+            matches = [ident for ident, scope in outcome_bank.TOPICS.items()
+                       if (scope["subject"], scope["topic"], scope["level"]) == (subject, topic, level)]
+            assert len(matches) == 1
+            assert outcome_bank.question_count(matches[0]) == 3
+
+
 def test_forms_are_distinct_and_markable():
     for topic in outcome_bank.TOPICS:
         prompts = set()

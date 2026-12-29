@@ -7,6 +7,69 @@ function note(subject, level, topic, heading, points, question, steps, mistake) 
 }
 
 export const extraReferenceNotes = [
+  note("biology", "foundation", "Photosynthesis", "How plants make sugars", [
+    "Green plants use light energy to make glucose from carbon dioxide and water. Oxygen is released.",
+    "Chlorophyll in chloroplasts absorbs light.",
+    "A shortage of light, water or carbon dioxide can limit photosynthesis."
+  ], "A plant has water and carbon dioxide but is in darkness. Why is photosynthesis limited?", [
+    "Photosynthesis needs energy from light.", "Without light, the plant cannot sustain photosynthesis."
+  ], "Plants also respire; photosynthesis and respiration are different processes."),
+  note("biology", "standard", "Photosynthesis", "Rate and leaf structure", [
+    "The balanced overall equation is 6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂, with light energy absorbed.",
+    "Light intensity, carbon dioxide concentration and temperature can limit the rate.",
+    "Palisade cells contain chloroplasts. Stomata allow gas exchange and thin leaves shorten diffusion distances."
+  ], "A rate rises with light intensity and then levels off. What could explain the plateau?", [
+    "Light may have limited the rate at first.", "Another factor, such as carbon dioxide concentration, may now limit it."
+  ], "A plateau alone does not identify which other factor is limiting."),
+  note("biology", "challenge", "Photosynthesis", "Light reactions and carbon fixation", [
+    "Light-dependent reactions in thylakoid membranes produce ATP and reduced NADP. Splitting water releases oxygen.",
+    "In the stroma, RuBisCO catalyses carbon fixation with RuBP. ATP and reduced NADP support subsequent reactions in the Calvin cycle.",
+    "RuBP is regenerated so fixation can continue. Photorespiration can reduce net carbon gain in C₃ plants."
+  ], "Why can a shortage of light reduce carbon fixation even when CO₂ is available?", [
+    "Light-dependent reactions supply ATP and reduced NADP.", "A reduced supply can limit the reactions that regenerate RuBP and produce triose phosphate."
+  ], "The oxygen released in the light-dependent reactions comes from water."),
+  note("chemistry", "foundation", "Chemical bonding", "Atoms, compounds and charge", [
+    "A compound contains atoms of different elements chemically bonded together.",
+    "An atom that loses an electron becomes a positive ion. Gaining an electron makes a negative ion.",
+    "Covalent bonds involve shared pairs of electrons. Opposite electrical charges attract."
+  ], "What charge does an atom have after gaining one electron?", [
+    "It has one more electron than before.", "If it started neutral, its charge is now −1."
+  ], "A chemical bond is not the same as simply mixing two substances."),
+  note("chemistry", "standard", "Chemical bonding", "Bonding and properties", [
+    "Ionic bonding is electrostatic attraction between oppositely charged ions in a lattice.",
+    "Covalent bonds contain shared electron pairs. Simple molecular substances often have low boiling points because intermolecular forces are relatively weak.",
+    "Metals have mobile delocalised electrons. Ionic substances conduct when molten or dissolved if their ions can move."
+  ], "Why does solid sodium chloride not conduct well while molten sodium chloride does?", [
+    "In the solid lattice, ions cannot move freely.", "In the molten material, mobile ions carry charge."
+  ], "Boiling a simple molecular substance usually overcomes intermolecular forces."),
+  note("chemistry", "challenge", "Chemical bonding", "Shape, polarity and structure", [
+    "Electron regions repel. Two bonding regions with no lone pairs on a central atom give a linear arrangement.",
+    "A bond can be polar when bonded atoms have different electronegativities. Molecular polarity depends on the resultant of the bond dipoles.",
+    "Giant covalent structures have networks of strong bonds. Graphite also has delocalised electrons within its layers."
+  ], "Why is carbon dioxide non-polar despite having polar bonds?", [
+    "The molecule is linear with two oppositely directed C–O bond dipoles.", "The equal dipoles cancel."
+  ], "A molecule with polar bonds does not necessarily have a permanent dipole."),
+  note("geography", "foundation", "Climate", "Weather and climate", [
+    "Weather describes atmospheric conditions over a short period. Climate describes patterns over many years.",
+    "Latitude, altitude and distance from the sea can influence temperature.",
+    "Rain gauges measure rainfall, thermometers measure temperature and wind vanes show wind direction."
+  ], "Why can a coastal town have a smaller annual temperature range than an inland town?", [
+    "Water heats and cools more slowly than land.", "The sea can moderate temperatures near the coast."
+  ], "One cold day does not establish a place's climate."),
+  note("geography", "standard", "Climate", "Factors affecting local climate", [
+    "Latitude, altitude, ocean currents and distance from the sea influence climate.",
+    "Moist air rising over high ground can cool and condense. Descending air on the leeward side can create a rain shadow.",
+    "Built surfaces can store heat and release it at night, contributing to the urban heat island effect."
+  ], "Explain why a settlement on the leeward side of a hill may be drier.", [
+    "Moist air rises and cools on the windward side, allowing condensation and rain.", "Air descending on the other side warms and becomes relatively drier."
+  ], "A rain shadow depends on the prevailing wind direction."),
+  note("geography", "challenge", "Climate", "Energy balance and evidence", [
+    "The climate system gains energy when absorbed incoming energy exceeds outgoing energy over time.",
+    "A feedback changes the effect of an initial change. Reduced ice cover can lower albedo and increase absorption.",
+    "Climate proxies provide indirect evidence of past conditions. Calibration and comparison with other records help assess uncertainty."
+  ], "How can loss of reflective ice amplify an initial warming?", [
+    "Less ice exposes darker surfaces that absorb more sunlight.", "Extra absorbed energy can contribute to further warming and ice loss."
+  ], "A positive feedback amplifies a change; the term does not mean the effect is beneficial."),
   note("maths", "foundation", "Fractions", "Equal parts", [
     "The denominator tells you how many equal parts make a whole. The numerator tells you how many parts are selected.",
     "Equivalent fractions name the same amount. Multiply or divide both numbers by the same non-zero number.",

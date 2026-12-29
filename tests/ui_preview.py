@@ -1,5 +1,6 @@
 """Isolated quick-lesson model for the browser smoke test only."""
 import os
+import json
 import re
 import tempfile
 from pathlib import Path
@@ -42,6 +43,18 @@ class PreviewModel:
         if role == "outcome_verify":
             return schema(answers=[{"correct_index": 0, "ambiguous": False} for _ in range(9)])
         if role == "study_guide":
+            if json.loads(content)["topic"] == "Plant transport":
+                return schema.model_validate({
+                    "title": "Plant transport",
+                    "sections": [
+                        {"heading": "Xylem", "points": ["Xylem carries water and mineral ions."]},
+                        {"heading": "Phloem", "points": ["Phloem transports dissolved sugars."]},
+                    ],
+                    "worked_example": {"question": "Which tissue carries water?", "steps": ["Identify the tissue."],
+                                       "answer": "Xylem carries water and mineral ions."},
+                    "common_mistake": {"mistake": "Phloem carries water upwards only.",
+                                       "correction": "Xylem carries water; phloem transports sugars."},
+                })
             return schema.model_validate({
                 "title": "Photosynthesis",
                 "sections": [
