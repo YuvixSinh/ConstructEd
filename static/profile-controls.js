@@ -32,7 +32,11 @@ export function setupProfileControls({
     });
     cancel.addEventListener("click", () => { if (!pending) dialog.close(); });
     dialog.addEventListener("cancel", (event) => { if (pending) event.preventDefault(); });
-    dialog.addEventListener("close", () => opener.focus());
+    dialog.addEventListener("close", () => {
+      const menu = opener.closest(".bot-menu");
+      if (menu) { menu.open = false; menu.querySelector("summary").focus(); }
+      else opener.focus();
+    });
   }
 
   $("reset-memory-confirm").addEventListener("click", async () => {

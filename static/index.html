@@ -17,11 +17,15 @@
 <header class="top">
   <button class="brand" id="home" type="button" aria-label="Get It? home"><span class="brand-mark" aria-hidden="true">?</span> Get It?</button>
   <span class="top-note">AI teaching studio</span>
-  <button type="button" class="secondary" id="notes-toggle" aria-controls="notes-sidebar" aria-expanded="false" hidden>Browse notes</button>
+  <button type="button" class="secondary" id="notes-toggle" aria-controls="notes-sidebar" aria-expanded="false" hidden>Notes</button>
   <div class="global-bot" aria-label="Your persistent bot" id="global-bot" hidden>
-    <span>Your bot <strong id="header-bot-name">Pip</strong></span>
-    <button type="button" class="secondary" id="rename-bot">Rename bot</button>
-    <button type="button" class="secondary" id="reset-memory" hidden>Reset topic memory</button>
+    <details class="bot-menu">
+      <summary><span class="bot-label">Your bot </span><strong id="header-bot-name">Pip</strong> <span aria-hidden="true">⌄</span></summary>
+      <div class="bot-menu-actions">
+        <button type="button" class="secondary" id="rename-bot">Rename bot</button>
+        <button type="button" class="secondary" id="reset-memory" hidden>Reset topic memory</button>
+      </div>
+    </details>
   </div>
   <p class="small" id="profile-status" role="status" aria-live="polite"></p>
 </header>

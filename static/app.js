@@ -72,7 +72,8 @@ function applyBotProfile(data) {
   renderTopicBests(data.progression, subjectName, levelName, data.progression_totals);
   notesSidebar?.update(profileTopics);
   reviewUI?.refresh();
-  $("profile-summary").textContent = `${profileName} has ${profileGraph.total_nodes ?? profileGraph.nodes?.length ?? 0} ideas across ${data.topic_count ?? profileTopics.length} topics.`;
+  const ideas = profileGraph.total_nodes ?? profileGraph.nodes?.length ?? 0, topics = data.topic_count ?? profileTopics.length;
+  $("profile-summary").textContent = `${profileName} has ${ideas} ${ideas === 1 ? "idea" : "ideas"} across ${topics} ${topics === 1 ? "topic" : "topics"}.`;
   updateProfileView();
 }
 async function loadBotProfile() {
@@ -178,7 +179,7 @@ function renderSavedBrains(list, entries, next, mine) {
 }
 function savedBrainRow(data) {
   const row = el("div", "saved-brain-row"), info = el("div"), actions = el("div", "saved-brain-actions");
-  info.append(el("strong", "", data.focus || data.topic));
+  info.append(el("strong", "", data.focus && data.focus !== data.topic ? `Focus: ${data.focus}` : "Lesson"));
   const score = data.score != null && data.total ? ` · ${data.score}/${data.total}` : "";
   info.append(el("p", "small", `${data.bot_name} · ${subjectName(data.subject)} · ${levelName(data.level)}${score}`));
   const view = el("button", "secondary", "View lesson");

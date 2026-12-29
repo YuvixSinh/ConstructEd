@@ -88,6 +88,7 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
     if len(snapshot) >= 4096:
         snapshot = storage.pack_json(snapshot)
     with _lock, closing(connect()) as db, db:
+        previous_topic = db.execute("SELECT topic FROM topics WHERE bot_id=? AND topic_key=?", (bot_id, key)).fetchone()
         # Preserve an older polished-only record as the baseline during upgrade.
         legacy = db.execute("""SELECT 1 FROM revision_notes n WHERE n.bot_id=? AND n.topic_key=?
             AND NOT EXISTS (SELECT 1 FROM revision_drafts d WHERE d.bot_id=n.bot_id AND d.topic_key=n.topic_key)""",
@@ -99,7 +100,8 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
             ON CONFLICT(bot_id, topic_key) DO UPDATE SET
                 topic=excluded.topic, snapshot=excluded.snapshot, updated_at=excluded.updated_at
         """, (bot_id, key, topic, subject, level, snapshot, time.time()))
-        memory_recall.index_topic(db, bot_id, key, topic)
+        if not previous_topic or previous_topic["topic"] != topic:
+            memory_recall.index_topic(db, bot_id, key, topic)
         existing = {r["id"]: r for r in db.execute(
             "SELECT * FROM nodes WHERE bot_id=? AND topic_key=?", (bot_id, key))}
         taught = [b for b in notebook if b.origin == "taught"]
@@ -119,6 +121,7 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
                 INSERT INTO nodes VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET text=excluded.text, status=excluded.status,
                     activation=excluded.activation
+                WHERE nodes.text<>excluded.text OR nodes.status<>excluded.status OR nodes.activation<>excluded.activation
             """, (node_id, bot_id, key, b.id, b.text, b.status, activation))
             if not old or old["text"] != b.text or old["status"] != b.status:
                 db.execute("DELETE FROM terms WHERE node_id=?", (node_id,))

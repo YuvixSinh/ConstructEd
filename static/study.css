@@ -98,8 +98,50 @@
   background-size: 22px 22px;
 }
 .canvas-frame canvas { width: 100%; height: auto; max-height: 100%; border: 0; margin: 0; }
+.bot-menu { position: relative; min-width: 0; }
+.bot-menu summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 12px;
+  border: 1px solid #dcd9fb;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--soft);
+  font-size: .88rem;
+  cursor: pointer;
+  list-style: none;
+}
+.bot-menu summary::-webkit-details-marker { display: none; }
+.bot-menu summary strong { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bot-menu-actions {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 7px);
+  z-index: 15;
+  display: grid;
+  gap: 6px;
+  min-width: 180px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 10px 30px #211c5024;
+}
 @media (max-width: 820px) {
   .canvas-frame { min-height: 180px; }
+  .teaching-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .teaching-actions button { min-width: 0; white-space: normal; padding-inline: 8px; }
+}
+@media (max-width: 600px) {
+  .top { padding: 10px 12px; gap: 8px; }
+  .top-note, .bot-label { display: none; }
+  .global-bot { max-width: 42%; }
+  .bot-menu summary { max-width: 100%; padding: 8px 10px; }
+  #notes-toggle { min-height: 38px; padding: .45em .9em; }
+  .journey { gap: 4px; font-size: .78rem; }
+  .journey span { gap: 4px; padding: 4px 7px 4px 4px; }
+  .journey b { width: 19px; height: 19px; }
 }
 @media (max-width: 560px) {
   .review-banner { flex-wrap: wrap; gap: 12px; }
