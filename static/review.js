@@ -2,7 +2,7 @@
 export function setupReview({ api, profileId, show, goHome, openTopic, subjectName, levelName, showExcerpts }) {
   const $ = (id) => document.getElementById(id);
   const base = `/profiles/${encodeURIComponent(profileId)}/bot/reviews`;
-  let current = null, queue = null, request = 0, saving = false;
+  let current = null, queue = null, request = 0, loadRequest = 0, saving = false;
   const date = (stamp) => new Date(stamp * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   function element(tag, text, cls = "") {
     const node = document.createElement(tag); node.textContent = text; if (cls) node.className = cls; return node;
@@ -24,10 +24,13 @@ export function setupReview({ api, profileId, show, goHome, openTopic, subjectNa
     }
   }
   async function load(early = false) {
+    const mine = ++loadRequest;
     $("review-card").hidden = $("review-empty").hidden = true; current = null;
+    $("review-prompt").hidden = true;
     $("review-message").textContent = "Loading review queue…";
     try {
       const data = await api(base + (early ? "?include_upcoming=true" : ""));
+      if (mine !== loadRequest) return;
       current = data.items?.[0] || null;
       if (!current) {
         $("review-empty-title").textContent = data.next_due_at ? "You're caught up" : "No reviews scheduled";
@@ -44,6 +47,14 @@ export function setupReview({ api, profileId, show, goHome, openTopic, subjectNa
       $("review-excerpts").replaceChildren();
       $("review-reveal").hidden = false; $("review-card").hidden = false;
       $("review-message").textContent = "";
+      const item = current;
+      try {
+        const prompt = await api(`${base}/prompt?${new URLSearchParams({ topic_key: item.topic_key })}`);
+        if (mine === loadRequest && current === item && prompt.prompt) {
+          $("review-question").textContent = "Complete this saved idea, then explain it in your own words.";
+          $("review-prompt").textContent = prompt.prompt; $("review-prompt").hidden = false;
+        }
+      } catch { /* Topic-level recall remains available. */ }
     } catch { $("review-message").textContent = "Could not load reviews. Try refreshing the queue."; }
   }
   async function open() { show("review"); await load(!queue?.due_count); }

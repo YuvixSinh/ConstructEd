@@ -138,6 +138,7 @@ def reset_bot(profile_id: str):
         with memory._lock, closing(memory.connect()) as db, db:
             db.execute("DELETE FROM revision_notes WHERE bot_id=?", (bot_id,))
             db.execute("DELETE FROM revision_drafts WHERE bot_id=?", (bot_id,))
+            db.execute("DELETE FROM note_jobs WHERE bot_id=?", (bot_id,))
             db.execute("DELETE FROM review_attempts WHERE bot_id=?", (bot_id,))
             db.execute("DELETE FROM review_schedule WHERE bot_id=?", (bot_id,))
             db.execute("DELETE FROM topic_terms WHERE bot_id=?", (bot_id,))

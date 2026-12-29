@@ -9,6 +9,8 @@ import struct
 import threading
 import time
 from collections import defaultdict, deque
+from contextlib import closing
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 from uuid import UUID, uuid4
@@ -25,7 +27,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import brains, curriculum, engine, materials, memory, review, views
+from . import brains, curriculum, engine, materials, memory, review, revision, views
 from .llm import LLM, LLMError, Spend
 from .models import CurriculumMatch, Level, Session, Subject, TeachingMinutes
 
@@ -39,7 +41,16 @@ MAX_BODY = 700_000
 SESSION_LIFE = 2 * 3600
 MAX_SESSIONS = 300
 
-app = FastAPI(title="Get It?", docs_url=None, redoc_url=None, openapi_url=None)
+@asynccontextmanager
+async def lifespan(_app):
+    worker = revision.start_worker()
+    try:
+        yield
+    finally:
+        revision.stop_worker(worker)
+
+
+app = FastAPI(title="Get It?", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.include_router(curriculum.router)
 app.include_router(brains.router)
@@ -172,6 +183,19 @@ def run_step(s: Session, step: str, work) -> None:
 @app.get("/api/health")
 def health():
     return {"ok": True, "live": llm.available}
+
+
+@app.get("/api/ready")
+def ready():
+    """Check the local data stores without making an AI request."""
+    try:
+        for connect in (memory.connect, brains.connect, curriculum._connect):
+            with closing(connect()) as db:
+                db.execute("SELECT 1").fetchone()
+    except Exception:
+        log.exception("Data stores are not ready")
+        raise HTTPException(503, "Data stores are temporarily unavailable.") from None
+    return {"ready": True}
 
 
 @app.post("/api/sessions", status_code=202)

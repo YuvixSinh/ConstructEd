@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from app import engine, main, memory
+from app import engine, main, memory, revision
 from app.models import Belief, Message, Session
 
 
@@ -63,3 +63,20 @@ def test_teaching_context_is_bounded_and_prioritises_relevance_and_changes():
     ids = {b["id"] for b in selected}
     assert len(ids) == 24 and {"b0", "b1"} <= ids
     assert len(engine.notebook_view(notebook)) == 50
+
+
+def test_notes_jobs_coalesce_and_update_without_a_model():
+    profile = str(uuid4())
+    bot = memory.ensure_bot(profile)
+    lesson = Session(profile_id=profile, bot_id=bot["bot_id"], topic="Adding fractions", subject="maths",
+                     notebook=[Belief(id="b1", text="A denominator names equal parts.", origin="taught")])
+    memory.remember(lesson)
+    lesson.notebook.append(Belief(id="b2", text="Numerators count selected parts.", origin="taught"))
+    memory.remember(lesson)
+    with closing(memory.connect()) as db:
+        assert db.execute("SELECT COUNT(*) FROM note_jobs").fetchone()[0] == 1
+        assert db.execute("SELECT COUNT(*) FROM revision_drafts").fetchone()[0] == 0
+    assert revision.process_pending() == 1
+    assert revision.process_pending() == 0
+    result = revision.local(profile, revision.Request(topic="Adding fractions", subject="maths", level="standard"))
+    assert [point["belief_ids"] for section in result["revision"]["sections"] for point in section["points"]] == [["b1"], ["b2"]]

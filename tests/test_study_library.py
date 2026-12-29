@@ -4,8 +4,8 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from app import brains, main, materials, memory
-from app.models import Belief, Session
+from app import brains, main, materials, memory, review, storage
+from app.models import Belief, Message, Session
 
 
 def seed(profile, topic="Adding fractions"):
@@ -24,6 +24,8 @@ def test_review_queue_ratings_conflicts_and_reset():
         queue = client.get(path + "/reviews").json()
         assert queue["due_count"] == 1
         item = queue["items"][0]
+        prompt = client.get(path + "/reviews/prompt", params={"topic_key": item["topic_key"]}).json()["prompt"]
+        assert "____" in prompt and "denominators" not in prompt.casefold()
         rating = {"topic_key": item["topic_key"], "version": item["version"],
                   "rating": "good", "recall_text": "Equal parts"}
         saved = client.post(path + "/reviews/rate", json=rating)
@@ -109,3 +111,38 @@ def test_interrupted_background_step_is_reported_after_restart():
     with TestClient(main.app) as client:
         response = client.get(f"/api/sessions/{lesson.id}").json()
         assert response["state"] == "error" and response["failed_step"] == "examining"
+
+
+def test_cloze_avoids_empty_or_trivial_prompts():
+    assert review.cloze("Photosynthesis", "Photosynthesis") is None
+    assert review.cloze("Plants absorb sunlight for energy.", "Plants") == "Plants absorb ____ for energy."
+
+
+def test_snapshot_parts_are_shared_and_unused_parts_are_removed():
+    profile = str(uuid4())
+    first = seed(profile)
+    first.messages = [Message(id="m1", role="teacher", text="An explanation")]
+    second = Session(profile_id=profile, bot_id=first.bot_id, topic=first.topic, subject=first.subject,
+                     notebook=[b.model_copy(deep=True) for b in first.notebook],
+                     messages=[m.model_copy(deep=True) for m in first.messages])
+    brains.save(first)
+    brains.save(second)
+    with closing(brains.connect()) as db:
+        assert db.execute("SELECT COUNT(*) FROM snapshot_parts").fetchone()[0] == 2
+        assert db.execute("SELECT COUNT(*) FROM brain_parts").fetchone()[0] == 4
+    first.notebook[0].text = "A corrected explanation."
+    brains.save(first)
+    assert brains.load(second.brain_id).notebook[0].text != first.notebook[0].text
+    second.notebook[0].text = first.notebook[0].text
+    brains.save(second)
+    with closing(brains.connect()) as db:
+        assert db.execute("SELECT COUNT(*) FROM snapshot_parts").fetchone()[0] == 2
+
+
+def test_legacy_inline_snapshot_still_loads():
+    lesson = seed(str(uuid4()))
+    brains.save(lesson)
+    with closing(brains.connect()) as db, db:
+        db.execute("UPDATE brains SET snapshot=? WHERE id=?",
+                   (storage.pack_json(lesson.model_dump_json()), lesson.brain_id))
+    assert brains.load(lesson.brain_id).notebook[0].text == lesson.notebook[0].text

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import os
+import hashlib
+import json
 import sqlite3
 import time
 import math
@@ -33,6 +35,13 @@ def _initialize(db: sqlite3.Connection) -> None:
         CREATE TABLE IF NOT EXISTS brain_sessions (
             session_id TEXT PRIMARY KEY, brain_id TEXT NOT NULL UNIQUE
         );
+        CREATE TABLE IF NOT EXISTS snapshot_parts (
+            digest TEXT PRIMARY KEY, payload BLOB NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS brain_parts (
+            brain_id TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(brain_id, digest)
+        );
+        CREATE INDEX IF NOT EXISTS brain_part_digest ON brain_parts(digest);
         CREATE TABLE IF NOT EXISTS leaderboard (
             profile_id TEXT PRIMARY KEY, brain_id TEXT NOT NULL, bot_name TEXT NOT NULL,
             topic TEXT NOT NULL, level TEXT NOT NULL, score INTEGER NOT NULL,
@@ -48,13 +57,64 @@ def _initialize(db: sqlite3.Connection) -> None:
         WHERE s.brain_id IS NULL OR x.brain_id IS NULL""")
     while batch := rows.fetchmany(100):
         for row in batch:
-            s = Session.model_validate_json(storage.unpack_json(row["snapshot"]))
+            s = decode(db, row["snapshot"])
             _index_summary(db, s, row["updated_at"], row["id"])
             db.execute("INSERT OR IGNORE INTO brain_sessions VALUES (?, ?)", (s.id, row["id"]))
 
 
 def connect() -> sqlite3.Connection:
     return storage.connect(DB_PATH, _initialize)
+
+
+def _batches(values, size=400):
+    values = list(values)
+    for start in range(0, len(values), size):
+        yield values[start:start + size]
+
+
+def _encode(db, s: Session) -> bytes:
+    """Deduplicate unchanged notebook entries and messages across lesson snapshots."""
+    parts, manifest = {}, {"_snapshot_format": "parts-v1"}
+    manifest["session"] = json.loads(s.model_dump_json(exclude={"notebook", "messages"}))
+    for name in ("notebook", "messages"):
+        references = []
+        for item in getattr(s, name):
+            payload = item.model_dump_json()
+            digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+            parts[digest] = payload
+            references.append(digest)
+        manifest[name] = references
+    for batch in _batches(parts):
+        slots = ",".join("?" for _ in batch)
+        existing = {r["digest"] for r in db.execute(f"SELECT digest FROM snapshot_parts WHERE digest IN ({slots})", batch)}
+        db.executemany("INSERT OR IGNORE INTO snapshot_parts VALUES (?, ?)",
+                       ((digest, storage.pack_json(parts[digest])) for digest in batch if digest not in existing))
+    old = {r["digest"] for r in db.execute("SELECT digest FROM brain_parts WHERE brain_id=?", (s.brain_id,))}
+    db.executemany("DELETE FROM brain_parts WHERE brain_id=? AND digest=?",
+                   ((s.brain_id, digest) for digest in old - parts.keys()))
+    db.executemany("INSERT INTO brain_parts VALUES (?, ?)",
+                   ((s.brain_id, digest) for digest in parts.keys() - old))
+    for batch in _batches(old - parts.keys()):
+        slots = ",".join("?" for _ in batch)
+        db.execute(f"""DELETE FROM snapshot_parts WHERE digest IN ({slots})
+            AND NOT EXISTS (SELECT 1 FROM brain_parts r WHERE r.digest=snapshot_parts.digest)""", batch)
+    return storage.pack_json(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")))
+
+
+def decode(db, snapshot: str | bytes) -> Session:
+    """Read both legacy inline snapshots and deduplicated manifests."""
+    data = json.loads(storage.unpack_json(snapshot))
+    if data.get("_snapshot_format") != "parts-v1":
+        return Session.model_validate(data)
+    parts = {}
+    for batch in _batches(set(data["notebook"] + data["messages"])):
+        slots = ",".join("?" for _ in batch)
+        for row in db.execute(f"SELECT digest, payload FROM snapshot_parts WHERE digest IN ({slots})", batch):
+            parts[row["digest"]] = json.loads(storage.unpack_json(row["payload"]))
+    session = data["session"]
+    for name in ("notebook", "messages"):
+        session[name] = [parts[digest] for digest in data[name]]
+    return Session.model_validate(session)
 
 
 def save(s: Session) -> None:
@@ -73,7 +133,7 @@ def save(s: Session) -> None:
         db.execute("""
             INSERT INTO brains(id, profile_id, snapshot, updated_at) VALUES (?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot, updated_at=excluded.updated_at
-        """, (s.brain_id, s.profile_id, storage.pack_json(s.model_dump_json()), now))
+        """, (s.brain_id, s.profile_id, _encode(db, s), now))
         _index_summary(db, s, now)
         db.execute("INSERT OR IGNORE INTO brain_sessions VALUES (?, ?)", (s.id, s.brain_id))
 
@@ -88,20 +148,22 @@ def previous_exams(profile_id: str, topic: str, subject: str, level: str) -> dic
 
 def load(brain_id: str, profile_id: str | None = None) -> Session | None:
     with closing(connect()) as db:
+        db.execute("BEGIN")
         row = db.execute("SELECT profile_id, snapshot FROM brains WHERE id=?", (brain_id,)).fetchone()
-    if row is None or (profile_id is not None and row["profile_id"] != profile_id):
-        return None
-    return Session.model_validate_json(storage.unpack_json(row["snapshot"]))
+        if row is None or (profile_id is not None and row["profile_id"] != profile_id):
+            return None
+        return decode(db, row["snapshot"])
 
 
 def resume(session_id: str, created_after: float) -> Session | None:
     """Restore a still-open session after a process restart."""
     with closing(connect()) as db:
+        db.execute("BEGIN")
         row = db.execute("""SELECT b.snapshot FROM brain_sessions x JOIN brains b ON b.id=x.brain_id
             WHERE x.session_id=? AND b.closed=0 AND b.updated_at>=?""", (session_id, created_after)).fetchone()
-    if not row:
-        return None
-    s = Session.model_validate_json(storage.unpack_json(row["snapshot"]))
+        if not row:
+            return None
+        s = decode(db, row["snapshot"])
     return s if s.created >= created_after else None
 
 
@@ -186,12 +248,13 @@ def detail(brain_id: str, profile_id: str):
     from . import views
 
     with closing(connect()) as db:
+        db.execute("BEGIN")
         row = db.execute("""
             SELECT snapshot, updated_at, closed FROM brains WHERE id=? AND profile_id=?
         """, (brain_id, profile_id)).fetchone()
-    if row is None:
-        raise HTTPException(404, "This saved bot was not found.")
-    s = Session.model_validate_json(storage.unpack_json(row["snapshot"]))
+        if row is None:
+            raise HTTPException(404, "This saved bot was not found.")
+        s = decode(db, row["snapshot"])
     notebook = [{"id": b.id, "text": b.text, "status": b.status, "origin": b.origin,
                  "history": [h.model_dump() for h in b.history]} for b in s.notebook]
     drawings = {m.id: m.drawing_png for m in s.messages if getattr(m, "drawing_png", None)}

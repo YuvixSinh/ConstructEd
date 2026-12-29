@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import time
 import uuid
+import re
 from contextlib import closing
 from typing import Literal
 
@@ -59,6 +60,39 @@ class ReviewResult(BaseModel):
     version: int = Field(ge=0)
     rating: Rating
     recall_text: str = Field("", max_length=2000)
+
+
+def cloze(text: str, topic: str) -> str | None:
+    """Hide a meaningful term in a saved idea for a local recall prompt."""
+    if len(re.findall(r"[^\W_]+", text)) < 4:
+        return None
+    excluded = set(re.findall(r"[^\W_]+", topic.casefold()))
+    candidates = [m.group() for m in re.finditer(r"[^\W\d_]{5,}", text)
+                  if m.group().casefold() not in excluded]
+    if not candidates:
+        return None
+    term = max(candidates, key=len)
+    return re.sub(rf"(?<!\w){re.escape(term)}(?!\w)", "____", text, flags=re.IGNORECASE)
+
+
+@router.get("/api/profiles/{profile_id}/bot/reviews/prompt")
+def prompt(profile_id: str, topic_key: str = Query(min_length=1, max_length=180)):
+    from . import memory
+    from .memory_api import _bot_id
+
+    with closing(memory.connect()) as db:
+        bot = _bot_id(db, profile_id)
+        schedule = db.execute("""SELECT repetitions FROM review_schedule
+            WHERE bot_id=? AND topic_key=?""", (bot, topic_key)).fetchone()
+        if not schedule:
+            raise HTTPException(404, "This topic has no review scheduled.")
+        count = db.execute("""SELECT COUNT(*) FROM nodes
+            WHERE bot_id=? AND topic_key=? AND status='active'""", (bot, topic_key)).fetchone()[0]
+        if not count:
+            return {"prompt": None}
+        idea = db.execute("""SELECT text FROM nodes WHERE bot_id=? AND topic_key=? AND status='active'
+            ORDER BY id LIMIT 1 OFFSET ?""", (bot, topic_key, schedule["repetitions"] % count)).fetchone()
+    return {"prompt": cloze(idea["text"], topic_key.split(":", 2)[-1]) if idea else None}
 
 
 @router.get("/api/profiles/{profile_id}/bot/reviews")

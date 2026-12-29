@@ -54,6 +54,11 @@ def _initialize(db: sqlite3.Connection) -> None:
             bot_id TEXT NOT NULL, topic_key TEXT NOT NULL, sources TEXT NOT NULL,
             payload TEXT NOT NULL, PRIMARY KEY(bot_id, topic_key)
         );
+        CREATE TABLE IF NOT EXISTS note_jobs (
+            bot_id TEXT NOT NULL, topic_key TEXT NOT NULL, queued_at REAL NOT NULL,
+            PRIMARY KEY(bot_id, topic_key)
+        );
+        CREATE INDEX IF NOT EXISTS note_jobs_age ON note_jobs(queued_at);
     """)
     memory_recall.initialize(db)
     review.initialize(db)
@@ -83,7 +88,12 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
     if len(snapshot) >= 4096:
         snapshot = storage.pack_json(snapshot)
     with _lock, closing(connect()) as db, db:
-        revision.update_draft(db, bot_id, key, revision.sources({"notebook": notebook, "messages": messages}))
+        # Preserve an older polished-only record as the baseline during upgrade.
+        legacy = db.execute("""SELECT 1 FROM revision_notes n WHERE n.bot_id=? AND n.topic_key=?
+            AND NOT EXISTS (SELECT 1 FROM revision_drafts d WHERE d.bot_id=n.bot_id AND d.topic_key=n.topic_key)""",
+            (bot_id, key)).fetchone()
+        if legacy:
+            revision.update_draft(db, bot_id, key, revision.sources({"notebook": notebook, "messages": messages}))
         db.execute("""
             INSERT INTO topics VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(bot_id, topic_key) DO UPDATE SET
@@ -122,6 +132,8 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
 
         memory_graph.link(db, bot_id, key, taught, changed, evidence)
         review.sync(db, bot_id, key, any(b.status == "active" for b in taught), time.time())
+        db.execute("INSERT OR IGNORE INTO note_jobs VALUES (?, ?, ?)", (bot_id, key, time.time()))
+    revision.wake_worker()
 
 
 def remember(s: Session) -> None:
@@ -146,9 +158,10 @@ def _legacy(profile_id: str) -> list[Session]:
     from . import brains
 
     with closing(brains.connect()) as db:
+        db.execute("BEGIN")
         rows = db.execute("SELECT snapshot FROM brains WHERE profile_id=? ORDER BY updated_at",
                           (profile_id,)).fetchall()
-    return [Session.model_validate_json(storage.unpack_json(r["snapshot"])) for r in rows]
+        return [brains.decode(db, r["snapshot"]) for r in rows]
 
 
 def _import_legacy(bot_id: str, sessions: list[Session]) -> None:
