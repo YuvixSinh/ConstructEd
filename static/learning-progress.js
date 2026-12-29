@@ -1,5 +1,13 @@
 import { formatOutcomeDate, loadOutcomeCatalogue } from "./outcome-checks.js";
 
+export function outcomeScoreLines(scores = {}) {
+  const labels = { baseline: "Before study", immediate: "After study", delayed: "Seven-day follow-up" };
+  return Object.entries(labels).filter(([stage]) => scores[stage]).map(([stage, label]) => {
+    const result = scores[stage];
+    return `${label} · ${result.score}/${result.total}`;
+  });
+}
+
 // Read-only progress overview. All actions open existing study flows.
 export function setupLearningProgress({ api, profileId, container, openReview, openTopic, openPractice,
   subjectName = (x) => x, levelName = (x) => x }) {
@@ -70,10 +78,11 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
     if (data.outcome_checks?.length) {
       const section = node("section", undefined, "revision-section");
       section.append(node("h2", "Independent learning checks"));
+      section.append(node("p", "Scores describe these questions only. The forms have not been independently equated, and results do not establish exam grades or the effect of studying.", "small"));
       const list = node("ul");
       const appendCheck = (check) => {
         const row = node("li");
-        const marks = Object.entries(check.scores).map(([stage, value]) => `${stage} ${value.score}/${value.total}`).join(" · ");
+        const marks = outcomeScoreLines(check.scores).join(" · ");
         row.append(node("strong", check.topic.topic), node("p", `${levelName(check.topic.level)} · ${marks || "No scores yet"}`, "small"));
         if (check.phase === "waiting") row.append(node("p", `Follow-up opens ${formatOutcomeDate(check.due_at)}.`, "small"));
         if (openTopic) row.append(button("Open learning check", () => openTopic(check.topic)));

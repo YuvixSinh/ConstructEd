@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { setupLearningProgress } from "../static/learning-progress.js";
+import { outcomeScoreLines, setupLearningProgress } from "../static/learning-progress.js";
 
 class Element {
   constructor(tag) { this.tag = tag; this.childNodes = []; this.listeners = {}; this.attributes = {}; this.textContent = ""; }
@@ -21,6 +21,12 @@ const payload = {
     bot_assessment: { best_score: 30, total: 50 } }],
   activity: [{ kind: "learner_practice", topic: "Fractions", score: 4, total: 5, at: 1 }], has_more: false,
 };
+
+test("independent scores use study order and omit unfinished stages", () => {
+  assert.deepEqual(outcomeScoreLines({ delayed: { score: 2, total: 3 }, baseline: { score: 1, total: 3 } }),
+    ["Before study · 1/3", "Seven-day follow-up · 2/3"]);
+  assert.deepEqual(outcomeScoreLines(), []);
+});
 
 test("progress labels result types and opens existing study actions", async (t) => {
   const original = globalThis.document;

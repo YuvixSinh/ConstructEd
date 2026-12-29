@@ -1,5 +1,26 @@
 # Competitive research and launch priorities
 
+## Follow-up source review
+
+The [TeachBack FAQ](https://tryteachback.app/help) describes one free teaching
+session per day, with an exam bank and practice mode on a paid plan. The
+[Save My Exams plan guide](https://www.savemyexams.com/learning-hub/support/why-pay-for-save-my-exams/)
+describes personalised target tests and exam-question feedback, with availability
+depending on course and plan. [TeachMeBack](https://www.teachmeback.ai/)
+also advertises interactive teaching sessions and voice usage. These are vendor
+claims. The review did not test paid accounts or establish usage or sales.
+
+The [Education Endowment Foundation](https://educationendowmentfoundation.org.uk/education-evidence/teaching-learning-toolkit/metacognition-and-self-regulation)
+reports evidence for explicitly taught metacognitive strategies and notes the
+challenge of implementation. This supports evaluating the learning design.
+It provides no estimate of the effect of this app.
+
+The practical test is whether learners can spot and correct a gap using the
+saved explanation, then complete unseen follow-up questions. The competitors'
+public descriptions do not establish that Get It? performs better. A comparison
+needs observed task completion, independently reviewed questions, equal study
+time, return rates and recorded purchases with denominators.
+
 Research date 29 December 2026. These are public vendor descriptions, checked on the linked pages. Feature availability and prices can vary. We have not independently benchmarked paid accounts or measured conversion.
 
 | Product | Observed workflow | Implication for Get It? |
