@@ -20,6 +20,8 @@ router = APIRouter()
 
 
 def _initialize(db: sqlite3.Connection) -> None:
+    from . import profile_data
+
     db.executescript("""
         CREATE TABLE IF NOT EXISTS brains (
             id TEXT PRIMARY KEY, profile_id TEXT NOT NULL, snapshot TEXT NOT NULL,
@@ -66,6 +68,7 @@ def _initialize(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE teaching_receipts ADD COLUMN expires_at REAL NOT NULL DEFAULT 0")
         db.execute("UPDATE teaching_receipts SET expires_at=? WHERE expires_at=0", (time.time() + 7200,))
     db.execute("CREATE INDEX IF NOT EXISTS teaching_receipt_expiry ON teaching_receipts(expires_at)")
+    profile_data.initialize(db)
     progress.initialize(db)
     exam_history.initialize(db)
     # Backfill once for databases created before the summary index existed.
@@ -321,6 +324,18 @@ def leaderboard(level: Level | None = None):
                                     tuple(r["profile_id"] for r in rows))}
     entries = []
     for row in rows:
-        bot = bots.get(row["profile_id"]) or memory.ensure_bot(row["profile_id"])
+        bot = bots.get(row["profile_id"])
+        if not bot:
+            # A profile may be between the two steps of a deletion. Never
+            # recreate its bot from an old leaderboard row.
+            from . import main, profile_data
+            try:
+                with main.profile_guard(row["profile_id"]):
+                    profile_data.assert_active(row["profile_id"])
+                    bot = memory.ensure_bot(row["profile_id"])
+            except HTTPException as exc:
+                if exc.status_code == 410:
+                    continue
+                raise
         entries.append({**dict(row), **bot, "total": 50})
     return {"entries": entries}

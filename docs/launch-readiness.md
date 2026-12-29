@@ -24,6 +24,8 @@ SQLite uses WAL for the learner stores and serializes writes. The persistent dis
 
 ## Data operations
 
+The profile menu exports the browser profile's saved lessons, notes, references, reviews, practice and feedback as JSON. It can delete the corresponding live learner records across both stores. Deletion is retried after a partial failure. A completed deletion retains a SHA-256 digest of the random profile identifier and timestamps so an old tab cannot recreate the deleted profile. Pending recovery temporarily retains the identifier. This operation does not erase existing backups, provider records or manually recorded pilot offers. Set and communicate separate retention periods for those systems.
+
 For SQLite, create a backup to a new directory with the app's configured paths:
 
 ```powershell

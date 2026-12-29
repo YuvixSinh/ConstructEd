@@ -1,5 +1,6 @@
 """Run an isolated browser smoke test. Requires Playwright and an installed browser."""
 import argparse
+import json
 import socket
 import sys
 import threading
@@ -198,6 +199,7 @@ def main():
             progress = page.locator("#learning-progress")
             progress.get_by_text("Progress updated.").wait_for()
             progress.get_by_text("Your practice · 5/5", exact=False).wait_for()
+            shot("progress")
             progress.get_by_role("button", name="Open practice").click()
             page.locator(".topic-practice-form fieldset").first.wait_for()
             page.locator("#notes-back").click()
@@ -258,6 +260,12 @@ def main():
                 raise AssertionError("Mobile notes have horizontal overflow.")
             shot("mobile-notes")
             page.locator("#notes-back").click()
+            page.locator("#progress-open").click()
+            page.get_by_text("Progress updated.").wait_for()
+            if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
+                raise AssertionError("Mobile progress has horizontal overflow.")
+            shot("mobile-progress")
+            page.locator("#progress-back").click()
             page.locator("#plan-open").click()
             page.locator(".plan-day").first.wait_for()
             if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
@@ -293,6 +301,24 @@ def main():
             fallback.locator(".brain-browser input").fill("denominator")
             fallback.locator(".brain-idea-list").get_by_text("A denominator names equal parts.").wait_for()
             fallback.close()
+            old_profile = page.evaluate("localStorage.getItem('gotit-profile')")
+            page.locator("#profile-data-open").click()
+            with page.expect_download() as export_event:
+                page.locator("#profile-data-export").click()
+            exported = json.loads(Path(export_event.value.path()).read_text(encoding="utf-8"))
+            assert exported["format"] == "constructed-profile-v1" and exported["profile_id"] == old_profile
+            assert page.locator("#profile-data-delete").is_disabled()
+            page.locator("#profile-data-confirm").check()
+            def fail_deletion(route):
+                route.fulfill(status=503, content_type="application/json", body='{"detail":"Please retry deletion."}')
+            page.route("**/api/profiles/*/data/delete", fail_deletion)
+            page.locator("#profile-data-delete").click()
+            page.get_by_text("Your browser profile has been kept", exact=False).wait_for()
+            assert page.evaluate("localStorage.getItem('gotit-profile')") == old_profile
+            page.unroute("**/api/profiles/*/data/delete", fail_deletion)
+            page.locator("#profile-data-delete").click()
+            page.locator("#welcome-form").wait_for()
+            assert page.evaluate("localStorage.getItem('gotit-profile')") != old_profile
             browser.close()
             print("Study UI smoke passed on desktop and mobile.")
     finally:

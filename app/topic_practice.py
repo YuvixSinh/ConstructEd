@@ -167,12 +167,12 @@ def _require_current(db, profile_id, key, fingerprint):
 @router.post("/api/profiles/{profile_id}/bot/topic-practice")
 def generate_practice(profile_id: str, body: GenerateRequest,
                       topic: str = Query(min_length=3, max_length=80), subject: Subject = ..., level: Level = ...):
-    from . import main, memory
+    from . import main, memory, profile_data
 
     if not body.consent:
         raise HTTPException(422, "Explicit consent is required to send these taught ideas to the AI service.")
     key, generation = _key(topic, subject, level), uuid.uuid4().hex
-    with closing(memory.connect()) as db, db:
+    with profile_data.operation(profile_id), closing(memory.connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         bot, source, count = _require_current(db, profile_id, key, body.fingerprint)
         result = _public(db, bot, key, body.fingerprint, source, count)
@@ -197,7 +197,7 @@ def generate_practice(profile_id: str, body: GenerateRequest,
             raise HTTPException(502, "The AI returned invalid practice. Please try again.") from exc
         raise
     changed = False
-    with closing(memory.connect()) as db, db:
+    with profile_data.operation(profile_id), closing(memory.connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         current_bot, current, _, _ = _snapshot(db, profile_id, key)
         if current_bot != bot or current != body.fingerprint:

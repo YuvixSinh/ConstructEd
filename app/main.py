@@ -28,7 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import brains, curriculum, engine, learner_checks, learning_progress, materials, memory, note_annotations, pilot_feedback, review, revision, session_runtime, study_plan, topic_links, topic_practice, turn_persistence, views
+from . import brains, curriculum, engine, learner_checks, learning_progress, materials, memory, note_annotations, pilot_feedback, profile_data, review, revision, session_runtime, study_plan, topic_links, topic_practice, turn_persistence, views
 from .llm import LLM, LLMError, Spend
 from .models import CurriculumMatch, Level, Session, Subject, TeachingMinutes
 from .spend_storage import PostgresLedger
@@ -48,9 +48,11 @@ async def lifespan(_app):
     worker = revision.start_worker()
     lessons = session_runtime.start_worker(recover_step, cleanup_shared)
     turns = turn_persistence.start_worker(recover_turn)
+    deletions = profile_data.start_worker()
     try:
         yield
     finally:
+        profile_data.stop_worker(deletions)
         turn_persistence.stop_worker(turns)
         session_runtime.stop_worker(lessons)
         revision.stop_worker(worker)
@@ -70,6 +72,7 @@ app.include_router(note_annotations.router)
 app.include_router(topic_links.router)
 app.include_router(topic_practice.router)
 app.include_router(learning_progress.router)
+app.include_router(profile_data.router)
 llm = LLM(Spend("live", float(os.getenv("LIVE_BUDGET_USD", "2.50")),
                 os.getenv("SPEND_PATH", str(ROOT / ".spend.json"))))
 sessions: dict[str, tuple[Session, threading.Lock]] = {}
@@ -118,7 +121,7 @@ def profile_guard(profile_id: str):
         with session_runtime.profile_guard(profile_id):
             yield
     else:
-        with profile_lock:
+        with profile_data.local_guard(profile_id):
             yield
 
 
@@ -135,19 +138,27 @@ def recover_turn(profile_id: str) -> None:
     if session_runtime.enabled():
         try:
             with session_runtime.profile_guard(profile_id, wait=False):
+                profile_data.assert_active(profile_id)
                 turn_persistence.flush(profile_id)
         except HTTPException as exc:
-            if exc.status_code not in (409, 503):
+            if exc.status_code not in (409, 410, 503):
                 raise
         return
-    with profile_lock:
+    with profile_guard(profile_id):
+        try:
+            profile_data.assert_active(profile_id)
+        except HTTPException as exc:
+            if exc.status_code == 410:
+                return
+            raise
+        with profile_lock:
+            locks = [lock for session, lock in sessions.values() if session.profile_id == profile_id]
         acquired = []
         try:
-            for session, lock in sessions.values():
-                if session.profile_id == profile_id:
-                    if not lock.acquire(blocking=False):
-                        return
-                    acquired.append(lock)
+            for lock in locks:
+                if not lock.acquire(blocking=False):
+                    return
+                acquired.append(lock)
             turn_persistence.flush(profile_id)
         finally:
             for lock in reversed(acquired):
@@ -160,15 +171,18 @@ def sync_profile(profile_id: str) -> None:
         return
     if session_runtime.enabled():
         with session_runtime.profile_guard(profile_id):
+            profile_data.assert_active(profile_id)
             flush_required(profile_id)
         return
-    with profile_lock:
+    with profile_guard(profile_id):
+        profile_data.assert_active(profile_id)
+        with profile_lock:
+            locks = [lock for session, lock in sessions.values() if session.profile_id == profile_id]
         acquired = []
         try:
-            for session, lock in sessions.values():
-                if session.profile_id == profile_id:
-                    lock.acquire()
-                    acquired.append(lock)
+            for lock in locks:
+                lock.acquire()
+                acquired.append(lock)
             flush_required(profile_id)
         finally:
             for lock in reversed(acquired):
@@ -179,7 +193,19 @@ def load_shared(sid: str) -> Session:
     s = brains.resume(sid, time.time() - SESSION_LIFE)
     if not s:
         raise HTTPException(404, "This session has expired. Please start again.")
-    s.bot_name = memory.ensure_bot(s.profile_id, s.bot_name)["bot_name"]
+    # Status and initial session lookup are reads. Waiting on the lesson guard
+    # here would hide an in-flight turn from SessionLock's nonblocking acquire.
+    profile_data.assert_active(s.profile_id)
+    with closing(memory.connect()) as db:
+        bot = db.execute("SELECT bot_name FROM bots WHERE profile_id=?", (s.profile_id,)).fetchone()
+    if bot:
+        s.bot_name = bot["bot_name"]
+    else:
+        # Older saved lessons may predate the bot table. Creation must still
+        # coordinate with deletion and any in-flight transition.
+        with session_runtime.profile_guard(s.profile_id, wait=False):
+            profile_data.assert_active(s.profile_id)
+            s.bot_name = memory.ensure_bot(s.profile_id, s.bot_name)["bot_name"]
     return s
 
 
@@ -188,18 +214,24 @@ def find(sid: str):
         s = load_shared(sid)
         return s, session_runtime.SessionLock(s, load_shared)
     with profile_lock:
-        if sid not in sessions:
-            s = brains.resume(sid, time.time() - SESSION_LIFE)
-            if not s or len(sessions) >= MAX_SESSIONS:
-                raise HTTPException(404, "This session has expired. Please start again.")
-            if s.state in ("preparing", "examining"):
-                s.failed_step = s.state
-                s.state = "error"
-                s.error = "This step was interrupted when the server restarted. Please try again."
-                brains.save(s)
-            sessions[sid] = (s, threading.Lock())
-        s, lock = sessions[sid]
-    s.bot_name = memory.ensure_bot(s.profile_id, s.bot_name)["bot_name"]
+        entry = sessions.get(sid)
+    s = entry[0] if entry else brains.resume(sid, time.time() - SESSION_LIFE)
+    if not s:
+        raise HTTPException(404, "This session has expired. Please start again.")
+    with profile_guard(s.profile_id):
+        profile_data.assert_active(s.profile_id)
+        with profile_lock:
+            if sid not in sessions:
+                if entry or len(sessions) >= MAX_SESSIONS:
+                    raise HTTPException(404, "This session has expired. Please start again.")
+                if s.state in ("preparing", "examining"):
+                    s.failed_step = s.state
+                    s.state = "error"
+                    s.error = "This step was interrupted when the server restarted. Please try again."
+                    brains.save(s)
+                sessions[sid] = (s, threading.Lock())
+            s, lock = sessions[sid]
+        s.bot_name = memory.ensure_bot(s.profile_id, s.bot_name)["bot_name"]
     return s, lock
 
 
@@ -208,18 +240,25 @@ def retire_brain(brain_id: str) -> None:
     s = brains.load(brain_id)
     if not s:
         return
-    if session_runtime.enabled():
-        with session_runtime.profile_guard(s.profile_id):
+    with profile_guard(s.profile_id):
+        try:
+            profile_data.assert_active(s.profile_id)
+        except HTTPException as exc:
+            if exc.status_code == 410:
+                return
+            raise
+        if session_runtime.enabled():
             flush_required(s.profile_id)
             brains.mark_closed(brain_id)
-        return
-    with profile_lock:
-        for sid, (session, lock) in list(sessions.items()):
-            if session.brain_id == brain_id:
-                with lock:
-                    flush_required(s.profile_id)
+            return
+        with profile_lock:
+            entries = [(sid, lock) for sid, (session, lock) in sessions.items() if session.brain_id == brain_id]
+        for sid, lock in entries:
+            with lock:
+                flush_required(s.profile_id)
+                with profile_lock:
                     sessions.pop(sid, None)
-                return
+            return
         flush_required(s.profile_id)
 
 
@@ -228,6 +267,19 @@ def retire_profile(profile_id: str) -> None:
         retire_brain(brain_id)
         brains.mark_closed(brain_id)
     flush_required(profile_id)
+
+
+def retire_for_deletion(profile_id: str) -> None:
+    """Discard pending lesson work while the caller holds the profile guard."""
+    if session_runtime.enabled():
+        # Shared lesson transitions already hold the same cross-worker guard.
+        return
+    with profile_lock:
+        entries = [(sid, lock) for sid, (session, lock) in sessions.items() if session.profile_id == profile_id]
+    for sid, lock in entries:
+        with lock:
+            with profile_lock:
+                sessions.pop(sid, None)
 
 
 def ensure_active(s: Session) -> None:
@@ -241,7 +293,9 @@ def ensure_active(s: Session) -> None:
 
 
 def tidy() -> None:
-    for s, _ in list(sessions.values()):
+    with profile_lock:
+        entries = list(sessions.values())
+    for s, _ in entries:
         if s.created < time.time() - SESSION_LIFE:
             retire_brain(s.brain_id)
             brains.mark_closed(s.brain_id)
@@ -273,7 +327,7 @@ def run_step(s: Session, step: str, work) -> None:
         try:
             lock.acquire(blocking=False)
         except HTTPException as exc:
-            if exc.status_code in (404, 409, 503):
+            if exc.status_code in (404, 409, 410, 503):
                 return
             raise
         try:
@@ -309,7 +363,7 @@ def recover_step(sid: str, step: str) -> None:
     try:
         s = load_shared(sid)
     except HTTPException as exc:
-        if exc.status_code == 404:
+        if exc.status_code in (404, 410):
             return
         raise
 
@@ -370,7 +424,9 @@ def create(body: NewSession, request: Request, tasks: BackgroundTasks):
     limit(request, "session", SESSIONS_PER_HOUR, 3600, "You've started several sessions this hour. Please come back later.")
     profile_id = str(body.profile_id)
     with profile_guard(profile_id):
-        count = session_runtime.active_count(time.time() - SESSION_LIFE, MAX_SESSIONS) if session_runtime.enabled() else len(sessions)
+        profile_data.assert_active(profile_id)
+        with profile_lock:
+            count = session_runtime.active_count(time.time() - SESSION_LIFE, MAX_SESSIONS) if session_runtime.enabled() else len(sessions)
         if count >= MAX_SESSIONS:
             raise HTTPException(503, "Pip has too many teachers right now. Please try again soon.")
         subject = body.subject or "other"
@@ -389,7 +445,8 @@ def create(body: NewSession, request: Request, tasks: BackgroundTasks):
             s.quick_scope = CurriculumMatch.model_validate(match) if match else None
             s.state = "teaching"
         if not session_runtime.enabled():
-            sessions[s.id] = (s, threading.Lock())
+            with profile_lock:
+                sessions[s.id] = (s, threading.Lock())
         brains.save(s)
         if body.practice_mode == "quick":
             return views.public(s)
@@ -546,13 +603,6 @@ async def guard(request: Request, call_next):
         size = request.headers.get("content-length", "")
         if not size.isdigit() or int(size) > MAX_BODY:
             return JSONResponse({"detail": "That's too large to send."}, 413)
-    path = request.url.path
-    if path.startswith("/api/profiles/"):
-        profile_id = path.split("/", 4)[3]
-        try:
-            await run_in_threadpool(sync_profile, profile_id)
-        except HTTPException as exc:
-            return JSONResponse({"detail": exc.detail}, exc.status_code)
     response = await call_next(request)
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
@@ -579,3 +629,6 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 @app.get("/")
 def home():
     return FileResponse(ROOT / "static" / "index.html")
+
+
+profile_data.install_route_guards(app, profile_guard, sync_profile)

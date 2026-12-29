@@ -1,6 +1,7 @@
 import { setFace } from "./face.js";
 import { Pad } from "./canvas.js";
 import { setupProfileControls } from "./profile-controls.js";
+import { setupProfileData } from "./profile-data.js";
 import { setupTopicSearch } from "./topic-search.js";
 import { setupNotesSidebar } from "./notes-sidebar.js";
 import { buildNotesHash, parseNotesHash } from "./notes-route.js";
@@ -882,6 +883,7 @@ async function resume() {
   } catch { leave(); }
 }
 
+setupProfileData({ api, profileId });
 setupProfileControls({
   api, botProfilePath, applyBotProfile,
   invalidateProfile: () => { profileFetchRun++; },

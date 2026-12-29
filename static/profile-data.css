@@ -1,0 +1,9 @@
+.profile-data-dialog { max-width: min(510px, calc(100vw - 32px)); }
+.profile-data-dialog section { border-top: 1px solid var(--line); padding: 16px 0; }
+.profile-data-dialog h3 { font-size: 1.05rem; }
+.profile-delete-confirm { display: flex; align-items: flex-start; gap: 10px; font-size: .92rem; margin: 12px 0; }
+.profile-delete-confirm input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+.profile-data-dialog .dialog-actions { margin-top: 10px; }
+@media (max-width: 650px) {
+  .top:has(#profile-data-open) { flex-wrap: wrap; gap: 8px; }
+}

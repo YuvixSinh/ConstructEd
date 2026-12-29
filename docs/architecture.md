@@ -21,6 +21,7 @@ The root start and stop files run `tools/local_app.py`. The launcher prepares th
 | `app/review.py` | Schedule self-rated topic reviews and produce local recall prompts |
 | `app/topic_practice.py` | Cache optional learner questions for a bounded snapshot of active taught ideas and store attempts |
 | `app/learning_progress.py` | Read bounded topic activity and aggregate learner, review and bot results separately |
+| `app/profile_data.py` | Export profile data and coordinate retryable deletion across learner stores |
 | `app/materials.py` | Store and index topic-scoped references for local excerpts |
 | `app/storage.py` | Initialize SQLite stores and compress lesson snapshots |
 | `app/llm.py` | Gemini requests, structured responses and estimated spending |

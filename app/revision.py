@@ -310,21 +310,22 @@ def local(profile_id: str, request: Request) -> dict:
 
 
 def generate(profile_id: str, request: Request, llm) -> dict:
-    from . import memory
+    from . import memory, profile_data
 
     key, topic, subject, level = memory.topic_key(request.topic, request.subject, request.level)
     base = {"topic": topic, "subject": subject, "level": level}
-    with closing(memory.connect()) as db:
-        bot = db.execute("SELECT bot_id FROM bots WHERE profile_id=?", (profile_id,)).fetchone()
-    if not bot and memory._legacy(profile_id):
-        bot = memory.ensure_bot(profile_id)
-    if not bot:
-        return {**base, "status": "empty", "cached": False, "revision": None}
-    bot_id = bot["bot_id"]
-    process_pending(bot_id, key)
+    with profile_data.operation(profile_id):
+        with closing(memory.connect()) as db:
+            bot = db.execute("SELECT bot_id FROM bots WHERE profile_id=?", (profile_id,)).fetchone()
+        if not bot and memory._legacy(profile_id):
+            bot = memory.ensure_bot(profile_id)
+        if not bot:
+            return {**base, "status": "empty", "cached": False, "revision": None}
+        bot_id = bot["bot_id"]
+        process_pending(bot_id, key)
     lock = _locks[hash((bot_id, key)) % len(_locks)]
     with lock:
-        with memory._lock:
+        with profile_data.operation(profile_id), memory._lock:
             ideas = _snapshot(bot_id, topic, subject, level)
             if not ideas:
                 return {**base, "status": "empty", "cached": False, "revision": None}
@@ -337,7 +338,7 @@ def generate(profile_id: str, request: Request, llm) -> dict:
         content = json.dumps({**base, "taught_ideas": ideas}, ensure_ascii=False)
         output = llm.call("revision", INSTRUCTIONS, content, Output)
         payload = validate(output, ideas)
-        with memory._lock:
+        with profile_data.operation(profile_id), memory._lock:
             if fingerprint(_snapshot(bot_id, topic, subject, level)) != digest:
                 raise ChangedRevision("The topic changed while notes were being prepared.")
             with closing(memory.connect()) as db, db:

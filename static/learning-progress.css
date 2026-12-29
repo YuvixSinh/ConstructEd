@@ -19,8 +19,12 @@
 .learning-progress-content { overflow-wrap: anywhere; }
 .learning-progress-content ul, .learning-progress-content ol { padding-left: 1.5rem; }
 .learning-progress-content section > ul > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.learning-progress-content section > ul { list-style: none; padding-left: 0; }
+.learning-progress-content section > ul > li > ul { color: var(--soft); font-size: .92rem; }
 .learning-progress-content li p { margin: 4px 0; }
-.learning-progress-content button { margin: 6px 8px 0 0; }
+.learning-progress-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.learning-progress-content button { margin: 6px 0 0; }
+.learning-progress-actions button { margin: 0; }
 .learning-progress-content section > ol > li { margin: 8px 0; }
 @media (max-width: 560px) {
   .learning-progress-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

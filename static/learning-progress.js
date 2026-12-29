@@ -75,9 +75,11 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
         details.append(node("li", `Bot knowledge check · Best ${a.best_score}/${a.total}`));
       }
       if (details.childNodes.length) row.append(details);
-      if (openTopic && topic.taught_at != null) row.append(button("Open notes", () => openTopic(topic)));
-      if (openPractice && topic.taught_at != null) row.append(button("Open practice", () => openPractice(topic)));
-      if (openReview && topic.review?.due_at != null) row.append(button("Review topic", () => openReview(topic.topic_key)));
+      const actions = node("div", undefined, "learning-progress-actions");
+      if (openTopic && topic.taught_at != null) actions.append(button("Open notes", () => openTopic(topic)));
+      if (openPractice && topic.taught_at != null) actions.append(button("Open practice", () => openPractice(topic)));
+      if (openReview && topic.review?.due_at != null) actions.append(button("Review topic", () => openReview(topic.topic_key)));
+      if (actions.childNodes.length) row.append(actions);
       list.append(row);
     }
     topics.append(data.topics.length ? list : node("p", "No saved topic activity yet. Teach a topic to get started.", "small"));

@@ -116,14 +116,14 @@ def get_check(profile_id: str, ident: str, version: int | None = Query(None, ge=
 
 @router.post("/api/profiles/{profile_id}/bot/materials/{ident}/learner-check")
 def generate_check(profile_id: str, ident: str, body: GenerateRequest):
-    from . import main, materials, memory
+    from . import main, materials, memory, profile_data
 
     if not body.consent:
         raise HTTPException(422, "Explicit consent is required to send this reference to the AI service.")
     generation_id = uuid.uuid4().hex
     # Reserve the version before calling the provider. A second process sees
     # the reservation and cannot start a duplicate generation.
-    with closing(memory.connect()) as db, db:
+    with profile_data.operation(profile_id), closing(memory.connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         material = materials._owned(db, profile_id, ident)
         if material["version"] != body.version:
@@ -156,7 +156,7 @@ def generate_check(profile_id: str, ident: str, body: GenerateRequest):
             db.execute("DELETE FROM learner_checks WHERE material_id=? AND version=? AND generation_id=?",
                        (ident, body.version, generation_id))
         raise
-    with closing(memory.connect()) as db, db:
+    with profile_data.operation(profile_id), closing(memory.connect()) as db, db:
         updated = db.execute("""UPDATE learner_checks SET status='ready', payload=?
             WHERE material_id=? AND version=? AND generation_id=?""",
                              (output.model_dump_json(), ident, body.version, generation_id)).rowcount
