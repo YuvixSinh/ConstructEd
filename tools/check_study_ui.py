@@ -20,7 +20,7 @@ def main():
     parser.add_argument("--channel", default="msedge", help="Playwright Chromium channel, or bundled")
     parser.add_argument("--screenshots", type=Path, help="Optional output directory for screenshots")
     args = parser.parse_args()
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import expect, sync_playwright
     from tests.ui_preview import app
     from app import main as app_main, teaching_help
 
@@ -215,7 +215,7 @@ def main():
             plan_page.locator("#plan-save").click()
             plan_page.get_by_role("button", name="Open follow-up").click()
             plan_page.locator(".outcome-check").get_by_role("heading", name="Seven-day follow-up").wait_for()
-            plan_page.wait_for_function("document.activeElement === document.querySelector('.outcome-check')", timeout=5000)
+            expect(plan_page.locator(".outcome-check")).to_be_focused(timeout=5000)
             plan_page.close()
             outcome.get_by_role("button", name="Check availability").click()
             outcome.get_by_role("heading", name="Seven-day follow-up").wait_for()
@@ -405,10 +405,29 @@ def main():
             practice.locator("#authored-practice-subtopic").select_option("chain-rule")
             practice.locator("fieldset").first.wait_for()
             for index in range(practice.locator("fieldset").count()):
-                practice.locator(f'input[name="authored-{index}"]').first.check()
+                if index == 0:
+                    from app import authored_practice
+                    bank_topic = authored_practice._topic("a-level-differentiation")
+                    first = authored_practice._questions(bank_topic, "chain-rule")[0]
+                    wrong_index = (first["correct_index"] + 1) % len(first["options"])
+                    practice.locator(f'input[name="authored-{index}"]').nth(wrong_index).check()
+                else:
+                    practice.locator(f'input[name="authored-{index}"]').first.check()
             practice.get_by_role("button", name="Mark answers").click()
             practice.get_by_text("Your result has been saved.").wait_for()
             practice.get_by_role("heading", name="Saved attempts").wait_for()
+            practice.get_by_role("button", name="Review mistakes").first.click()
+            review = practice.locator(".authored-attempt-review").first
+            review.get_by_text(f'Your answer · {first["options"][wrong_index]}', exact=True).wait_for()
+            review.get_by_text(f'Correct answer · {first["options"][first["correct_index"]]}', exact=True).wait_for()
+            worked_progress = context.new_page()
+            worked_progress.goto(f"http://127.0.0.1:{port}/", wait_until="networkidle")
+            worked_progress.locator("#progress-open").click()
+            worked_progress.get_by_text("Worked practice ·", exact=False).first.wait_for()
+            worked_progress.locator("li").filter(has_text="Differentiation").filter(
+                has_text="Worked practice ·").get_by_role("button", name="Open notes", exact=True).click()
+            worked_progress.locator(".authored-practice").get_by_role("heading", name="Worked practice questions").wait_for()
+            worked_progress.close()
             page.locator("#notes-back").click()
             page.locator("#notes-toggle").click()
             page.locator("#notes-search").fill("plant transport")

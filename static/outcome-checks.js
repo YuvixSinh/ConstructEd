@@ -39,15 +39,20 @@ export const formatOutcomeDate = (stamp) => new Date(stamp * 1000).toLocaleStrin
 export function focusOutcomeCheck(root = document) {
   const section = root.querySelector(".outcome-check");
   if (!section) return;
-  const focus = () => {
-    if (!section.isConnected || section.hidden) return false;
-    section.tabIndex = -1;
-    section.focus({ preventScroll: true });
-    section.scrollIntoView({ block: "start" });
-    return true;
+  const focus = (remaining = 3) => {
+    requestAnimationFrame(() => {
+      if (!section.isConnected || section.hidden) return;
+      section.tabIndex = -1;
+      section.focus({ preventScroll: true });
+      if (document.activeElement === section) section.scrollIntoView({ block: "start" });
+      else if (remaining > 1) focus(remaining - 1);
+    });
   };
-  if (focus()) return;
-  const observer = new MutationObserver(() => { if (focus() || !section.isConnected) observer.disconnect(); });
+  if (!section.hidden) { focus(); return; }
+  const observer = new MutationObserver(() => {
+    if (!section.isConnected) observer.disconnect();
+    else if (!section.hidden) { observer.disconnect(); focus(); }
+  });
   observer.observe(section, { attributes: true, attributeFilter: ["hidden"] });
   setTimeout(() => observer.disconnect(), 15000);
 }

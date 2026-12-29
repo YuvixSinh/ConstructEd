@@ -5,7 +5,7 @@ from uuid import uuid4
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app import brains, learning_progress, memory, topic_practice
+from app import authored_practice, brains, learning_progress, memory, topic_practice
 from app.models import Belief, Session
 from tests.test_postgres_storage import postgres, postgres_url
 
@@ -46,7 +46,8 @@ def check_overview():
     profile, other, fraction, geometry = seed()
     data = learning_progress.overview(profile, limit=2, recent=5, now=350)
     assert data["summary"] == {"saved_topics": 2, "reviews_due": 1, "reviews_completed": 1,
-        "practice_attempts": 3, "practiced_topics": 2, "bot_assessed_topics": 1, "bot_points": 32}
+        "practice_attempts": 3, "practiced_topics": 2, "worked_practice_attempts": 0,
+        "worked_practice_topics": 0, "bot_assessed_topics": 1, "bot_points": 32}
     assert [t["topic_key"] for t in data["topics"]] == [fraction, geometry]
     first = data["topics"][0]
     assert first["practice"] == {"attempts": 2, "latest": {"score": 3, "total": 5, "completed_at": 500}}
@@ -86,3 +87,31 @@ def test_progress_sqlite():
 
 def test_progress_postgres(postgres):
     check_overview()
+
+
+def check_worked_practice_without_notebook():
+    profile, other = str(uuid4()), str(uuid4())
+    topic = authored_practice.bank()["topics"][0]
+    selected = authored_practice._questions(topic, None)
+    with closing(memory.connect()) as db, db:
+        for owner, stamp, score in ((profile, 100, 2), (profile, 200, 3), (other, 300, 4)):
+            db.execute("INSERT INTO authored_practice_attempts VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                       (owner, str(uuid4()), topic["id"], "{}", "{}", score, len(selected), stamp))
+    data = learning_progress.overview(profile, now=350)
+    assert data["summary"]["worked_practice_attempts"] == 2
+    assert data["summary"]["worked_practice_topics"] == 1
+    assert data["summary"]["saved_topics"] == 0
+    row = data["topics"][0]
+    assert row["topic"] == "Differentiation" and row["taught_at"] is None
+    assert row["worked_practice"]["attempts"] == 2
+    assert row["worked_practice"]["latest"]["score"] == 3
+    assert data["activity"][0]["kind"] == "worked_practice"
+    assert learning_progress.overview(other, now=350)["summary"]["worked_practice_attempts"] == 1
+
+
+def test_worked_practice_appears_without_a_taught_notebook():
+    check_worked_practice_without_notebook()
+
+
+def test_worked_practice_appears_without_a_taught_notebook_postgres(postgres):
+    check_worked_practice_without_notebook()

@@ -13,10 +13,11 @@ class Element {
 const walk = (el) => [el, ...el.childNodes.flatMap(walk)];
 const payload = {
   summary: { saved_topics: 1, reviews_due: 1, reviews_completed: 2, practice_attempts: 3,
-    practiced_topics: 1, bot_assessed_topics: 1, bot_points: 30 },
+    practiced_topics: 1, worked_practice_attempts: 2, worked_practice_topics: 1, bot_assessed_topics: 1, bot_points: 30 },
   next_review: { topic_key: "maths:standard:fractions", topic: "Fractions", subject: "maths", level: "standard", due: true, due_at: 1 },
   topics: [{ topic_key: "maths:standard:fractions", topic: "Fractions", subject: "maths", level: "standard", taught_at: 1,
     practice: { attempts: 3, latest: { score: 4, total: 5 } }, review: { last_rating: "hard", due: true, due_at: 1 },
+    worked_practice: { attempts: 2, latest: { score: 3, total: 4 } },
     bot_assessment: { best_score: 30, total: 50 } }],
   activity: [{ kind: "learner_practice", topic: "Fractions", score: 4, total: 5, at: 1 }], has_more: false,
 };
@@ -33,6 +34,7 @@ test("progress labels result types and opens existing study actions", async (t) 
   await ui.refresh();
   const nodes = walk(host), text = nodes.map((n) => n.textContent).join(" ");
   assert.match(text, /Your practice · 4\/5/);
+  assert.match(text, /Worked practice · 3\/4/);
   assert.match(text, /Self-rated review · hard/);
   assert.match(text, /Bot knowledge check · Best 30\/50/);
   assert.ok(nodes.some((n) => n.attributes.role === "status"));

@@ -40,7 +40,7 @@ def overview(profile_id: str, limit: int = 20, recent: int = 10, now: float | No
     learner self-assessments, practice marks are answers to generated questions
     on taught notes, and bot marks are the bot's completed knowledge checks.
     """
-    from . import brains, memory, outcome_checks, progress
+    from . import authored_practice, brains, memory, outcome_checks, progress
 
     limit, recent = max(1, min(50, limit)), max(1, min(30, recent))
     now = time.time() if now is None else now
@@ -52,15 +52,50 @@ def overview(profile_id: str, limit: int = 20, recent: int = 10, now: float | No
         score_summary = progress.totals(scores, profile_id)
         summary = {"saved_topics": 0, "reviews_due": 0, "reviews_completed": 0,
                    "practice_attempts": 0, "practiced_topics": 0,
+                   "worked_practice_attempts": 0, "worked_practice_topics": 0,
                    "bot_assessed_topics": score_summary["topics"], "bot_points": score_summary["points"]}
         outcome_rows = db.execute("""SELECT * FROM outcome_studies WHERE profile_id=?
             ORDER BY started_at DESC, topic_id""", (profile_id,)).fetchall()
         outcome_summaries = [outcome_checks._summary(db, row, now) for row in outcome_rows]
         candidates: dict[str, float] = {}
         events = []
+        worked, worked_metadata = {}, {}
+        counts = db.execute("""SELECT COUNT(*) AS attempts, COUNT(DISTINCT topic_id) AS topics
+            FROM authored_practice_attempts WHERE profile_id=?""", (profile_id,)).fetchone()
+        summary.update(worked_practice_attempts=counts["attempts"], worked_practice_topics=counts["topics"])
+        bank_topics = {topic["id"]: topic for topic in authored_practice.bank()["topics"]}
+
+        def worked_key(ident):
+            topic = bank_topics.get(ident)
+            if not topic:
+                return None
+            key, name, subject, level = memory.topic_key(topic.get("topic", topic["title"]),
+                                                         topic.get("subject", "maths"), topic.get("level_key", "challenge"))
+            worked_metadata[key] = {"topic_key": key, "topic": name, "subject": subject, "level": level}
+            return key
+
+        for row in db.execute("""SELECT topic_id, score, total, completed_at, attempts FROM (
+            SELECT topic_id, score, total, completed_at,
+                COUNT(*) OVER (PARTITION BY topic_id) AS attempts,
+                ROW_NUMBER() OVER (PARTITION BY topic_id ORDER BY completed_at DESC, attempt_id DESC) AS rn
+            FROM authored_practice_attempts WHERE profile_id=?
+            ) ranked WHERE rn=1 ORDER BY completed_at DESC, topic_id LIMIT ?""", (profile_id, limit + 1)):
+            key = worked_key(row["topic_id"])
+            if key:
+                worked[key] = {"attempts": row["attempts"], "latest": {
+                    "score": row["score"], "total": row["total"], "completed_at": row["completed_at"]}}
+        for row in db.execute("""SELECT topic_id, score, total, completed_at FROM authored_practice_attempts
+            WHERE profile_id=? ORDER BY completed_at DESC, attempt_id DESC LIMIT ?""", (profile_id, recent)):
+            key = worked_key(row["topic_id"])
+            if key:
+                events.append({"kind": "worked_practice", "topic_key": key, "score": row["score"],
+                               "total": row["total"], "at": row["completed_at"]})
 
         def candidate(key, stamp):
             candidates[key] = max(candidates.get(key, float("-inf")), stamp)
+
+        for key, result in worked.items():
+            candidate(key, result["latest"]["completed_at"])
 
         next_review = None
         if bot_id:
@@ -99,10 +134,27 @@ def overview(profile_id: str, limit: int = 20, recent: int = 10, now: float | No
                            "total": row["total"], "at": row["at"]})
 
         selected = sorted(candidates, key=lambda key: (-candidates[key], key))[:limit]
+        # A topic can rank highly through recent teaching even when its worked
+        # practice is older than the bounded list of recent worked topics.
+        missing_worked = {}
+        for ident in bank_topics:
+            key = worked_key(ident)
+            if key in selected and key not in worked:
+                missing_worked[ident] = key
+        if missing_worked:
+            slots = ",".join("?" for _ in missing_worked)
+            for row in db.execute(f"""SELECT topic_id, score, total, completed_at, attempts FROM (
+                SELECT topic_id, score, total, completed_at,
+                    COUNT(*) OVER (PARTITION BY topic_id) AS attempts,
+                    ROW_NUMBER() OVER (PARTITION BY topic_id ORDER BY completed_at DESC, attempt_id DESC) AS rn
+                FROM authored_practice_attempts WHERE profile_id=? AND topic_id IN ({slots})
+                ) ranked WHERE rn=1""", (profile_id, *missing_worked)):
+                worked[missing_worked[row["topic_id"]]] = {"attempts": row["attempts"], "latest": {
+                    "score": row["score"], "total": row["total"], "completed_at": row["completed_at"]}}
         events.sort(key=lambda event: (-event["at"], event["kind"], event["topic_key"]))
         events = events[:recent]
         keys = set(selected) | {event["topic_key"] for event in events}
-        metadata, taught_at, practice, reviews, assessments = {}, {}, {}, {}, {}
+        metadata, taught_at, practice, reviews, assessments = dict(worked_metadata), {}, {}, {}, {}
         if keys:
             keys = sorted(keys)
             slots = ",".join("?" for _ in keys)
@@ -138,7 +190,7 @@ def overview(profile_id: str, limit: int = 20, recent: int = 10, now: float | No
         for key in selected:
             topics.append({**_identity(key, metadata), "last_activity_at": candidates[key],
                            "taught_at": taught_at.get(key),
-                           "practice": practice.get(key), "review": reviews.get(key),
+                           "practice": practice.get(key), "worked_practice": worked.get(key), "review": reviews.get(key),
                            "bot_assessment": assessments.get(key)})
         for event in events:
             event.update(_identity(event["topic_key"], metadata))

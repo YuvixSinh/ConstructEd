@@ -1,6 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAuthoredPractice, createPracticeAttempt, matchesAuthoredPractice } from "../static/authored-practice.js";
+import { createAuthoredPractice, createPracticeAttempt, matchesAuthoredPractice, practiceReviewItems } from "../static/authored-practice.js";
+
+test("saved practice reviews show the selected answer and filter correct questions", () => {
+  const topic = { questions: [
+    { id: "a", prompt: "First?", options: ["One", "Two"] },
+    { id: "b", prompt: "Second?", options: ["Three", "Four"] },
+  ] };
+  const result = { results: [
+    { question_id: "a", correct: false, correct_index: 1, explanation: "Two is correct." },
+    { question_id: "b", correct: true, correct_index: 0, explanation: "Three is correct." },
+  ] };
+  const items = practiceReviewItems(topic, result, { a: 0, b: 0 }, true);
+  assert.deepEqual(items, [{ number: 1, prompt: "First?", correct: false,
+    selected: "One", answer: "Two", explanation: "Two is correct." }]);
+  assert.equal(practiceReviewItems(topic, result, { a: 0, b: 0 }).length, 2);
+  assert.deepEqual(practiceReviewItems({ questions: [] }, result, {}), []);
+});
 
 test("authored practice matches each catalogue entry by subject, level, topic and aliases", () => {
   const entries = [

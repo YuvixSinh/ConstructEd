@@ -55,8 +55,10 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
     for (const [label, value] of [
       ["Saved topics", summary.saved_topics], ["Reviews due", summary.reviews_due],
       ["Self-rated reviews completed", summary.reviews_completed],
-      ["Learner practice attempts", summary.practice_attempts],
-      ["Topics practised by you", summary.practiced_topics],
+      ["Taught-note practice attempts", summary.practice_attempts],
+      ["Topics practised from taught notes", summary.practiced_topics],
+      ["Worked practice attempts", summary.worked_practice_attempts || 0],
+      ["Worked practice topics", summary.worked_practice_topics || 0],
       ["Bot knowledge checks completed by topic", summary.bot_assessed_topics],
     ]) {
       const pair = node("div");
@@ -64,7 +66,7 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
       stats.append(pair);
     }
     body.append(node("h2", "Progress summary"), stats,
-      node("p", "Practice marks reflect your answers on taught notes, which may contain mistakes. Reviews are self-rated. Bot knowledge-check marks measure the bot’s answers.", "small"));
+      node("p", "Taught-note practice can contain mistakes from the notes. Worked practice uses original questions. Reviews are self-rated. Bot checks measure the bot’s answers.", "small"));
     if (data.outcome_checks?.length) {
       const section = node("section", undefined, "revision-section");
       section.append(node("h2", "Independent learning checks"));
@@ -100,6 +102,10 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
         const p = topic.practice;
         details.append(node("li", `Your practice · ${p.latest.score}/${p.latest.total} on latest attempt · ${p.attempts} ${p.attempts === 1 ? "attempt" : "attempts"} across saved versions`));
       }
+      if (topic.worked_practice) {
+        const p = topic.worked_practice;
+        details.append(node("li", `Worked practice · ${p.latest.score}/${p.latest.total} on latest attempt · ${p.attempts} ${p.attempts === 1 ? "attempt" : "attempts"}`));
+      }
       if (topic.review) {
         const r = topic.review;
         details.append(node("li", `Self-rated review · ${r.last_rating || "Not yet rated"}${r.due ? " · Due now" : ""}`));
@@ -110,7 +116,9 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
       }
       if (details.childNodes.length) row.append(details);
       const actions = node("div", undefined, "learning-progress-actions");
-      if (openTopic && topic.taught_at != null) actions.append(button("Open notes", () => openTopic(topic)));
+      if (openTopic && (topic.taught_at != null || topic.worked_practice)) {
+        actions.append(button(topic.taught_at != null ? "Open notes" : "Open notes and worked practice", () => openTopic(topic)));
+      }
       if (openPractice && topic.taught_at != null) actions.append(button("Open practice", () => openPractice(topic)));
       if (openReview && topic.review?.due_at != null) actions.append(button("Review topic", () => openReview(topic.topic_key)));
       if (actions.childNodes.length) row.append(actions);
@@ -122,7 +130,7 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
     const activity = node("section", undefined, "revision-section");
     activity.append(node("h2", "Recent activity"));
     const history = node("ol");
-    const labels = { teaching: "Topic notes saved", learner_practice: "Your practice",
+    const labels = { teaching: "Topic notes saved", learner_practice: "Taught-note practice", worked_practice: "Worked practice",
       self_rated_review: "Self-rated review", bot_assessment: "Bot best knowledge check" };
     for (const event of data.activity) {
       const row = node("li");

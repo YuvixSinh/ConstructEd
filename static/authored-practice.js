@@ -35,6 +35,17 @@ export function createPracticeAttempt(makeId = randomTurnId) {
   };
 }
 
+export function practiceReviewItems(topic, result, answers, mistakesOnly = false) {
+  const questions = new Map((topic.questions || []).map((q) => [q.id, q]));
+  return (result.results || []).flatMap((mark, index) => {
+    const question = questions.get(mark.question_id);
+    if (!question || (mistakesOnly && mark.correct)) return [];
+    return [{ number: index + 1, prompt: question.prompt, correct: mark.correct,
+      selected: question.options[answers[mark.question_id]],
+      answer: question.options[mark.correct_index], explanation: mark.explanation }];
+  });
+}
+
 export function createAuthoredPractice({ api, profileId, selection }) {
   if (!selection?.subject || !selection?.level || !selection?.topic || typeof api !== "function") return null;
   const node = (tag, text, cls = "") => {
@@ -62,7 +73,20 @@ export function createAuthoredPractice({ api, profileId, selection }) {
   const attemptsPath = (id) => `/profiles/${encodeURIComponent(profileId)}/authored-practice/${encodeURIComponent(id)}/attempts`;
   let run = 0, busy = false;
 
-  function showHistory(host, attempts) {
+  function renderReview(host, topic, result, answers, mistakesOnly) {
+    const items = practiceReviewItems(topic, result, answers, mistakesOnly);
+    host.replaceChildren();
+    for (const item of items) {
+      const card = node("article", undefined, "check-explanation");
+      card.append(node("h3", `Question ${item.number} · ${item.correct ? "Correct" : "Review"}`),
+        node("p", item.prompt), node("p", `Your answer · ${item.selected ?? "Unavailable"}`),
+        node("p", `Correct answer · ${item.answer ?? "Unavailable"}`), node("p", item.explanation));
+      host.append(card);
+    }
+    if (!items.length) host.append(node("p", "No matching answers to review.", "small"));
+  }
+
+  function showHistory(host, attempts, topic, topicId, mine) {
     host.replaceChildren();
     if (!attempts.length) {
       host.append(node("p", "No saved attempts for this subtopic yet.", "small"));
@@ -73,7 +97,32 @@ export function createAuthoredPractice({ api, profileId, selection }) {
     for (const item of attempts) {
       const date = new Date(item.completed_at * 1000);
       const when = Number.isNaN(date.getTime()) ? "Saved attempt" : date.toLocaleString();
-      list.append(node("li", `${when} · ${item.score}/${item.total} correct`));
+      const row = node("li");
+      const review = node("div", undefined, "authored-attempt-review");
+      review.hidden = true;
+      let loaded = false, loading = false;
+      const label = item.score < item.total ? "Review mistakes" : "Review answers";
+      const open = button(label, async () => {
+        if (loading) return;
+        if (!review.hidden) {
+          review.hidden = true; open.textContent = label; open.setAttribute("aria-expanded", "false"); return;
+        }
+        review.hidden = false; open.textContent = "Hide review"; open.setAttribute("aria-expanded", "true");
+        if (loaded) return;
+        loading = true; review.replaceChildren(node("p", "Loading saved answers…", "small"));
+        try {
+          const data = await api(`${attemptsPath(topicId)}/${encodeURIComponent(item.attempt_id)}/review`, undefined, "GET");
+          if (mine !== run) return;
+          renderReview(review, topic, data.result, data.answers, item.score < item.total);
+          loaded = true;
+        } catch (error) {
+          review.replaceChildren(node("p", error.message || "The review could not be loaded.", "small"),
+            button("Try review again", () => { review.hidden = true; open.click(); }));
+        } finally { loading = false; }
+      });
+      open.setAttribute("aria-expanded", "false");
+      row.append(node("span", `${when} · ${item.score}/${item.total} correct`), open, review);
+      list.append(row);
     }
     host.append(list);
   }
@@ -107,7 +156,7 @@ export function createAuthoredPractice({ api, profileId, selection }) {
       const historyHost = node("div", undefined, "authored-practice-history");
       let saved = history.attempts || [];
       const filtered = () => sectionId ? saved.filter((a) => a.section_id === sectionId) : saved;
-      showHistory(historyHost, filtered());
+      showHistory(historyHost, filtered(), topic, topicId, mine);
       host.append(form, results, historyHost);
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -123,15 +172,9 @@ export function createAuthoredPractice({ api, profileId, selection }) {
           attempt.complete(attemptId);
           if (mine !== run) return;
           form.hidden = true;
-          results.replaceChildren(node("h3", `${scored.score} / ${scored.total} correct`));
-          for (const [index, result] of scored.results.entries()) {
-            const item = node("article", undefined, "check-explanation");
-            const question = topic.questions.find((q) => q.id === result.question_id);
-            item.append(node("h3", `Question ${index + 1} · ${result.correct ? "Correct" : "Review"}`),
-              node("p", `Answer: ${question?.options[result.correct_index] ?? "See explanation"}`),
-              node("p", result.explanation));
-            results.append(item);
-          }
+          const feedback = node("div");
+          renderReview(feedback, topic, scored, Object.fromEntries(answers.map((a) => [a.question_id, a.option_index])), false);
+          results.replaceChildren(node("h3", `${scored.score} / ${scored.total} correct`), feedback);
           const again = button("Try this subtopic again", () => {
             form.reset(); form.hidden = false; results.replaceChildren(); status.textContent = "Choose one answer for each question.";
             form.querySelector("input")?.focus();
@@ -139,7 +182,7 @@ export function createAuthoredPractice({ api, profileId, selection }) {
           results.append(again);
           status.textContent = "Your result has been saved.";
           saved = [scored, ...saved.filter((a) => a.attempt_id !== scored.attempt_id)];
-          showHistory(historyHost, filtered());
+          showHistory(historyHost, filtered(), topic, topicId, mine);
           again.focus();
         } catch (error) {
           status.textContent = `${error.message || "Your result could not be saved."} You can retry the same answers.`;

@@ -29,6 +29,8 @@ def initialize(db) -> None:
         );
         CREATE INDEX IF NOT EXISTS authored_practice_recent
             ON authored_practice_attempts(profile_id, topic_id, completed_at DESC, attempt_id DESC);
+        CREATE INDEX IF NOT EXISTS authored_practice_profile_recent
+            ON authored_practice_attempts(profile_id, completed_at DESC, attempt_id DESC);
     """)
 
 
@@ -186,3 +188,17 @@ def attempt_result(profile_id: str, topic_id: str, attempt_id: UUID):
     if not row:
         raise HTTPException(404, "This practice attempt was not found.")
     return json.loads(row["result"])
+
+
+@router.get("/api/profiles/{profile_id}/authored-practice/{topic_id}/attempts/{attempt_id}/review")
+def attempt_review(profile_id: str, topic_id: str, attempt_id: UUID):
+    """Return the saved answers and marking for a learner's own attempt."""
+    from . import memory
+
+    with closing(memory.connect()) as db:
+        row = db.execute("""SELECT answers, result FROM authored_practice_attempts
+            WHERE profile_id=? AND topic_id=? AND attempt_id=?""",
+                         (profile_id, topic_id, str(attempt_id))).fetchone()
+    if not row:
+        raise HTTPException(404, "This practice attempt was not found.")
+    return {"result": json.loads(row["result"]), "answers": json.loads(row["answers"])["answers"]}

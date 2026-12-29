@@ -20,6 +20,14 @@ One answer can support a suggestion for further review and cannot establish
 mastery or diagnose a misconception. Repair checks do not change the bot's
 notebook or award points.
 
+Worked practice keeps saved attempts available for review. Open **Review mistakes**
+to see the original question, selected answer, correct answer and explanation.
+An all-correct attempt offers **Review answers**. Reopening a saved attempt uses
+the stored marking and makes no model request.
+Learning progress includes worked-practice attempts separately from practice
+generated from taught notes. A worked-practice topic appears even if the learner
+has not taught that topic to the bot.
+
 ## Revision planning
 
 The revision plan includes saved reviews and independent checks awaiting their

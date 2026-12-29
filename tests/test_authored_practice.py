@@ -100,8 +100,15 @@ def check_workflow():
         assert len(client.get(path).json()["attempts"]) == 1
         assert client.get(path + "/" + attempt).json() == result
         assert client.get(path.replace(profile, other) + "/" + attempt).status_code == 404
+        review = client.get(path + "/" + attempt + "/review")
+        assert review.status_code == 200
+        assert review.json()["result"] == result
+        assert review.json()["answers"] == {a["question_id"]: a["option_index"] for a in body["answers"]}
+        assert client.get(path.replace(profile, other) + "/" + attempt + "/review").status_code == 404
         wrong = client.post(path, json={**changed, "attempt_id": str(uuid4())}).json()
         assert wrong["score"] == len(selected) - 1 and not wrong["results"][0]["correct"]
+        wrong_review = client.get(path + "/" + wrong["attempt_id"] + "/review").json()
+        assert wrong_review["answers"][selected[0]["id"]] == changed["answers"][0]["option_index"]
         assert client.get(path.replace(profile, other)).json()["attempts"] == []
         exported = client.get(f"/api/profiles/{profile}/data").json()
         saved = {r["attempt_id"]: r["result"] for r in exported["memory"]["authored_practice_attempts"]}

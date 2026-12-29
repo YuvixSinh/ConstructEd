@@ -6,4 +6,7 @@
 .authored-practice-results, .authored-practice-history { margin-top: 12px; }
 .authored-practice-results > .check-explanation { margin: 6px 0; }
 .authored-attempt-list { padding-left: 1.4em; margin: 4px 0 12px; }
+.authored-attempt-list > li { margin: 8px 0; }
+.authored-attempt-list > li > button { margin: 4px 0 4px 8px; }
+.authored-attempt-review { margin: 8px 0; }
 .authored-practice > .small[role=status]:empty { display: none; }
