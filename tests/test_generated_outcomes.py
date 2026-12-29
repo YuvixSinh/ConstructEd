@@ -58,6 +58,26 @@ def test_generated_sqlite(monkeypatch):
     workflow(monkeypatch)
 
 
+@pytest.mark.parametrize("subject", ["business", "economics", "psychology", "sociology", "religious_studies"])
+@pytest.mark.parametrize("level", ["foundation", "standard", "challenge"])
+def test_new_subject_checks_can_be_prepared_and_started(monkeypatch, subject, level):
+    from app import curriculum
+
+    model = Model()
+    monkeypatch.setattr(main, "llm", model)
+    topic = curriculum.topics(subject, level)[0]["topic"]
+    params = {"topic": topic, "subject": subject, "level": level}
+    with TestClient(main.app) as client:
+        prepared = client.post("/api/outcome-checks/prepare", params=params)
+        assert prepared.status_code == 200, prepared.text
+        ident = prepared.json()["id"]
+        start = client.post(f"/api/profiles/{uuid4()}/outcome-checks/{ident}/start", json={"method": "get_it"})
+        assert start.status_code == 200, start.text
+        assert start.json()["topic"]["subject"] == subject
+        assert start.json()["topic"]["level"] == level and len(start.json()["questions"]) == 3
+        assert len(model.calls) == 2
+
+
 def test_generated_postgres(monkeypatch, postgres):
     workflow(monkeypatch)
 

@@ -111,7 +111,7 @@ export function createOutcomeCheck({ api, profileId, selection }) {
       content.append(node("p", "These original questions use a fixed question bank. Their difficulty has not been independently validated.", "small"));
     }
     if (view.topic.source) {
-      const source = node("a", "View curriculum scope");
+      const source = node("a", "View related curriculum reference");
       source.href = view.topic.source; source.target = "_blank"; source.rel = "noopener noreferrer";
       content.append(source);
     }

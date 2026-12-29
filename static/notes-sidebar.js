@@ -1,4 +1,5 @@
 import { searchNoteTopics } from "./notes-search.js";
+import { SUBJECTS } from "./subjects.js";
 
 const $ = (id) => document.getElementById(id);
 function node(tag, text = "", className = "") {
@@ -212,7 +213,7 @@ export function setupNotesSidebar({ api, profileId, subjectName, levelName, open
     savedTopics = saved;
     expandedKeys = new Set([...tree.querySelectorAll("details[data-key][open]")].map((d) => d.dataset.key));
     tree.replaceChildren();
-    const subjects = new Set(["maths", "science", "biology", "chemistry", "physics", "computing", "english", "history", "geography", "other"]);
+    const subjects = new Set(SUBJECTS);
     for (const topic of saved) subjects.add(topic.subject);
     for (const subject of [...subjects].sort((a, b) => subjectName(a).localeCompare(subjectName(b)))) {
       const subjectBranch = branch(subjectName(subject), JSON.stringify([subject]));

@@ -1,4 +1,5 @@
-const subjects = new Set(["maths", "science", "biology", "chemistry", "physics", "computing", "english", "history", "geography", "other"]);
+import { SUBJECTS } from "./subjects.js";
+const subjects = new Set(SUBJECTS);
 const levels = new Set(["foundation", "standard", "challenge"]);
 
 export function buildNotesHash({ subject, level, topic }) {

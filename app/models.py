@@ -11,7 +11,8 @@ Confidence = Literal["low", "medium", "high"]
 Op = Literal["add", "strengthen", "doubt", "replace"]
 Evidence = Literal["answer_only", "rule", "reason", "example", "counterexample"]
 Level = Literal["foundation", "standard", "challenge"]
-Subject = Literal["maths", "science", "biology", "chemistry", "physics", "computing", "english", "history", "geography", "other"]
+Subject = Literal["maths", "science", "biology", "chemistry", "physics", "computing", "english", "history", "geography",
+                  "business", "economics", "psychology", "sociology", "religious_studies", "other"]
 TeachingMinutes = Literal[5, 10, 15]
 
 

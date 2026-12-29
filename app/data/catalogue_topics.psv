@@ -288,3 +288,63 @@ computing|C|Graph algorithms|graph search|graph representations;traversal;pathfi
 geography|C|Coastal systems|coastal geomorphology|sediment budgets;landform development;management
 geography|C|Glacial systems|glacial geomorphology|glacial processes;landforms;landscape change
 history|C|Historical causation and consequence|causal analysis|causal relationships;relative importance;historical context
+business|F|Needs and wants|consumer needs|needs and wants;scarcity;consumer choices
+business|F|Enterprise ideas|starting a business|identifying a customer;proposing a product;simple business aims
+business|F|Household budgeting|personal budgets|income and spending;saving;budget choices
+business|F|Advertising basics|advertising|target audiences;persuasive messages;interpreting adverts
+business|S|Business ownership|ownership structures|sole traders;partnerships;limited companies
+business|S|Revenue and costs|business costs|revenue;fixed and variable costs;profit calculations
+business|S|Market research|primary and secondary research|primary research;secondary research;using results
+business|S|Marketing mix|four Ps|product and price;promotion;place
+business|C|Investment appraisal|investment decisions|payback;net present value;limitations of appraisal
+business|C|Strategic analysis|business strategy|SWOT analysis;market position;strategic choices
+business|C|Financial ratios|business ratios|liquidity ratios;profitability ratios;interpreting ratios
+business|C|Operations strategy|operations management|capacity utilisation;lean production;quality management
+economics|F|Scarcity and choices|economic choices|limited resources;choices;opportunity cost basics
+economics|F|Money and spending|money choices|income;spending and saving;budget constraints
+economics|F|Prices and markets|market prices|buyers and sellers;prices;changing demand
+economics|F|Public spending basics|public services|taxation basics;public services;spending choices
+economics|S|Supply and demand|market equilibrium|demand curves;supply curves;equilibrium price
+economics|S|Opportunity cost|economic opportunity cost|next best alternative;resource allocation;trade-offs
+economics|S|Inflation|price inflation|price indices;causes of inflation;effects on households
+economics|S|Market failure|externalities basics|external costs;external benefits;government intervention
+economics|C|Price elasticity of demand|PED|percentage changes;elastic and inelastic demand;revenue effects
+economics|C|Aggregate demand|AD components|consumption and investment;government spending;net exports
+economics|C|Market structures|competition models|perfect competition;monopoly;oligopoly
+economics|C|Government intervention|intervention in markets|indirect taxation;subsidies;policy evaluation
+psychology|F|Memory basics|remembering|encoding;storage;retrieval
+psychology|F|Attention and perception|selective attention basics|attention;perception;context and interpretation
+psychology|F|Observing behaviour|behaviour observation|recording observations;fair comparisons;limits of observation
+psychology|F|Research ethics basics|ethics in research|consent;privacy;avoiding harm
+psychology|S|Memory models|multi-store model|sensory memory;short-term memory;long-term memory
+psychology|S|Development and cognition|cognitive development|schemas;assimilation and accommodation;developmental evidence
+psychology|S|Psychological research methods|research methods|experimental variables;sampling;research ethics
+psychology|S|Social influence|conformity and obedience|conformity;obedience;social context
+psychology|C|Memory in psychology|memory research|multi-store model;working memory;eyewitness testimony
+psychology|C|Approaches in psychology|psychological approaches|behaviourist approach;cognitive approach;biological approach
+psychology|C|Research methods in psychology|psychology experiments|experimental designs;operationalisation;data analysis
+psychology|C|Attachment|attachment research|attachment theories;individual differences;research evaluation
+sociology|F|Social groups|group membership|social groups;group roles;belonging
+sociology|F|Social rules and norms|social norms basics|social norms;values;informal rules
+sociology|F|Identity and society|social identity basics|identity;social influences;different experiences
+sociology|F|Public institutions|social institutions basics|education and society;family;public institutions
+sociology|S|Socialisation|primary and secondary socialisation|primary socialisation;secondary socialisation;agents of socialisation
+sociology|S|Families and households|family structures|family diversity;roles in families;changing households
+sociology|S|Education and society|educational inequality|achievement differences;school processes;social class
+sociology|S|Crime and deviance|deviance|social control;labelling;social definitions of crime
+sociology|C|Sociological perspectives|sociological theories|functionalism;Marxism;feminist perspectives
+sociology|C|Research methods in sociology|sociological methods|quantitative methods;qualitative methods;research ethics
+sociology|C|Social stratification|social inequality|social class;status;life chances
+sociology|C|Education and inequality|education sociology|material factors;cultural factors;school processes
+religious_studies|F|Religious beliefs and practices|belief and practice|beliefs;practices;diversity within traditions
+religious_studies|F|Moral reasoning|ethical choices|reasons for moral decisions;different viewpoints;ethical dilemmas
+religious_studies|F|Sacred texts and interpretation|religious texts|sacred texts;interpretation;historical context
+religious_studies|F|Worldviews|religious and non-religious worldviews|worldviews;belief and identity;diverse perspectives
+religious_studies|S|Arguments about existence|arguments for God|design arguments;first cause arguments;objections
+religious_studies|S|Religious responses to suffering|problem of suffering|suffering and belief;responses to suffering;contrasting views
+religious_studies|S|Ethical perspectives|religious ethics|moral principles;religious teachings;reasoned evaluation
+religious_studies|S|Worship and community|religious worship|forms of worship;community practice;diversity of belief
+religious_studies|C|Philosophy of religion|religious philosophy|arguments for God;religious experience;problem of evil
+religious_studies|C|Ethical theories|normative ethics|utilitarianism;deontological ethics;virtue ethics
+religious_studies|C|Religious language|language about God|analogy;symbol and myth;verification and falsification
+religious_studies|C|Religion and society|religious identity|religious diversity;secularisation;religion and social change

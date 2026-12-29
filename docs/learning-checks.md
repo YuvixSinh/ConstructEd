@@ -20,6 +20,10 @@ The [offline review packet](outcome-review.md) helps subject specialists review
 questions and worked practice before a pilot.
 
 Other recognised curriculum topics can be prepared from their catalogue scope.
+This includes business, economics, psychology, sociology and religious studies
+at all three levels. The foundation entries for business, economics, psychology
+and sociology are preparatory topics. They do not represent separate compulsory
+KS3 qualifications.
 The first request uses two AI calls. A second pass answers without seeing the
 proposed keys or explanations. A bank is stored only when all answers agree
 and neither pass flags ambiguity. The result is shared by topic and curriculum

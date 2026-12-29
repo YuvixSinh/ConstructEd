@@ -41,6 +41,21 @@ def test_each_subject_has_scoped_content_at_each_level():
                 assert lookup(entry["topic"], subject, level) == entry
 
 
+@pytest.mark.parametrize("subject", ["business", "economics", "psychology", "sociology", "religious_studies"])
+@pytest.mark.parametrize("level", ["foundation", "standard", "challenge"])
+def test_new_subject_scopes_are_available(subject, level):
+    from app.curriculum import topics
+
+    entries = topics(subject, level)
+    assert len(entries) >= 4
+    for entry in entries:
+        assert entry["subject"] == subject and entry["level"] == level
+        assert len(entry["objectives"]) >= 2 and entry["source"].startswith("https://www.gov.uk/")
+        assert lookup(entry["topic"], subject, level) == entry
+    response = TestClient(app).get("/api/curriculum", params={"subject": subject, "level": level})
+    assert response.status_code == 200 and len(response.json()["topics"]) == len(entries)
+
+
 @pytest.mark.parametrize("level", ["foundation", "standard", "challenge"])
 def test_catalogue_lists_level_specific_maths_topics(level):
     response = TestClient(app).get("/api/curriculum", params={"level": level, "subject": "maths"})

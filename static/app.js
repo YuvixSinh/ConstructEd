@@ -1,4 +1,5 @@
 import { setFace } from "./face.js";
+import { subjectName } from "./subjects.js";
 import { Pad } from "./canvas.js";
 import { setupProfileControls } from "./profile-controls.js";
 import { setupProfileData } from "./profile-data.js";
@@ -324,7 +325,6 @@ function startClock() {
 }
 const botName = () => profileName || "Pip";
 const levelName = (level) => ({ foundation: "KS3", standard: "GCSE", challenge: "A-level" }[level] || "GCSE");
-const subjectName = (subject) => ({ maths: "Maths", science: "Science", biology: "Biology", chemistry: "Chemistry", physics: "Physics", computing: "Computing", english: "English", history: "History", geography: "Geography", other: "Other" }[subject] || "Other");
 const lessonFocus = () => session?.focus || session?.topic || "";
 function updateNames() {
   document.querySelectorAll("[data-bot-name]").forEach((node) => { node.textContent = botName(); });

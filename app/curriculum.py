@@ -21,7 +21,8 @@ TOPIC_SEED = ROOT / "app" / "data" / "catalogue_topics.psv"
 DB_PATH = Path(os.getenv("CURRICULUM_DB", ROOT / ".local" / "curriculum.sqlite3"))
 LEVELS = ("foundation", "standard", "challenge")
 SUBJECTS = ("maths", "science", "biology", "chemistry", "physics", "computing",
-            "english", "history", "geography", "other")
+            "english", "history", "geography", "business", "economics", "psychology", "sociology",
+            "religious_studies", "other")
 SCIENCES = ("biology", "chemistry", "physics")
 router = APIRouter()
 _lock = threading.Lock()
@@ -42,6 +43,11 @@ GCSE = {
     "english": "https://www.gov.uk/government/publications/gcse-english-language-and-gcse-english-literature-new-content",
     "history": "https://www.gov.uk/government/publications/gcse-history",
     "geography": "https://www.gov.uk/government/publications/gcse-geography",
+    "business": "https://www.gov.uk/government/publications/gcse-business",
+    "economics": "https://www.gov.uk/government/publications/gcse-economics",
+    "psychology": "https://www.gov.uk/government/publications/gcse-psychology",
+    "sociology": "https://www.gov.uk/government/publications/gcse-sociology",
+    "religious_studies": "https://www.gov.uk/government/publications/gcse-religious-studies",
 }
 ALEVEL = {
     "maths": "https://www.gov.uk/government/publications/gce-as-and-a-level-mathematics",
@@ -52,6 +58,11 @@ ALEVEL = {
     "english": "https://www.gov.uk/government/publications/gce-as-and-a-level-for-english-literature",
     "history": "https://www.gov.uk/government/publications/gce-as-and-a-level-for-history",
     "geography": "https://www.gov.uk/government/publications/gce-as-and-a-level-geography",
+    "business": "https://www.gov.uk/government/publications/gce-as-and-a-level-for-business",
+    "economics": "https://www.gov.uk/government/publications/gce-as-and-a-level-for-economics",
+    "psychology": "https://www.gov.uk/government/publications/gce-subject-level-conditions-and-requirements-for-psychology",
+    "sociology": "https://www.gov.uk/government/publications/gce-as-and-a-level-for-sociology",
+    "religious_studies": "https://www.gov.uk/government/publications/gce-as-and-a-level-religious-studies",
 }
 
 
@@ -63,6 +74,12 @@ def normalize(text: str) -> str:
 
 def source(subject: str, level: str, topic: str = "") -> str:
     if level == "foundation":
+        if subject in ("business", "economics", "sociology"):
+            return "https://www.gov.uk/government/publications/national-curriculum-in-england-citizenship-programmes-of-study"
+        if subject == "psychology":
+            return "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study"
+        if subject == "religious_studies":
+            return "https://www.gov.uk/government/publications/religious-education-guidance-in-english-schools-non-statutory-guidance-2010"
         name = "science" if subject in SCIENCES else {"maths": "mathematics"}.get(subject, subject)
         return ("https://www.gov.uk/government/publications/"
                 f"national-curriculum-in-england-{name}-programmes-of-study")
@@ -139,7 +156,10 @@ def _connect() -> sqlite3.Connection:
                                     (subject, level)).fetchall()
                                 if any(normalize(r["topic"]) == normalize(topic) for r in exists):
                                     continue
-                                focus = f"{topic} at {dict(foundation='KS3', standard='GCSE', challenge='A-level')[level]}"
+                                if level == "foundation" and subject in ("business", "economics", "psychology", "sociology"):
+                                    focus = f"{topic} · KS3 preparation for {subject}"
+                                else:
+                                    focus = f"{topic} at {dict(foundation='KS3', standard='GCSE', challenge='A-level')[level]}"
                                 objectives = [f"Explain {c} in the context of {topic}" for c in concepts]
                                 db.execute("INSERT INTO topics VALUES (?, ?, ?, ?, ?, ?, ?)",
                                            (topic, subject, level, focus, json.dumps(objectives),
