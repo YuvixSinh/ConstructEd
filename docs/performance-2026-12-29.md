@@ -47,3 +47,12 @@ It excludes live provider latency, public networking and sustained traffic.
 With `TEST_POSTGRES_DSN` set to a disposable instance, run
 `python -m tools.benchmark_http --postgres --workers 2 --profiles 32 --reads 10 --concurrency 12 --model-delay 0.05`.
 The tool creates and drops a uniquely named temporary database.
+
+## Independent-check history
+
+Run `python -m tools.benchmark_outcome_progress --profiles 10 --checks 1000 --requests 100 --workers 8`
+to measure a bounded progress overview and an older-check page on isolated
+synthetic SQLite data. The local run seeded 10,000 studies and 20,000 results.
+The overview measured 33.27 ms p95 and the older-check page 6.71 ms p95 across
+100 iterations. This measures direct database and application calls, including
+connection setup. It excludes HTTP, concurrent writes and live hosting.
