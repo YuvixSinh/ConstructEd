@@ -1,7 +1,7 @@
 import { randomTurnId } from "./turn-draft.js";
 
 // A drawing stays outside the notebook until its unclear meaning is confirmed.
-export function setupDrawingConfirmation({ api, getSession, onComplete, onError }) {
+export function setupDrawingConfirmation({ api, getSession, onComplete, onError, onSaved }) {
   const host = document.getElementById("drawing-confirmation");
   let busy = false, draft = null, rendered = null;
   const make = (tag, text) => {
@@ -77,6 +77,7 @@ export function setupDrawingConfirmation({ api, getSession, onComplete, onError 
       try {
         const next = await api(`/sessions/${encodeURIComponent(session.id)}/messages`, { ...payload, turn_id: draft.id });
         draft = null;
+        if (action === "confirm") onSaved?.();
         if (getSession()?.id === session.id) onComplete(next, pending, action);
       } catch (error) {
         status.textContent = error.message || "Please try again.";

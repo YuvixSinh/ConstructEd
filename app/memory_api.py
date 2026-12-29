@@ -112,6 +112,19 @@ def local_revision_notes(profile_id: str, subject: Subject, level: Level, topic:
     return revision.local(profile_id, revision.Request(topic=topic, subject=subject, level=level))
 
 
+@router.get("/api/profiles/{profile_id}/bot/notes/overview")
+def notes_overview(profile_id: str, subject: Subject, level: Level, topic: str = Query(min_length=3, max_length=80)):
+    """Load taught evidence and locally maintained notes together, without a model call."""
+    from . import main
+
+    main.sync_profile(profile_id)
+    notes = topic_notes(profile_id, subject, level, topic)
+    current = local_revision_notes(profile_id, subject, level, topic)
+    # Full evidence is loaded separately when its panel is opened.
+    summary = [{key: note[key] for key in ("id", "text", "status", "confidence")} for note in notes["notes"]]
+    return {"notes": summary, "revision": current}
+
+
 @router.post("/api/profiles/{profile_id}/bot")
 def set_bot(profile_id: str, body: BotName):
     from . import memory

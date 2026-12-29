@@ -6,7 +6,8 @@ import { setupProfileData } from "./profile-data.js";
 import { setupTopicSearch } from "./topic-search.js";
 import { setupNotesSidebar } from "./notes-sidebar.js";
 import { buildNotesHash, parseNotesHash } from "./notes-route.js";
-import { renderNotesView } from "./notes-view.js";
+import { renderNotesView, stopNotesLive } from "./notes-view.js";
+import { announceNotesUpdated } from "./notes-updates.js";
 import { createTurnDraft, randomTurnId } from "./turn-draft.js";
 import { setupWelcome } from "./welcome.js";
 import { setupReview } from "./review.js";
@@ -399,6 +400,7 @@ function showError(message, label, action) {
 }
 function show(name) {
   if (notesActive && name !== "notes") { notesPrevious = name; return; }
+  if (name !== "notes") stopNotesLive();
   currentScreen = name;
   if (session) updateNames();
   for (const s of document.querySelectorAll(".screen")) s.hidden = s.id !== "screen-" + name;
@@ -625,6 +627,7 @@ async function send(text, picture, after) {
   try {
     const next = await api(`/sessions/${waitingFor}/messages`, { text, drawing_png: picture || null, turn_id: turnId });
     turnDraft.complete(turnId);
+    if (!next.pending_drawing) announceNotesUpdated(profileId);
     if (mine !== run) return;
     acceptSession(next);
     if (picture && !next.pending_drawing) drawings[session.messages.at(-2).id] = picture;
@@ -937,6 +940,7 @@ $("hero-lesson-setup").addEventListener("click", () => {
   $("topic").focus({ preventScroll: true });
 });
 const drawingConfirmation = setupDrawingConfirmation({ api, getSession: () => session, onError: failed,
+  onSaved: () => announceNotesUpdated(profileId),
   onComplete: (next, pending, action) => {
     acceptSession(next);
     if (action === "confirm") {

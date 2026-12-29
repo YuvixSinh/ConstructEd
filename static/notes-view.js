@@ -9,6 +9,7 @@ import { createOutcomeCheck } from "./outcome-checks.js";
 import { createBeliefEvidence, createLinearWorkingAction } from "./belief-evidence.js";
 import { createPhysicsChallenge } from "./physics-challenge.js";
 import { createFractionDiagnostic } from "./fraction-diagnostics.js";
+import { watchNotesUpdates } from "./notes-updates.js";
 
 const element = (tag, text = "", className = "") => {
   const el = document.createElement(tag);
@@ -18,6 +19,12 @@ const element = (tag, text = "", className = "") => {
 };
 
 const navigationObservers = new WeakMap();
+let stopLive = null;
+
+export function stopNotesLive() {
+  stopLive?.();
+  stopLive = null;
+}
 
 function notesNavigation(body, destinations) {
   navigationObservers.get(body)?.disconnect();
@@ -137,6 +144,7 @@ function diagramView(diagram) {
 }
 
 export function renderNotesView({ selection, api, profileId, subjectName, levelName, beliefId = null }) {
+  stopNotesLive();
   const title = document.getElementById("notes-view-title");
   const context = document.getElementById("notes-view-context");
   const body = document.getElementById("notes-view-body");
@@ -145,6 +153,9 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
   const loading = element("p", "Loading topic notes…", "small");
   loading.setAttribute("role", "status");
   loading.tabIndex = -1;
+  const liveStatus = element("div", "", "notes-live-status small");
+  liveStatus.setAttribute("role", "status");
+  liveStatus.hidden = true;
   const annotations = createAnnotationPanel({ api, profileId, selection });
   const download = createNotesExport({ api, profileId, selection });
   const resources = resourceSection(selection);
@@ -166,7 +177,7 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
   const replace = (nodes, taught = null) => {
     const restoreFocus = document.activeElement === loading && !nodes.includes(loading);
     navigation.setTaught(taught);
-    reconcileChildren(body, [navigation.nav, ...nodes]);
+    reconcileChildren(body, [navigation.nav, liveStatus, ...nodes]);
     if (restoreFocus) {
       const heading = taught?.querySelector("h2, summary") || title;
       if (heading.tagName !== "SUMMARY") heading.tabIndex = -1;
@@ -174,21 +185,58 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
     }
   };
   replace([download, ...referencePanels, loading, ...practicePanels, resources, personalResources, annotations]);
+  let live = true, running = false, queued = false, deferred = false;
+  let currentSources = null, signature = null, statusTimer, draftObserver;
+  const hasDraft = (sources) => [...sources.querySelectorAll("textarea, input:not([type=button])")]
+    .some((input) => String(input.value || "").trim().length > 0);
+  const status = (message, retry = false) => {
+    clearTimeout(statusTimer);
+    liveStatus.replaceChildren(element("span", message));
+    liveStatus.hidden = !message;
+    if (retry) {
+      const button = element("button", "Retry notes refresh", "secondary");
+      button.type = "button"; button.addEventListener("click", () => request()); liveStatus.append(button);
+    } else if (message && !deferred) statusTimer = setTimeout(() => { liveStatus.hidden = true; }, 5000);
+  };
   const request = async () => {
+    if (!live) return;
+    if (running) { queued = true; return; }
+    running = true;
     const path = `/profiles/${encodeURIComponent(profileId)}/bot/notes`;
     try {
-      const notes = await api(`${path}?${new URLSearchParams(selection)}`, undefined, "GET");
-      if (!body.contains(loading)) return;
-      if (!notes.notes?.length) {
+      const data = await api(`${path}/overview?${new URLSearchParams(selection)}`, undefined, "GET");
+      if (!live) return;
+      const nextSignature = JSON.stringify(data);
+      if (signature === nextSignature) { if (deferred) status(""); deferred = false; return; }
+      // Keep evidence forms and any unsaved input intact while they are open.
+      if (currentSources && (currentSources.open || hasDraft(currentSources))) {
+        deferred = true;
+        status("New teaching is saved. Close the evidence panel and save or clear any draft to refresh.");
+        return;
+      }
+      const refreshing = signature !== null;
+      signature = nextSignature; deferred = false;
+      if (!data.notes?.length) {
+        currentSources = null;
         replace([download, ...referencePanels, element("p", "No taught notes for this topic yet. You can still add personal annotations.", "note-empty"), ...practicePanels, resources, personalResources, annotations]);
+        if (refreshing) status("Notes updated from your latest teaching.");
         return;
       }
       const sources = element("details", "", "revision-section source-notes");
-      sources.append(element("summary", `Original taught ideas (${notes.notes.length})`));
-      notes.notes.forEach((note) => sources.append(createBeliefEvidence({ note, api, profileId, selection,
+      draftObserver?.disconnect();
+      currentSources = sources;
+      const resumeRefresh = () => {
+        if (deferred && !sources.open && !hasDraft(sources)) { deferred = false; status(""); request(); }
+      };
+      sources.addEventListener("toggle", resumeRefresh);
+      sources.addEventListener("input", resumeRefresh);
+      draftObserver = new MutationObserver(resumeRefresh);
+      draftObserver.observe(sources, { childList: true, subtree: true });
+      sources.append(element("summary", `Original taught ideas (${data.notes.length})`));
+      data.notes.forEach((note) => sources.append(createBeliefEvidence({ note, api, profileId, selection,
         openRepair: note.id === beliefId })));
       const focusBelief = () => {
-        if (!beliefId) return;
+        if (!beliefId || refreshing) return;
         const card = document.getElementById(`belief-${beliefId}`);
         if (!card || !sources.contains(card)) return;
         sources.open = true;
@@ -196,11 +244,11 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
         if (details) { details.open = true; details.querySelector("summary")?.focus(); }
         card.scrollIntoView({ block: "start" });
       };
-      const revision = await api(`${path}/revision?${new URLSearchParams(selection)}`, undefined, "GET");
-      if (!body.contains(loading)) return;
+      const revision = data.revision;
       if (revision.status === "empty" || !revision.revision) {
         replace([download, ...referencePanels, element("p", "No current notes for this topic yet. Teach your bot to build its notes.", "note-empty"), sources, ...practicePanels, resources, personalResources, annotations], sources);
         focusBelief();
+        if (refreshing) status("Notes updated from your latest teaching.");
         return;
       }
       const content = [];
@@ -220,8 +268,10 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
       if (diagram) content.push(diagram);
       replace([download, ...referencePanels, ...content, sources, ...practicePanels, resources, personalResources, annotations], content[0] || sources);
       focusBelief();
+      if (refreshing) status("Notes updated from your latest teaching.");
     } catch {
-      if (!body.contains(loading)) return;
+      if (!live) return;
+      if (signature !== null) { status("Notes could not be refreshed.", true); return; }
       const retry = element("button", "Try again", "secondary");
       retry.type = "button";
       retry.addEventListener("click", () => {
@@ -232,7 +282,12 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
       const restoreFocus = document.activeElement === loading;
       replace([download, ...referencePanels, element("p", "Topic notes could not be prepared. Please try again.", "note-empty"), retry, ...practicePanels, resources, personalResources, annotations]);
       if (restoreFocus) retry.focus();
+    } finally {
+      running = false;
+      if (queued && live) { queued = false; request(); }
     }
   };
+  const unwatch = watchNotesUpdates(profileId, request);
+  stopLive = () => { live = false; unwatch(); draftObserver?.disconnect(); clearTimeout(statusTimer); };
   request();
 }

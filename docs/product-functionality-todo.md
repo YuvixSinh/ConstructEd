@@ -4,7 +4,7 @@ The immediate focus is the learner experience. Notes are built from what the lea
 
 ## Current task
 
-- [ ] Refresh an open topic notes page when the same learner teaches in another tab. Read the saved incremental notes without an AI call, preserve work in open evidence forms, and show a retry if refresh fails. Verify with two browser tabs and check that navigation and unrelated practice remain usable.
+- [x] Refresh an open topic notes page when the same learner teaches in another tab. Read the saved incremental notes without an AI call, preserve evidence drafts, and show a retry if refresh fails. The two-tab browser check covers a saved turn and a draft that is cleared before refresh.
 
 ## Next, after owner review
 

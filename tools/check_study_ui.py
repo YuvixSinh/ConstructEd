@@ -614,6 +614,59 @@ def main():
             page.locator("#profile-data-delete").click()
             page.locator("#welcome-form").wait_for()
             assert page.evaluate("localStorage.getItem('gotit-profile')") != old_profile
+            # Notes in another tab update after a saved teaching turn, without reloading.
+            live_context = browser.new_context()
+            try:
+                teacher = live_context.new_page()
+                teacher.goto(f"http://127.0.0.1:{port}/", wait_until="networkidle")
+                teacher.locator("#welcome-name").fill("Live Notes")
+                teacher.locator("#create-bot").click()
+                teacher.locator("#subject").select_option("maths")
+                teacher.locator("#level").select_option("standard")
+                teacher.locator("#topic").fill("Fractions")
+                teacher.locator("#topic-form button[type=submit]").click()
+                teacher.locator("#begin").click()
+
+                def teach(text):
+                    teacher.locator("#text").fill(text)
+                    teacher.locator("#send").click()
+                    teacher.locator("#send:not([disabled])").wait_for()
+
+                teach("A fraction has a numerator and a denominator.")
+                reader = live_context.new_page()
+                reader.goto(f"http://127.0.0.1:{port}/#notes/maths/standard/Fractions", wait_until="networkidle")
+                points = reader.locator(".revision-points")
+                points.get_by_text("A fraction has a numerator and a denominator.", exact=True).wait_for()
+                reader.evaluate("window.__notesLoadMarker = 'still-open'")
+                teach("For equal denominators, add the numerators.")
+                points.get_by_text("For equal denominators, add the numerators.", exact=True).wait_for()
+                assert reader.evaluate("window.__notesLoadMarker") == "still-open"
+
+                sources = reader.locator(".source-notes")
+                sources.locator(":scope > summary").click()
+                belief = sources.locator(".note-card").filter(has_text="A fraction has a numerator and a denominator.").first
+                belief.get_by_text("Inspect teaching evidence").click()
+                belief.get_by_role("button", name="Repair this idea").click()
+                belief.get_by_role("button", name="Create a focused check").click()
+                belief.get_by_label("What does the denominator tell you in 3/8?").fill("Eight equal parts.")
+                belief.get_by_role("button", name="Send answer for feedback").click()
+                belief.get_by_text("Supported by your answer").wait_for()
+                belief.get_by_text("Correct this interpretation").click()
+                draft = belief.get_by_label("How should this interpretation be corrected?")
+                draft.fill("An unfinished correction")
+                sources.evaluate("el => el.dataset.preserved = 'yes'")
+                sources.locator(":scope > summary").click()
+                teach("Equivalent fractions name the same value.")
+                reader.get_by_text("New teaching is saved. Close the evidence panel and save or clear any draft to refresh.").wait_for()
+                assert sources.get_attribute("data-preserved") == "yes"
+                sources.locator(":scope > summary").click()
+                expect(draft).to_have_value("An unfinished correction")
+                draft.fill("")
+                sources.locator(":scope > summary").click()
+                points.get_by_text("Equivalent fractions name the same value.", exact=True).wait_for()
+                assert reader.evaluate("window.__notesLoadMarker") == "still-open"
+            finally:
+                live_context.close()
             # Exercise the optional pilot UI in a separate browser profile.
             import os
             from app import pilot_trial
