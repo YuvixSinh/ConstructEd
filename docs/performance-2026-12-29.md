@@ -26,3 +26,24 @@ input at 5,208 tokens before bounded context and 1,694 after the combined
 teaching turn. The estimate uses four characters per token. Provider usage
 records give the actual token counts for live requests. Both quick and full
 lessons now use one model request per teaching turn.
+
+## Local HTTP workload
+
+Two application workers shared a disposable PostgreSQL 17 database. The
+synthetic run used 32 profiles, 12 concurrent clients, ten read cycles per
+profile and 50 ms of simulated model latency per teaching call. It completed
+1,152 HTTP requests and 32 lessons without errors in 3.895 seconds.
+
+| Operation | Median | 95th percentile |
+| --- | ---: | ---: |
+| Teaching | 103.83 ms | 197.54 ms |
+| Notes reads | 36.18 ms | 132.90 ms |
+| Quick check | 100.88 ms | 193.88 ms |
+
+The observed aggregate rate was 295.75 requests per second for this
+read-heavy local mix. This short run does not establish production capacity.
+It excludes live provider latency, public networking and sustained traffic.
+
+With `TEST_POSTGRES_DSN` set to a disposable instance, run
+`python -m tools.benchmark_http --postgres --workers 2 --profiles 32 --reads 10 --concurrency 12 --model-delay 0.05`.
+The tool creates and drops a uniquely named temporary database.
