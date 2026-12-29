@@ -26,6 +26,7 @@ ROLES = {
     "examiner": (24000, 150), "rewriter": (16000, 120), "solver": (16000, 120),
     "compare": (8000, 90), "updater": (4000, 45), "chat": (3000, 45),
     "taker": (16000, 120), "marker": (16000, 120),
+    "revision": (6000, 90),
 }
 TRANSIENT_HTTP = {500, 502, 503, 504}
 

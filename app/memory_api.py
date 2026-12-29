@@ -4,6 +4,7 @@ from contextlib import closing
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 
+from . import revision
 from .models import Level, Subject
 
 router = APIRouter()
@@ -59,6 +60,21 @@ def topic_notes(profile_id: str, subject: Subject, level: Level, topic: str = Qu
     return {"topic": canonical_topic, "subject": canonical_subject, "level": level, "notes": notes}
 
 
+@router.post("/api/profiles/{profile_id}/bot/notes/revision")
+def revision_notes(profile_id: str, body: revision.Request):
+    from . import main
+    from .llm import LLMError
+
+    try:
+        return revision.generate(profile_id, body, main.llm)
+    except revision.InvalidRevision as exc:
+        raise HTTPException(502, "The AI returned notes with invalid source references. Please try again.") from exc
+    except revision.ChangedRevision as exc:
+        raise HTTPException(409, "This topic changed while notes were being prepared. Please try again.") from exc
+    except LLMError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
 @router.post("/api/profiles/{profile_id}/bot")
 def set_bot(profile_id: str, body: BotName):
     from . import memory
@@ -82,6 +98,7 @@ def reset_bot(profile_id: str):
         main.retire_profile(profile_id)
         bot_id = bot["bot_id"]
         with memory._lock, closing(memory.connect()) as db, db:
+            db.execute("DELETE FROM revision_notes WHERE bot_id=?", (bot_id,))
             db.execute("DELETE FROM topic_terms WHERE bot_id=?", (bot_id,))
             db.execute("DELETE FROM terms WHERE bot_id=?", (bot_id,))
             db.execute("DELETE FROM edges WHERE bot_id=?", (bot_id,))

@@ -10,7 +10,7 @@ import uuid
 from contextlib import closing
 from pathlib import Path
 
-from . import curriculum, memory_graph, memory_recall
+from . import curriculum, memory_graph, memory_recall, revision
 from .memory_api import BotName, profile_bot, router, set_bot
 from .models import Belief, Message, Session
 
@@ -48,6 +48,10 @@ def connect() -> sqlite3.Connection:
             bot_id TEXT NOT NULL, source TEXT NOT NULL, target TEXT NOT NULL,
             weight REAL NOT NULL, PRIMARY KEY(bot_id, source, target)
         );
+        CREATE TABLE IF NOT EXISTS revision_notes (
+            bot_id TEXT NOT NULL, topic_key TEXT NOT NULL, fingerprint TEXT NOT NULL,
+            payload TEXT NOT NULL, updated_at REAL NOT NULL, PRIMARY KEY(bot_id, topic_key)
+        );
     """)
     memory_recall.initialize(db)
     return db
@@ -72,6 +76,9 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
                 topic=excluded.topic, snapshot=excluded.snapshot, updated_at=excluded.updated_at
         """, (bot_id, key, topic, subject, level, snapshot, time.time()))
         memory_recall.index_topic(db, bot_id, key, topic)
+        digest = revision.fingerprint(revision.sources({"notebook": notebook, "messages": messages}))
+        db.execute("DELETE FROM revision_notes WHERE bot_id=? AND topic_key=? AND fingerprint<>?",
+                   (bot_id, key, digest))
         existing = {r["id"]: r for r in db.execute(
             "SELECT * FROM nodes WHERE bot_id=? AND topic_key=?", (bot_id, key))}
         taught = [b for b in notebook if b.origin == "taught"]
