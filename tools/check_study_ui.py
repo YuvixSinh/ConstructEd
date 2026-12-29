@@ -278,6 +278,10 @@ def main():
                 practice.locator(f'input[name="topic-q{index}"]').nth(index % 4).check()
             practice.get_by_role("button", name="Check answers").click()
             practice.get_by_text("5/5 correct. Result saved.").wait_for()
+            jumps = page.get_by_role("navigation", name="On this notes page")
+            jumps.get_by_role("button", name="Resources").click()
+            assert page.get_by_role("heading", name="External revision resources").evaluate(
+                "el => document.activeElement === el")
             shot("notes")
             personal_links = page.locator(".personal-resources")
             personal_links.get_by_text("Add your own resource link").click()
@@ -472,6 +476,9 @@ def main():
             page.locator("#notes-search-results").get_by_role("button", name="Fractions Maths · GCSE", exact=True).click()
             page.locator(".topic-resources").get_by_role("link", name="Basic Fractions", exact=True).wait_for()
             page.locator(".source-notes").wait_for()
+            page.get_by_role("navigation", name="On this notes page").get_by_role("button", name="Resources").click()
+            assert page.get_by_role("heading", name="External revision resources").evaluate(
+                "el => document.activeElement === el")
             if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
                 raise AssertionError("Mobile notes have horizontal overflow.")
             shot("mobile-notes")

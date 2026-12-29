@@ -232,6 +232,14 @@
 .landing .choice strong { color: #332b78; }
 .landing #start-demo { margin: 0 0 8px; }
 .privacy-note { max-width: 65ch; margin: 0; }
+.study-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+.study-shortcuts .plan-banner { flex-wrap: wrap; margin: 0; align-content: start; }
+.study-shortcuts .plan-banner > button { margin-left: auto; }
 .live-off { color: var(--soft); font-size: .9rem; margin: 8px 0; }
 .leaderboard .section-heading { margin-bottom: 12px; }
 .leader-intro { color: var(--soft); font-size: .9rem; }
@@ -265,6 +273,15 @@
   .hero { grid-template-columns: minmax(0, 1fr) minmax(180px, .6fr); gap: 18px; }
 }
 @media (max-width: 600px) {
+  .study-shortcuts { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .study-shortcuts .plan-banner { gap: 10px 14px; }
+  .study-shortcuts .plan-banner-copy { flex: 1 1 calc(100% - 60px); }
+  .study-shortcuts .plan-banner > button { width: auto; margin-left: 60px; }
+  .top { gap: 6px; }
+  .top .brand { font-size: 1rem; }
+  .top > .secondary { min-height: 38px; padding: 7px 10px; font-size: .85rem; }
+  .top .global-bot { max-width: none; margin-left: auto; }
+  .top .bot-menu summary { padding: 7px 9px; font-size: .82rem; }
   .hero { grid-template-columns: minmax(0, 1fr); padding: 22px; border-radius: 23px; }
   .hero-art { max-width: 360px; width: 100%; justify-self: center; }
   .brain-stage { height: 145px; }

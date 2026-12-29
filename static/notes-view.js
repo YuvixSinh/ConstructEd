@@ -15,6 +15,38 @@ const element = (tag, text = "", className = "") => {
   return el;
 };
 
+const navigationObservers = new WeakMap();
+
+function notesNavigation(body, destinations) {
+  navigationObservers.get(body)?.disconnect();
+  const nav = element("nav", "", "notes-jumps");
+  nav.setAttribute("aria-label", "On this notes page");
+  nav.append(element("span", "Jump to", "notes-jumps-label"));
+  const observer = new MutationObserver(() => {
+    for (const { target, button } of buttons) button.hidden = target.hidden;
+  });
+  const buttons = [];
+  for (const [label, target] of destinations) {
+    if (!target) continue;
+    const button = element("button", label, "secondary");
+    button.type = "button";
+    button.hidden = target.hidden;
+    button.addEventListener("click", () => {
+      if (target.hidden) return;
+      if (target.tagName === "DETAILS") target.open = true;
+      const heading = target.querySelector("h2, summary") || target;
+      if (heading.tagName !== "SUMMARY") heading.tabIndex = -1;
+      target.scrollIntoView({ block: "start", behavior: "auto" });
+      heading.focus({ preventScroll: true });
+    });
+    buttons.push({ target, button });
+    observer.observe(target, { attributes: true, attributeFilter: ["hidden"] });
+    nav.append(button);
+  }
+  navigationObservers.set(body, observer);
+  return nav;
+}
+
 function resourceSection(selection) {
   const section = element("section", "", "revision-section topic-resources");
   section.append(element("h2", "External revision resources"), element("p", "Loading resources…", "small"));
@@ -98,14 +130,20 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
   const working = createLinearWorkingAction(selection);
   const practicePanels = [outcome, authoredPractice, practice, working].filter(Boolean);
   const personalResources = createPersonalResources({ api, profileId, selection });
-  body.replaceChildren(download, ...referencePanels, loading, ...practicePanels, resources, personalResources, annotations);
+  const replace = (nodes, taught = null) => {
+    const navigation = notesNavigation(body, [["Reference", reference || guide], ["Taught notes", taught],
+      ["Learning check", outcome], ["Worked practice", authoredPractice], ["Taught practice", practice],
+      ["Resources", resources], ["Annotations", annotations]]);
+    body.replaceChildren(navigation, ...nodes);
+  };
+  replace([download, ...referencePanels, loading, ...practicePanels, resources, personalResources, annotations]);
   const request = async () => {
     const path = `/profiles/${encodeURIComponent(profileId)}/bot/notes`;
     try {
       const notes = await api(`${path}?${new URLSearchParams(selection)}`, undefined, "GET");
       if (!body.contains(loading)) return;
       if (!notes.notes?.length) {
-        body.replaceChildren(download, ...referencePanels, element("p", "No taught notes for this topic yet. You can still add personal annotations.", "note-empty"), ...practicePanels, resources, personalResources, annotations);
+        replace([download, ...referencePanels, element("p", "No taught notes for this topic yet. You can still add personal annotations.", "note-empty"), ...practicePanels, resources, personalResources, annotations]);
         return;
       }
       const sources = element("details", "", "revision-section source-notes");
@@ -114,7 +152,7 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
       const revision = await api(`${path}/revision?${new URLSearchParams(selection)}`, undefined, "GET");
       if (!body.contains(loading)) return;
       if (revision.status === "empty" || !revision.revision) {
-        body.replaceChildren(download, ...referencePanels, element("p", "No current notes for this topic yet. Teach your bot to build its notes.", "note-empty"), sources, ...practicePanels, resources, personalResources, annotations);
+        replace([download, ...referencePanels, element("p", "No current notes for this topic yet. Teach your bot to build its notes.", "note-empty"), sources, ...practicePanels, resources, personalResources, annotations], sources);
         return;
       }
       const content = [];
@@ -132,13 +170,13 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
       }
       const diagram = diagramView(revision.revision.diagram);
       if (diagram) content.push(diagram);
-      body.replaceChildren(download, ...referencePanels, ...content, sources, ...practicePanels, resources, personalResources, annotations);
+      replace([download, ...referencePanels, ...content, sources, ...practicePanels, resources, personalResources, annotations], content[0] || sources);
     } catch {
       if (!body.contains(loading)) return;
       const retry = element("button", "Try again", "secondary");
       retry.type = "button";
       retry.addEventListener("click", () => renderNotesView({ selection, api, profileId, subjectName, levelName }));
-      body.replaceChildren(download, ...referencePanels, element("p", "Topic notes could not be prepared. Please try again.", "note-empty"), retry, ...practicePanels, resources, personalResources, annotations);
+      replace([download, ...referencePanels, element("p", "Topic notes could not be prepared. Please try again.", "note-empty"), retry, ...practicePanels, resources, personalResources, annotations]);
     }
   };
   request();

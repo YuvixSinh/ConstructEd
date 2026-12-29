@@ -66,7 +66,7 @@
       <h1 tabindex="-1" id="notes-view-title">Topic notes</h1>
       <p class="session-context" id="notes-view-context"></p>
     </div>
-    <div id="notes-view-body" aria-live="polite"></div>
+    <div id="notes-view-body"></div>
   </section>
   <noscript><p class="banner">Get It? needs JavaScript to run.</p></noscript>
   <div class="banner" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" class="link" id="error-action" hidden></button></div>
@@ -126,16 +126,6 @@
       <div class="review-banner-copy"><p class="eyebrow">Recall practice</p><h2 id="review-banner-title">Your review queue</h2><p class="small" id="review-status" role="status">Checking your queue…</p></div>
       <button type="button" class="secondary" id="review-start" disabled>Review topics</button>
     </section>
-    <section class="card plan-banner" aria-labelledby="plan-banner-title">
-      <div class="plan-icon" aria-hidden="true">▦</div>
-      <div class="plan-banner-copy"><p class="eyebrow">Exam preparation</p><h2 id="plan-banner-title">Revision plan</h2><p class="small">Schedule saved reviews and learning follow-ups before an exam.</p></div>
-      <button type="button" class="secondary" id="plan-open">Open plan</button>
-    </section>
-    <section class="card plan-banner" aria-labelledby="progress-banner-title">
-      <div class="plan-icon" aria-hidden="true">↗</div>
-      <div class="plan-banner-copy"><p class="eyebrow">Study activity</p><h2 id="progress-banner-title">Learning progress</h2><p class="small">See your practice, self-rated reviews and bot knowledge checks.</p></div>
-      <button type="button" class="secondary" id="progress-open">View progress</button>
-    </section>
     <div class="landing-grid">
       <div>
         <form id="topic-form" class="card setup-card">
@@ -172,6 +162,18 @@
         <ol class="rank-list" id="leaderboard-list"></ol>
         <p class="small" id="leaderboard-status" role="status">Loading scores…</p>
       </aside>
+    </div>
+    <div class="study-shortcuts">
+    <section class="card plan-banner" aria-labelledby="plan-banner-title">
+      <div class="plan-icon" aria-hidden="true">▦</div>
+      <div class="plan-banner-copy"><p class="eyebrow">Exam preparation</p><h2 id="plan-banner-title">Revision plan</h2><p class="small">Schedule saved reviews and learning follow-ups before an exam.</p></div>
+      <button type="button" class="secondary" id="plan-open">Open plan</button>
+    </section>
+    <section class="card plan-banner" aria-labelledby="progress-banner-title">
+      <div class="plan-icon" aria-hidden="true">↗</div>
+      <div class="plan-banner-copy"><p class="eyebrow">Study activity</p><h2 id="progress-banner-title">Learning progress</h2><p class="small">See your practice, self-rated reviews and bot knowledge checks.</p></div>
+      <button type="button" class="secondary" id="progress-open">View progress</button>
+    </section>
     </div>
     <section class="card saved-brains" id="saved-brains" aria-labelledby="saved-brains-title" hidden>
       <h2 id="saved-brains-title">Your bot's learning</h2>
