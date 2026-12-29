@@ -209,6 +209,24 @@
   margin-bottom: 20px;
 }
 .setup-fields > div { min-width: 0; }
+.setup-card .section-heading { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.setup-topic { margin-bottom: 20px; }
+.setup-topic .small, .setup-card #practice-help, .setup-card #materials-hint { margin: 7px 0 0; }
+.setup-topic input { min-height: 48px; }
+.setup-card .setup-options { margin-bottom: 0; }
+.setup-card #practice-help { padding: 10px 12px; border-left: 3px solid #b8b2f7; border-radius: 0 8px 8px 0; background: #f7f6ff; }
+.setup-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.setup-actions .primary { min-height: 48px; }
+.setup-actions .secondary { background: transparent; border: 1px solid #d9d5fa; }
+.setup-actions .secondary:hover { background: var(--accent-wash); }
 .landing label { font-size: .9rem; }
 .landing select {
   display: block;
@@ -282,15 +300,23 @@
   .top > .secondary { min-height: 38px; padding: 7px 10px; font-size: .85rem; }
   .top .global-bot { max-width: none; margin-left: auto; }
   .top .bot-menu summary { padding: 7px 9px; font-size: .82rem; }
-  .hero { grid-template-columns: minmax(0, 1fr); padding: 22px; border-radius: 23px; }
+  .hero { grid-template-columns: minmax(0, 1fr); padding: 20px; border-radius: 23px; gap: 14px; }
+  .hero h1 { font-size: clamp(2rem, 9vw, 2.65rem); }
+  .hero .lead { font-size: 1rem; margin-bottom: 12px; }
+  .hero-action { margin-top: 12px; }
   .hero-art { max-width: 360px; width: 100%; justify-self: center; }
-  .brain-stage { height: 145px; }
-  .brain-fallback { max-width: 220px; }
+  .brain-stage { height: 105px; }
+  .brain-fallback { max-width: 155px; }
   .landing-grid { margin-top: 14px; gap: 12px; }
   .setup-fields { grid-template-columns: 1fr 1fr; }
+  .setup-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .setup-actions button { width: 100%; }
   .landing .topic-row { flex-direction: column; }
   .landing .topic-row button { width: 100%; }
   .top-note { font-size: .76rem; padding-left: 9px; }
+}
+@media (max-width: 380px) {
+  .setup-fields { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   .brain-fallback { animation: none; }

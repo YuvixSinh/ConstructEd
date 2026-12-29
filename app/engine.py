@@ -31,6 +31,7 @@ def valid_rubric(question) -> bool:
 def valid_questions(questions) -> bool:
     texts = [" ".join(q.text.casefold().split()) for q in questions]
     return (len(questions) == EXAM_QUESTIONS and all(texts) and len(set(texts)) == EXAM_QUESTIONS
+            and sum(q.is_transfer for q in questions) >= 4
             and all(q.correct_answer.strip() and q.mark_scheme.strip() and valid_rubric(q) for q in questions))
 
 
@@ -196,8 +197,10 @@ def write_exam(llm, topic: str, level: Level = "standard", subject: Subject = "o
     if previous["questions"]:
         parts.append(block("previous_questions", previous["questions"]))
     parts.append(block("generation_id", uuid4().hex))
+    retry_reason = None
     for attempt in range(3):
-        context = "\n".join(parts + [block("generation_attempt", attempt + 1)])
+        retry = [block("previous_attempt_issue", retry_reason)] if retry_reason else []
+        context = "\n".join(parts + retry + [block("generation_attempt", attempt + 1)])
         instructions = prompts.EXAMINER
         if subject in ("french", "spanish", "german"):
             instructions += ("\nFor this modern-language assessment, write clear instructions and explanations in "
@@ -209,12 +212,19 @@ def write_exam(llm, topic: str, level: Level = "standard", subject: Subject = "o
             instructions += ("\nThis is the final assessment. Keep the supplied fixed scope, coverage headings and "
                              "assumed skills unchanged. Write new questions using different examples and scenarios.")
         out = llm.call("examiner", instructions, context, ExaminerOut)
-        if not out.suitable or not valid_questions(out.questions):
+        if not out.suitable:
             break
+        if not valid_questions(out.questions):
+            retry_reason = ("Return ten distinct complete questions with five distinct mark points each. "
+                            "At least four must apply the idea in an unfamiliar situation and be marked is_transfer.")
+            continue
         if not repeats(out.questions):
             break
+        retry_reason = "The paper repeats a previously used question. Use new examples and scenarios throughout."
     else:
-        raise LLMError("The AI repeated a previous test. Please try preparing a fresh one.")
+        if retry_reason and "repeats" in retry_reason:
+            raise LLMError("The AI repeated a previous test. Please try preparing a fresh one.")
+        raise LLMError("The AI couldn't prepare a complete, balanced 50-mark test. Please try again.")
     if not out.suitable:
         raise LLMError(out.reason or "I can't write a fair exam on that. Try a more specific topic.")
     if not valid_questions(out.questions):

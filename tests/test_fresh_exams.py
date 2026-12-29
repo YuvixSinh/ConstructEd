@@ -13,6 +13,42 @@ from tests.fixture_exams import scored_exam
 from tests.test_postgres_storage import postgres, postgres_url
 
 
+def test_incomplete_transfer_coverage_is_retried_with_specific_feedback():
+    fake = exam_model()
+    good = fake.replies["examiner"]
+    incomplete = good.model_copy(deep=True)
+    for question in incomplete.questions:
+        question.is_transfer = False
+    fake.replies["examiner"] = [incomplete, good]
+    exam, _ = engine.write_exam(fake, "Differentiation", "challenge", "maths")
+    assert sum(q.is_transfer for q in exam.questions) >= 4
+    contexts = [content for role, content in fake.seen if role == "examiner"]
+    assert len(contexts) == 2 and "previous_attempt_issue" in contexts[1]
+
+
+def test_incomplete_transfer_coverage_cannot_publish_after_retries():
+    fake = exam_model()
+    incomplete = fake.replies["examiner"].model_copy(deep=True)
+    for question in incomplete.questions:
+        question.is_transfer = False
+    fake.replies["examiner"] = [incomplete.model_copy(deep=True) for _ in range(3)]
+    with pytest.raises(engine.LLMError, match="balanced"):
+        engine.write_exam(fake, "Differentiation", "challenge", "maths")
+    assert sum(role == "examiner" for role, _ in fake.seen) == 3
+
+
+def test_rewriting_cannot_reduce_transfer_coverage(monkeypatch):
+    fake = exam_model()
+    original = fake.replies["examiner"]
+    original.questions[5].is_transfer = False  # exactly four remain
+    replacement = original.questions[6].model_copy(update={"is_transfer": False})
+    fake.replies["rewriter"] = RewriteOut(questions=[RewriteItem(question_id="q7", question=replacement)])
+    checks = iter([[{"question_id": "q7"}], []])
+    monkeypatch.setattr(engine, "check_exam", lambda *_: next(checks))
+    with pytest.raises(engine.LLMError, match="complete"):
+        engine.write_exam(fake, "Differentiation", "challenge", "maths")
+
+
 def test_duplicate_generated_exam_is_replaced():
     fake = exam_model()
     first = fake.replies["examiner"]

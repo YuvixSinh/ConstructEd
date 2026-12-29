@@ -14,7 +14,7 @@ POINTS = [f"Criterion {i}" for i in range(1, 6)]
 
 
 def distinct_drafts(question):
-    return [question.model_copy(update={"text": f"{question.text} (exercise {i})"})
+    return [question.model_copy(update={"text": f"{question.text} (exercise {i})", "is_transfer": i > 6})
             for i in range(1, 11)]
 
 

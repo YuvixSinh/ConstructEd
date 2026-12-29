@@ -136,23 +136,25 @@
             <div><label for="subject">Subject</label><select id="subject" name="subject"><option value="maths">Maths</option><option value="science">Science</option><option value="biology">Biology</option><option value="chemistry">Chemistry</option><option value="physics">Physics</option><option value="computing">Computing</option><option value="english">English</option><option value="history">History</option><option value="geography">Geography</option><option value="business">Business</option><option value="economics">Economics</option><option value="psychology">Psychology</option><option value="sociology">Sociology</option><option value="religious_studies">Religious studies</option><option value="french">French</option><option value="spanish">Spanish</option><option value="german">German</option><option value="other">Other</option></select></div>
             <div><label for="level">Level</label><select id="level" name="level"><option value="foundation">KS3</option><option value="standard" selected>GCSE</option><option value="challenge">A-level</option></select></div>
           </div>
+          <div class="setup-topic">
+            <label for="topic">What do you want to teach?</label>
+            <div class="topic-combobox">
+              <input id="topic" name="topic" maxlength="80" placeholder="For example, why we have seasons" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="topic-options" aria-expanded="false" aria-describedby="topic-hint">
+              <ul id="topic-options" class="topic-options" role="listbox" aria-label="Matching curriculum topics" hidden></ul>
+              <span id="topic-search-status" class="sr" role="status" aria-live="polite"></span>
+            </div>
+            <p class="small" id="topic-hint">Choose a suggested topic as you type, or enter your own.</p>
+          </div>
           <div class="setup-fields setup-options">
             <div class="duration-field"><label for="teaching-minutes">Teaching time</label><select id="teaching-minutes" name="teaching_minutes"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option></select></div>
             <div class="duration-field"><label for="practice-mode">Practice type</label><select id="practice-mode"><option value="quick" selected>Quick recall</option><option value="exam">Full bot knowledge check</option></select></div>
           </div>
           <p class="small" id="practice-help">Teach, recall the topic yourself, then compare with your saved ideas. No leaderboard score.</p>
-          <label for="topic">What do you want to teach?</label>
-          <div class="row topic-row">
-            <div class="topic-combobox">
-              <input id="topic" name="topic" maxlength="80" placeholder="For example, why we have seasons" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="topic-options" aria-expanded="false">
-              <ul id="topic-options" class="topic-options" role="listbox" aria-label="Matching curriculum topics" hidden></ul>
-              <span id="topic-search-status" class="sr" role="status" aria-live="polite"></span>
-            </div>
+          <div class="setup-actions">
             <button class="primary" type="submit">Start lesson <span aria-hidden="true">→</span></button>
+            <button type="button" class="secondary" id="setup-materials" aria-describedby="materials-hint">Manage course material</button>
           </div>
-          <p class="or">Your bot keeps what you teach across lessons.</p>
-          <button type="button" class="secondary" id="setup-materials">Manage course material</button>
-          <p class="small">Enter a topic first to attach your own reference text.</p>
+          <p class="small" id="materials-hint">Enter a topic first to attach your own reference text.</p>
         </form>
         <p class="live-off" id="live-off" hidden>Live teaching is unavailable right now. Please check the Gemini configuration or try again later.</p>
         <p class="small privacy-note">In live lessons, your messages and drawings are sent to Gemini to create your bot's replies. Please don't include personal details.</p>
