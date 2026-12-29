@@ -1,3 +1,5 @@
+import { extraReferenceNotes } from "./reference-notes-extra.js";
+
 // Original reference notes. These are separate from a learner's taught ideas.
 const notes = [
   {
@@ -58,7 +60,8 @@ const notes = [
       "The second derivative is 2, which is positive, so the point is a local minimum."
     ] },
     mistake: "The derivative gives a gradient. Use the original function to find the y-coordinate."
-  }
+  },
+  ...extraReferenceNotes,
 ];
 
 export function referenceNotes(selection = {}) {

@@ -224,6 +224,11 @@ def main():
             generated_check.get_by_text("checked in a separate AI pass", exact=False).wait_for()
             generated_check.get_by_role("button", name="Start baseline check").wait_for()
             generated.close()
+            curated = context.new_page()
+            curated.goto(f"http://127.0.0.1:{port}/#notes/biology/standard/Cell%20structure", wait_until="networkidle")
+            curated.locator(".reference-notes").get_by_text("Transport and specialisation").wait_for()
+            assert curated.get_by_role("button", name="Generate study guide").count() == 0
+            curated.close()
             resources = page.locator(".topic-resources")
             resources.get_by_role("heading", name="External revision resources").wait_for()
             fractions_notes = resources.get_by_role("link", name="Basic Fractions", exact=True)

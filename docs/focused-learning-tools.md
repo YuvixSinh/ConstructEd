@@ -20,6 +20,10 @@ One answer can support a suggestion for further review and cannot establish
 mastery or diagnose a misconception. Repair checks do not change the bot's
 notebook or award points.
 
+Original reference notes and worked examples are available for the 32 authored
+independent-check scopes. Other recognised topics offer a shared study guide
+on request. Taught notes continue to update locally in the background.
+
 ## Typed linear equations
 
 Open **Practise working** from GCSE linear equations notes or from Learning

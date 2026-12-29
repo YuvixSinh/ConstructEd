@@ -13,6 +13,12 @@ geography at KS3, GCSE and A-level. The Science selector can use the relevant
 biology, chemistry or physics topic. The Other selector can use an unambiguous
 catalogue match. The original banks contain 333 questions in total.
 
+Each of the 32 authored check scopes also has original local reference notes
+and a worked example. These appear immediately on the topic notes page without
+an AI request. Other recognised topics can use the optional shared study guide.
+The [offline review packet](outcome-review.md) helps subject specialists review
+questions and worked practice before a pilot.
+
 Other recognised curriculum topics can be prepared from their catalogue scope.
 The first request uses two AI calls. A second pass answers without seeing the
 proposed keys or explanations. A bank is stored only when all answers agree

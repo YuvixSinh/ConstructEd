@@ -13,6 +13,11 @@ def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", s.translate(_QUOTES).casefold()).strip(" .,!?;:\"'")
 
 
+def _belief_text(s: str) -> str:
+    """Normalize whitespace only. Case and punctuation can carry mathematical meaning."""
+    return re.sub(r"\s+", " ", s).strip()
+
+
 def _words(s: str) -> list[str]:
     return re.findall(r"[^\W_]+(?:/\d+)?|[+=*\u00d7\u00f7]", re.sub(r"<\s*/?\s*\w+\s*>", " ", s))
 
@@ -34,6 +39,7 @@ def quote_is_real(quote: str, message: str) -> bool:
 def apply_changes(session: Session, out: UpdaterOut, message_id: str, text: str, has_drawing: bool) -> list[Change]:
     """Apply the updater's proposed changes, dropping any that break the rules."""
     book = {b.id: b for b in session.notebook}
+    messages = {m.id: m for m in session.messages}
     applied: list[Change] = []
 
     def reject(why: str) -> None:
@@ -71,8 +77,27 @@ def apply_changes(session: Session, out: UpdaterOut, message_id: str, text: str,
             reject(f"{op}: no text")
             continue
 
+        # A rewrite of the same statement is reinforcement, not a new belief.
+        # Preserve genuinely new source evidence while avoiding chains of identical replacements.
+        if op == "replace" and _belief_text(new_text) == _belief_text(target.text):
+            op = "strengthen"
+
         change = Change(message_id=message_id, op=op, evidence_type=p.evidence_type,
                         quote=p.quote, from_drawing=not from_text)
+        if op == "strengthen":
+            def same_evidence(h: Change) -> bool:
+                if (h.op not in ("add", "strengthen", "replace") or h.evidence_type != p.evidence_type
+                        or h.from_drawing != change.from_drawing or _belief_text(h.quote) != _belief_text(p.quote)):
+                    return False
+                if h.message_id == message_id:
+                    return True
+                prior = messages.get(h.message_id)
+                # The original turn remains saved. An identical text-only repetition adds no new evidence.
+                return bool(not has_drawing and prior and prior.role == "teacher" and not prior.has_drawing
+                            and _belief_text(prior.text) == _belief_text(text))
+
+            if any(same_evidence(h) for h in target.history):
+                continue
         if op == "add":
             if any(_norm(b.text) == _norm(new_text) and b.status == "active" for b in session.notebook):
                 continue
@@ -80,7 +105,7 @@ def apply_changes(session: Session, out: UpdaterOut, message_id: str, text: str,
             new_belief(new_text, change)
         elif op == "strengthen":
             change.before = change.after = target.text
-            target.confidence = "high" if target.confidence == "medium" else "medium" if target.confidence == "low" else "high"
+            target.confidence = "medium" if target.confidence == "low" else "high"
             target.status = "active"
             target.history.append(change)
         elif op == "doubt":
@@ -91,7 +116,12 @@ def apply_changes(session: Session, out: UpdaterOut, message_id: str, text: str,
             target.history.append(change)
         else:
             change.before, change.after = target.text, new_text
-            fresh = new_belief(new_text, change)
+            fresh = next((b for b in session.notebook if b.id != target.id and b.origin == "taught"
+                          and b.status == "active" and _belief_text(b.text) == _belief_text(new_text)), None)
+            if fresh:
+                fresh.history.append(change)
+            else:
+                fresh = new_belief(new_text, change)
             target.status, target.replaced_by = "replaced", fresh.id
             target.history.append(change)
         applied.append(change)

@@ -21,7 +21,7 @@ class LoadModel:
             raise ValueError("The load preview supports quick teaching only.")
         match = re.search(r"<teacher_message>\n(.*?)\n</teacher_message>", content, re.S)
         text = match.group(1) if match else "A fraction represents equal parts."
-        return TeachingTurnOut(reply="Could you give an example?", drawing_description=None,
+        return TeachingTurnOut(reply="Could you give an example?", drawing_description=None, drawing_needs_confirmation=False,
                                changes=[ProposedChange(op="add", belief_id=None, new_text=text,
                                                        evidence_type="reason", quote=text)])
 

@@ -8,9 +8,11 @@ test("original reference notes match only their subject and level", () => {
     const entry = referenceNotes({ topic, level, subject: "maths" });
     assert.ok(entry.sections.length && entry.example.steps.length && entry.mistake);
     assert.equal(new URL(entry.source).protocol, "https:");
-    assert.equal(referenceNotes({ topic, level: "foundation", subject: "maths" }), null);
+    const otherLevel = level === "challenge" ? "foundation" : "challenge";
+    assert.equal(referenceNotes({ topic, level: otherLevel, subject: "maths" }), null);
     assert.equal(referenceNotes({ topic, level, subject: "physics" }), null);
   }
+  assert.ok(referenceNotes({ topic: "Fractions", level: "foundation", subject: "maths" }));
 });
 
 test("reference notes and worked example are included in a local download", () => {
