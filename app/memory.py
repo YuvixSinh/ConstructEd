@@ -10,7 +10,7 @@ import uuid
 from contextlib import closing
 from pathlib import Path
 
-from . import curriculum, materials, memory_graph, memory_recall, review, revision, storage
+from . import curriculum, learner_checks, materials, memory_graph, memory_recall, review, revision, storage, study_plan
 from .memory_api import BotName, profile_bot, router, set_bot
 from .models import Belief, Message, Session
 
@@ -63,6 +63,8 @@ def _initialize(db: sqlite3.Connection) -> None:
     memory_recall.initialize(db)
     review.initialize(db)
     materials.initialize(db)
+    study_plan.initialize(db)
+    learner_checks.initialize(db)
 
 
 def connect() -> sqlite3.Connection:

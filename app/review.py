@@ -114,6 +114,23 @@ def queue(profile_id: str, limit: int = Query(20, ge=1, le=50), include_upcoming
     return {"due_count": due, "next_due_at": upcoming, "items": [dict(r) for r in rows]}
 
 
+@router.get("/api/profiles/{profile_id}/bot/reviews/item")
+def item(profile_id: str, topic_key: str = Query(min_length=1, max_length=180)):
+    """Open a particular scheduled topic from the revision plan."""
+    from . import memory
+    from .memory_api import _bot_id
+
+    with closing(memory.connect()) as db:
+        bot_id = _bot_id(db, profile_id)
+        row = db.execute("""SELECT r.topic_key, t.topic, t.subject, t.level, r.due_at, r.version,
+            r.repetitions, r.last_reviewed FROM review_schedule r
+            JOIN topics t ON t.bot_id=r.bot_id AND t.topic_key=r.topic_key
+            WHERE r.bot_id=? AND r.topic_key=?""", (bot_id, topic_key)).fetchone()
+    if not row:
+        raise HTTPException(404, "This topic has no scheduled review.")
+    return dict(row)
+
+
 @router.post("/api/profiles/{profile_id}/bot/reviews/rate")
 def rate(profile_id: str, body: ReviewResult):
     from . import memory

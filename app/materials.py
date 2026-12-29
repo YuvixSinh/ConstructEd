@@ -203,6 +203,8 @@ def delete(profile_id: str, ident: str):
     with closing(memory.connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         _owned(db, profile_id, ident)
+        db.execute("DELETE FROM learner_check_attempts WHERE material_id=?", (ident,))
+        db.execute("DELETE FROM learner_checks WHERE material_id=?", (ident,))
         _clear_index(db, ident)
         db.execute("DELETE FROM study_materials WHERE id=?", (ident,))
     return {"ok": True}

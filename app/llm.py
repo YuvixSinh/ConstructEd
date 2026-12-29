@@ -28,6 +28,7 @@ ROLES = {
     "compare": (8000, 90), "updater": (4000, 45), "chat": (3000, 45), "teaching_turn": (5000, 45),
     "taker": (16000, 120), "marker": (16000, 120),
     "revision": (6000, 90),
+    "learner_check": (5000, 90),
 }
 TRANSIENT_HTTP = {500, 502, 503, 504}
 
@@ -96,13 +97,14 @@ class LLM:
 
     def _open(self, request: Request, timeout: int, role: str):
         """Retry temporary provider failures with a short, bounded backoff."""
-        for attempt in range(3):
+        attempts = 1 if role == "learner_check" else 3
+        for attempt in range(attempts):
             if attempt and self.spend.exhausted():
                 raise BudgetExceeded("Live teaching has reached its spending limit.")
             try:
                 return urlopen(request, timeout=timeout)
             except HTTPError as e:
-                if e.code not in TRANSIENT_HTTP or attempt == 2:
+                if e.code not in TRANSIENT_HTTP or attempt == attempts - 1:
                     raise
                 log.warning("%s: Gemini HTTP %s, retry %d", role, e.code, attempt + 1)
                 if e.fp:
@@ -128,7 +130,7 @@ class LLM:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{quote(model, safe='')}:generateContent"
         request = Request(url, data=json.dumps(body).encode(),
                           headers={"Content-Type": "application/json", "X-goog-api-key": self.api_key})
-        for attempt in (1, 2):
+        for attempt in ((1,) if role == "learner_check" else (1, 2)):
             try:
                 with self._open(request, timeout, role) as response:
                     result = json.load(response)

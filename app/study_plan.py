@@ -1,0 +1,103 @@
+"""Local exam revision plans based on the learner's saved review schedule."""
+from __future__ import annotations
+
+from contextlib import closing
+from datetime import date, datetime, time, timedelta, timezone
+
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field
+
+router = APIRouter()
+MAX_HORIZON_DAYS = 365
+
+
+class PlanSettings(BaseModel):
+    exam_date: date
+    daily_minutes: int = Field(ge=5, le=120)
+
+
+def initialize(db) -> None:
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS study_plan_settings (
+            profile_id TEXT PRIMARY KEY, exam_date TEXT NOT NULL,
+            daily_minutes INTEGER NOT NULL
+        );
+    """)
+
+
+def _day(timestamp: float) -> date:
+    """Review timestamps use UTC calendar dates for consistent scheduling."""
+    return datetime.fromtimestamp(timestamp, timezone.utc).date()
+
+
+def schedule(settings: PlanSettings | None, today: date, rows: list[dict]) -> dict:
+    """Place each due review once before the exam, within the daily budget."""
+    result = {"settings": settings.model_dump(mode="json") if settings else None,
+              "today": today.isoformat(), "days": [], "unscheduled_count": 0}
+    if not settings or settings.exam_date <= today:
+        return result
+    end = min(settings.exam_date, today + timedelta(days=MAX_HORIZON_DAYS))
+    days = {}
+    used = {}
+    next_available = {}
+    # Oldest due first, with more difficult topics breaking ties.
+    for row in sorted(rows, key=lambda r: (r["due_at"], -r["lapses"], r["topic_key"])):
+        due = _day(row["due_at"])
+        if due >= end:
+            continue
+        minutes = min(settings.daily_minutes, 10 if row["lapses"] or not row["repetitions"] else 5)
+        # Due dates are sorted. Once a day cannot fit this duration, later
+        # items of the same duration never need to scan it again.
+        day = max(today, due, next_available.get(minutes, today))
+        while day < end and used.get(day, 0) + minutes > settings.daily_minutes:
+            day += timedelta(days=1)
+        next_available[minutes] = day
+        if day >= end:
+            result["unscheduled_count"] += 1
+            continue
+        reason = "overdue" if due < today else "due" if due == today else "upcoming"
+        item = {key: row[key] for key in ("topic_key", "topic", "subject", "level", "due_at")}
+        item.update(minutes=minutes, reason=reason)
+        days.setdefault(day, []).append(item)
+        used[day] = used.get(day, 0) + minutes
+    result["days"] = [{"date": day.isoformat(), "items": days[day]} for day in sorted(days)]
+    return result
+
+
+def _read(profile_id: str, today: date) -> dict:
+    from . import memory
+
+    with closing(memory.connect()) as db:
+        saved = db.execute("SELECT exam_date, daily_minutes FROM study_plan_settings WHERE profile_id=?",
+                           (profile_id,)).fetchone()
+        if not saved:
+            return schedule(None, today, [])
+        settings = PlanSettings.model_validate(dict(saved))
+        if settings.exam_date <= today:
+            return schedule(settings, today, [])
+        cutoff = datetime.combine(settings.exam_date, time.min, timezone.utc).timestamp()
+        rows = db.execute("""SELECT r.topic_key, t.topic, t.subject, t.level, r.due_at,
+            r.repetitions, r.lapses FROM review_schedule r
+            JOIN topics t ON t.bot_id=r.bot_id AND t.topic_key=r.topic_key
+            JOIN bots b ON b.bot_id=r.bot_id WHERE b.profile_id=? AND r.due_at<?""", (profile_id, cutoff)).fetchall()
+    return schedule(settings, today, [dict(row) for row in rows])
+
+
+@router.get("/api/profiles/{profile_id}/bot/study-plan")
+def get_plan(profile_id: str, today: date | None = Query(None)):
+    return _read(profile_id, today or date.today())
+
+
+@router.put("/api/profiles/{profile_id}/bot/study-plan")
+def set_plan(profile_id: str, body: PlanSettings, today: date | None = Query(None)):
+    from . import memory
+
+    current = today or date.today()
+    if not current <= body.exam_date <= current + timedelta(days=MAX_HORIZON_DAYS):
+        raise HTTPException(422, "Choose an exam date within the next 365 days.")
+    with memory._lock, closing(memory.connect()) as db, db:
+        db.execute("""INSERT INTO study_plan_settings(profile_id, exam_date, daily_minutes)
+            VALUES (?, ?, ?) ON CONFLICT(profile_id) DO UPDATE SET
+            exam_date=excluded.exam_date, daily_minutes=excluded.daily_minutes""",
+                   (profile_id, body.exam_date.isoformat(), body.daily_minutes))
+    return _read(profile_id, current)

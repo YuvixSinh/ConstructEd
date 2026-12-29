@@ -1,0 +1,87 @@
+from contextlib import closing
+from datetime import date, datetime, timedelta, timezone
+from random import Random
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+
+from app import main, memory, study_plan
+
+
+def timestamp(day):
+    return datetime.fromisoformat(day).replace(tzinfo=timezone.utc).timestamp()
+
+
+def save_review(profile, key, day, repetitions=0, lapses=0):
+    bot = memory.ensure_bot(profile)["bot_id"]
+    with closing(memory.connect()) as db, db:
+        db.execute("INSERT INTO topics VALUES (?, ?, ?, ?, ?, ?, ?)",
+                   (bot, key, key.title(), "maths", "standard", "{}", 0))
+        db.execute("""INSERT INTO review_schedule(bot_id, topic_key, due_at, repetitions, lapses)
+            VALUES (?, ?, ?, ?, ?)""", (bot, key, timestamp(day), repetitions, lapses))
+    return bot
+
+
+def test_empty_and_settings_persist_without_a_bot():
+    profile = str(uuid4())
+    url = f"/api/profiles/{profile}/bot/study-plan?today=2030-01-01"
+    with TestClient(main.app) as client:
+        assert client.get(url).json() == {"settings": None, "today": "2030-01-01", "days": [], "unscheduled_count": 0}
+        body = {"exam_date": "2030-01-10", "daily_minutes": 15}
+        response = client.put(url, json=body)
+        assert response.status_code == 200
+        assert response.json()["settings"] == body
+        assert client.get(url).json() == response.json()
+        assert client.put(url, json={**body, "daily_minutes": 4}).status_code == 422
+        assert client.put(url, json={**body, "exam_date": "2029-12-31"}).status_code == 422
+        assert client.put(url, json={**body, "exam_date": "2032-01-01"}).status_code == 422
+
+
+def test_schedule_uses_saved_reviews_respects_budget_and_is_profile_scoped():
+    profile, other = str(uuid4()), str(uuid4())
+    save_review(profile, "overdue", "2029-12-31")
+    save_review(profile, "due", "2030-01-01", repetitions=2)
+    save_review(profile, "later", "2030-01-02", repetitions=1)
+    save_review(profile, "too_late", "2030-01-03")
+    save_review(other, "private", "2030-01-01")
+    url = f"/api/profiles/{profile}/bot/study-plan?today=2030-01-01"
+    with TestClient(main.app) as client:
+        result = client.put(url, json={"exam_date": "2030-01-03", "daily_minutes": 10}).json()
+    assert [d["date"] for d in result["days"]] == ["2030-01-01", "2030-01-02"]
+    items = [item for day in result["days"] for item in day["items"]]
+    assert [i["topic_key"] for i in items] == ["overdue", "due", "later"]
+    assert [i["reason"] for i in items] == ["overdue", "due", "upcoming"]
+    assert all(sum(i["minutes"] for i in d["items"]) <= 10 for d in result["days"])
+    assert result["unscheduled_count"] == 0
+
+
+def test_capacity_and_exam_day_are_not_overbooked():
+    rows = [{"topic_key": str(i), "topic": str(i), "subject": "maths", "level": "standard",
+             "due_at": timestamp("2030-01-01"), "repetitions": 0, "lapses": 0} for i in range(5)]
+    settings = study_plan.PlanSettings(exam_date=date(2030, 1, 3), daily_minutes=5)
+    result = study_plan.schedule(settings, date(2030, 1, 1), rows)
+    assert len(result["days"]) == 2
+    assert result["unscheduled_count"] == 3
+    assert all(day["items"][0]["minutes"] == 5 for day in result["days"])
+    assert study_plan.schedule(settings, date(2030, 1, 3), rows)["days"] == []
+
+
+def test_large_mixed_schedule_matches_first_available_day():
+    random = Random(7)
+    today = date(2030, 1, 1)
+    settings = study_plan.PlanSettings(exam_date=today + timedelta(days=45), daily_minutes=15)
+    rows = [{"topic_key": str(i), "topic": str(i), "subject": "maths", "level": "standard",
+             "due_at": timestamp((today + timedelta(days=random.randrange(-10, 55))).isoformat()),
+             "repetitions": random.randrange(3), "lapses": random.randrange(2)} for i in range(1000)]
+    used, expected = {}, {}
+    for row in sorted(rows, key=lambda r: (r["due_at"], -r["lapses"], r["topic_key"])):
+        due = datetime.fromtimestamp(row["due_at"], timezone.utc).date()
+        day = max(today, due)
+        minutes = 10 if row["lapses"] or not row["repetitions"] else 5
+        while day < settings.exam_date and used.get(day, 0) + minutes > settings.daily_minutes:
+            day += timedelta(days=1)
+        if day < settings.exam_date:
+            used[day] = used.get(day, 0) + minutes
+            expected[row["topic_key"]] = day.isoformat()
+    actual = study_plan.schedule(settings, today, rows)
+    assert {item["topic_key"]: day["date"] for day in actual["days"] for item in day["items"]} == expected

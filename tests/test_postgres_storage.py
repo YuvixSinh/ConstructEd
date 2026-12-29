@@ -147,3 +147,20 @@ def test_postgres_optional_polish_then_incremental_update(postgres):
     second = revision.generate(profile, request, model)
     assert second["cached"] and len(model.calls) == 1
     assert second["revision"]["diagram"] == first["revision"]["diagram"]
+
+
+def test_postgres_revision_plan_and_selected_review(postgres):
+    profile = str(uuid.uuid4())
+    bot = memory.ensure_bot(profile)
+    lesson = Session(profile_id=profile, bot_id=bot["bot_id"], topic="Fractions", subject="maths",
+                     notebook=[Belief(id="b1", text="A fraction names equal parts.", origin="taught")])
+    memory.remember(lesson)
+    with TestClient(main.app) as client:
+        base = f"/api/profiles/{profile}/bot"
+        plan = client.put(base + "/study-plan", json={"exam_date": "2030-01-10", "daily_minutes": 15},
+                          params={"today": "2030-01-01"})
+        assert plan.status_code == 200, plan.text
+        # The saved review was created before the requested date.
+        item = plan.json()["days"][0]["items"][0]
+        selected = client.get(base + "/reviews/item", params={"topic_key": item["topic_key"]})
+        assert selected.status_code == 200 and selected.json()["topic"] == "Fractions"
