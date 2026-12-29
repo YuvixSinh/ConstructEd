@@ -328,7 +328,7 @@ def main():
             page.locator("#progress-open").click()
             progress = page.locator("#learning-progress")
             progress.get_by_text("Progress updated.").wait_for()
-            progress.get_by_text("Your practice · 5/5", exact=False).wait_for()
+            progress.get_by_text("Taught-note practice · 5/5", exact=False).wait_for()
             shot("progress")
             page.locator("#linear-working-open").click()
             working = page.locator(".linear-working")
