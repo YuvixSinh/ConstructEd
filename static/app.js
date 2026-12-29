@@ -10,6 +10,7 @@ import { setupReview } from "./review.js";
 import { setupMaterials } from "./materials.js";
 import { setupStudyPlan } from "./study-plan.js";
 import { setupLearnerCheck } from "./learner-check.js";
+import { setupPilotFeedback } from "./pilot-feedback.js";
 import { prepareGraph, graphSummary } from "./graph-data.js";
 import { renderTopicBests, renderLeaderboard, renderProgress, questionMark, renderRubric } from "./score-display.js";
 
@@ -889,6 +890,7 @@ reviewUI = setupReview({ api, profileId, show, goHome, openTopic, subjectName, l
   showExcerpts: (item, text) => materialsUI.excerpts($("review-excerpts"), item, text) });
 setupStudyPlan({ api, profileId, show, goHome, openTopic, subjectName, levelName,
   openReview: (key, onReturn) => reviewUI.openTopic(key, onReturn) });
+setupPilotFeedback({ api, profileId, show, goHome });
 notesSidebar.update(profileTopics);
 $("leaderboard-level").addEventListener("change", loadLeaderboard);
 $("begin").addEventListener("click", startTeaching);

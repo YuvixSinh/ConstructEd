@@ -66,6 +66,25 @@ def test_capacity_and_exam_day_are_not_overbooked():
     assert study_plan.schedule(settings, date(2030, 1, 3), rows)["days"] == []
 
 
+def test_exam_subject_focus_filters_and_can_be_cleared():
+    profile = str(uuid4())
+    bot = save_review(profile, "fractions", "2030-01-01")
+    save_review(profile, "industrialisation", "2030-01-01")
+    with closing(memory.connect()) as db, db:
+        db.execute("UPDATE topics SET subject='history' WHERE bot_id=? AND topic_key=?", (bot, "industrialisation"))
+    url = f"/api/profiles/{profile}/bot/study-plan?today=2030-01-01"
+    settings = {"exam_date": "2030-01-03", "daily_minutes": 20}
+    with TestClient(main.app) as client:
+        focused = client.put(url, json={**settings, "subject": "maths"}).json()
+        assert focused["settings"]["subject"] == "maths"
+        assert [item["topic_key"] for day in focused["days"] for item in day["items"]] == ["fractions"]
+        assert client.get(url).json() == focused
+        assert client.put(url, json={**settings, "subject": "invalid"}).status_code == 422
+        all_subjects = client.put(url, json=settings).json()
+        assert "subject" not in all_subjects["settings"]
+        assert {item["topic_key"] for day in all_subjects["days"] for item in day["items"]} == {"fractions", "industrialisation"}
+
+
 def test_large_mixed_schedule_matches_first_available_day():
     random = Random(7)
     today = date(2030, 1, 1)

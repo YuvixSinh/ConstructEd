@@ -1,0 +1,12 @@
+.feedback-invite { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; }
+.feedback-invite h2, .feedback-invite .small { margin: 0; }
+.feedback-invite .eyebrow { margin-bottom: 2px; }
+.feedback-page { max-width: 680px; }
+.feedback-form { display: grid; gap: 8px; margin-top: 22px; }
+.feedback-form label { margin: 8px 0 0; }
+.feedback-form select { width: 100%; min-width: 0; }
+.feedback-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+@media (max-width: 560px) {
+  .feedback-invite { flex-wrap: wrap; }
+  .feedback-invite > button { width: 100%; }
+}

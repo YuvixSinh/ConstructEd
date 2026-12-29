@@ -7,6 +7,8 @@ from datetime import date, datetime, time, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from .models import Subject
+
 router = APIRouter()
 MAX_HORIZON_DAYS = 365
 
@@ -14,6 +16,7 @@ MAX_HORIZON_DAYS = 365
 class PlanSettings(BaseModel):
     exam_date: date
     daily_minutes: int = Field(ge=5, le=120)
+    subject: Subject | None = None
 
 
 def initialize(db) -> None:
@@ -21,6 +24,9 @@ def initialize(db) -> None:
         CREATE TABLE IF NOT EXISTS study_plan_settings (
             profile_id TEXT PRIMARY KEY, exam_date TEXT NOT NULL,
             daily_minutes INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS study_plan_focus (
+            profile_id TEXT PRIMARY KEY, subject TEXT NOT NULL
         );
     """)
 
@@ -32,7 +38,7 @@ def _day(timestamp: float) -> date:
 
 def schedule(settings: PlanSettings | None, today: date, rows: list[dict]) -> dict:
     """Place each due review once before the exam, within the daily budget."""
-    result = {"settings": settings.model_dump(mode="json") if settings else None,
+    result = {"settings": settings.model_dump(mode="json", exclude_none=True) if settings else None,
               "today": today.isoformat(), "days": [], "unscheduled_count": 0}
     if not settings or settings.exam_date <= today:
         return result
@@ -68,7 +74,8 @@ def _read(profile_id: str, today: date) -> dict:
     from . import memory
 
     with closing(memory.connect()) as db:
-        saved = db.execute("SELECT exam_date, daily_minutes FROM study_plan_settings WHERE profile_id=?",
+        saved = db.execute("""SELECT s.exam_date, s.daily_minutes, f.subject FROM study_plan_settings s
+            LEFT JOIN study_plan_focus f ON f.profile_id=s.profile_id WHERE s.profile_id=?""",
                            (profile_id,)).fetchone()
         if not saved:
             return schedule(None, today, [])
@@ -76,10 +83,12 @@ def _read(profile_id: str, today: date) -> dict:
         if settings.exam_date <= today:
             return schedule(settings, today, [])
         cutoff = datetime.combine(settings.exam_date, time.min, timezone.utc).timestamp()
-        rows = db.execute("""SELECT r.topic_key, t.topic, t.subject, t.level, r.due_at,
+        focus = " AND t.subject=?" if settings.subject else ""
+        params = (profile_id, cutoff, settings.subject) if settings.subject else (profile_id, cutoff)
+        rows = db.execute(f"""SELECT r.topic_key, t.topic, t.subject, t.level, r.due_at,
             r.repetitions, r.lapses FROM review_schedule r
             JOIN topics t ON t.bot_id=r.bot_id AND t.topic_key=r.topic_key
-            JOIN bots b ON b.bot_id=r.bot_id WHERE b.profile_id=? AND r.due_at<?""", (profile_id, cutoff)).fetchall()
+            JOIN bots b ON b.bot_id=r.bot_id WHERE b.profile_id=? AND r.due_at<?{focus}""", params).fetchall()
     return schedule(settings, today, [dict(row) for row in rows])
 
 
@@ -100,4 +109,9 @@ def set_plan(profile_id: str, body: PlanSettings, today: date | None = Query(Non
             VALUES (?, ?, ?) ON CONFLICT(profile_id) DO UPDATE SET
             exam_date=excluded.exam_date, daily_minutes=excluded.daily_minutes""",
                    (profile_id, body.exam_date.isoformat(), body.daily_minutes))
+        if body.subject:
+            db.execute("""INSERT INTO study_plan_focus(profile_id, subject) VALUES (?, ?)
+                ON CONFLICT(profile_id) DO UPDATE SET subject=excluded.subject""", (profile_id, body.subject))
+        else:
+            db.execute("DELETE FROM study_plan_focus WHERE profile_id=?", (profile_id,))
     return _read(profile_id, current)

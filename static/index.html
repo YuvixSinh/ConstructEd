@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/static/study.css">
 <link rel="stylesheet" href="/static/study-plan.css">
 <link rel="stylesheet" href="/static/learner-check.css">
+<link rel="stylesheet" href="/static/pilot-feedback.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -156,6 +157,30 @@
       </section>
       <div id="saved-brain-list" aria-live="polite"></div>
     </section>
+    <section class="card feedback-invite" aria-labelledby="feedback-invite-title">
+      <div><p class="eyebrow">Optional pilot survey</p><h2 id="feedback-invite-title">Tell us what works</h2><p class="small">Share how useful Get It? has been and what would make it worth using.</p></div>
+      <button type="button" class="secondary" id="feedback-open">Give feedback</button>
+    </section>
+  </section>
+
+  <section class="screen feedback-page" id="screen-pilot-feedback" hidden>
+    <button type="button" class="secondary notes-back" id="feedback-back">← Back to home</button>
+    <p class="eyebrow">Optional pilot survey</p>
+    <h1 tabindex="-1">How useful is Get It?</h1>
+    <p class="lead">Your answers help us decide what to improve. You can change or remove them at any time.</p>
+    <form class="card feedback-form" id="feedback-form">
+      <p class="small">Responses are saved with this browser profile. Please avoid sharing personal information. No name or contact details are requested.</p>
+      <label for="feedback-usefulness">How useful has Get It? been for your studying?</label>
+      <select id="feedback-usefulness" required><option value="">Choose a rating</option><option value="1">1 · Not useful</option><option value="2">2 · Slightly useful</option><option value="3">3 · Somewhat useful</option><option value="4">4 · Useful</option><option value="5">5 · Very useful</option></select>
+      <label for="feedback-reuse">Would you use it again?</label>
+      <select id="feedback-reuse" required><option value="">Choose an answer</option><option value="yes">Yes</option><option value="maybe">Maybe</option><option value="no">No</option></select>
+      <label for="feedback-price">What would you consider paying per month in UK pounds?</label>
+      <select id="feedback-price" required><option value="">Choose an answer</option><option value="free_only">I would only use it for free</option><option value="gbp_1_3">£1–£3</option><option value="gbp_4_7">£4–£7</option><option value="gbp_8_plus">£8 or more</option><option value="unsure">Not sure</option></select>
+      <label for="feedback-barrier">What is the biggest obstacle to using it?</label>
+      <select id="feedback-barrier" required><option value="">Choose an answer</option><option value="none">No major obstacle</option><option value="accuracy">Confidence in the content</option><option value="time">Time or effort</option><option value="experience">The interface or experience</option><option value="price">Price</option><option value="other">Something else</option></select>
+      <div class="feedback-actions"><button type="submit" class="primary" id="feedback-save">Save feedback</button><button type="button" class="secondary" id="feedback-delete" hidden>Remove saved feedback</button></div>
+    </form>
+    <p id="feedback-status" class="small" role="status" aria-live="polite"></p>
   </section>
 
   <section class="screen results" id="screen-history" hidden>
@@ -334,6 +359,7 @@
       <div class="plan-fields">
         <div><label for="plan-exam-date">Exam date</label><input id="plan-exam-date" type="date" required></div>
         <div><label for="plan-minutes">Daily review time</label><select id="plan-minutes"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15" selected>15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option><option value="90">90 minutes</option><option value="120">120 minutes</option></select></div>
+        <div><label for="plan-subject">Exam subject</label><select id="plan-subject"><option value="">All subjects</option><option value="maths">Maths</option><option value="science">Science</option><option value="biology">Biology</option><option value="chemistry">Chemistry</option><option value="physics">Physics</option><option value="computing">Computing</option><option value="english">English</option><option value="history">History</option><option value="geography">Geography</option><option value="other">Other</option></select></div>
       </div>
       <p class="small">Your plan uses the review dates from your saved topics. Review ratings update future suggestions.</p>
       <button type="submit" class="primary" id="plan-save">Save and update plan</button>

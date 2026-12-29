@@ -13,6 +13,7 @@ export function setupStudyPlan({ api, profileId, show, goHome, openTopic, openRe
   const $ = (id) => document.getElementById(id);
   const base = `/profiles/${encodeURIComponent(profileId)}/bot/study-plan`;
   const form = $("plan-form"), exam = $("plan-exam-date"), minutes = $("plan-minutes");
+  const subject = $("plan-subject");
   const status = $("plan-status"), host = $("plan-days"), more = $("plan-more");
   let days = [], shown = 0, request = 0, saving = false;
 
@@ -60,6 +61,7 @@ export function setupStudyPlan({ api, profileId, show, goHome, openTopic, openRe
       const value = String(data.settings?.daily_minutes || 15);
       if (![...minutes.options].some((option) => option.value === value)) minutes.add(new Option(`${value} minutes`, value));
       minutes.value = value;
+      subject.value = data.settings?.subject || "";
     }
     days = data.days || []; shown = 0; host.replaceChildren(); more.hidden = true;
     if (!data.settings) {
@@ -103,7 +105,9 @@ export function setupStudyPlan({ api, profileId, show, goHome, openTopic, openRe
     const mine = ++request;
     status.textContent = "Updating your plan…";
     try {
-      const data = await api(base + dateQuery(), { exam_date: exam.value, daily_minutes: Number(minutes.value) }, "PUT");
+      const settings = { exam_date: exam.value, daily_minutes: Number(minutes.value) };
+      if (subject.value) settings.subject = subject.value;
+      const data = await api(base + dateQuery(), settings, "PUT");
       if (mine === request) render(data, true);
     } catch (error) {
       if (mine === request) status.textContent = error.message || "Your plan could not be saved. Try again.";
