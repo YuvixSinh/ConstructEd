@@ -17,6 +17,7 @@
 - [x] Retry temporary Gemini service failures with bounded delays and verify recovery and exhaustion using mocked responses.
 - [x] Filter topic suggestions by subject and level. Keep the picker in the page layout and verify keyboard, pointer, dismissal and stale-response behavior.
 - [x] Add dedicated topic revision pages with back and home navigation, empty states, and cached Gemini summaries with optional diagrams. Verify with mocked provider tests and a live summary smoke.
+- [x] Add a first-run bot naming screen and clickable local start and stop files. Verify onboarding, launcher controls and the test suite.
 
 ## Follow-up
 

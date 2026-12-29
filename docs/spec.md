@@ -6,6 +6,7 @@ Students learn by teaching their persistent bot with their own explanations and 
 
 ## Landing and curriculum
 
+- Greet new browser profiles with a welcome screen that offers an editable bot name suggestion. Create the bot only after the learner confirms the name.
 - Let learners name their one persistent bot in the global header and choose a topic, subject, study level and teaching time for each lesson.
 - Offer a searchable topic picker filtered by subject and level, with custom topics still available.
 - Show matching topics directly beneath the text being entered. Keep the bot name in the global header.

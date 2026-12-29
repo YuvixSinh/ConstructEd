@@ -1,4 +1,18 @@
 /* Landing page */
+.welcome-page { max-width: 660px; margin: clamp(24px, 8vh, 90px) auto; }
+.welcome-card {
+  padding: clamp(24px, 5vw, 48px);
+  border: 1px solid #dcd9fb;
+  border-radius: 28px;
+  background: linear-gradient(135deg, #fff, #f0eeff);
+  box-shadow: 0 10px 35px #302b8610;
+}
+.welcome-card h1 { margin: .15em 0 .3em; line-height: 1.08; }
+.welcome-card form { margin-top: 26px; }
+.welcome-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.welcome-actions input { flex: 1 1 180px; min-width: 0; }
+.welcome-card #create-bot { margin-top: 12px; }
+.welcome-card #welcome-status { min-height: 1.5em; }
 .top {
   max-width: 1260px;
   margin-inline: auto;

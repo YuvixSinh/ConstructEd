@@ -5,6 +5,7 @@ import { setupTopicSearch } from "./topic-search.js";
 import { setupNotesSidebar } from "./notes-sidebar.js";
 import { buildNotesHash, parseNotesHash } from "./notes-route.js";
 import { renderNotesView } from "./notes-view.js";
+import { setupWelcome } from "./welcome.js";
 import { prepareGraph, graphSummary } from "./graph-data.js";
 import { renderTopicBests, renderLeaderboard, renderProgress, questionMark, renderRubric } from "./score-display.js";
 
@@ -30,7 +31,7 @@ let historySnapshot = null;
 let profileReady = false, profileName = null, profileGraph = null, profileTopics = [];
 let notesSidebar = null, leaderboardRun = 0;
 let profileFetchRun = 0, profileLoad = null, lastProfileRefresh = "";
-let currentScreen = "start", notesActive = false, notesPrevious = "start";
+let currentScreen = "welcome", notesActive = false, notesPrevious = "start";
 function browserProfileId() {
   let id;
   try { id = localStorage.getItem("gotit-profile"); } catch { /* Storage is optional. */ }
@@ -54,6 +55,8 @@ function lockBotName(name) {
   if (!name) return;
   profileName = name;
   $("header-bot-name").textContent = name;
+  $("global-bot").hidden = false;
+  $("notes-toggle").hidden = false;
   $("reset-memory").hidden = false;
   if (session) { session.bot_name = name; updateNames(); }
   $("setup-description").textContent = `Choose the next topic to teach ${name}.`;
@@ -343,6 +346,7 @@ function show(name) {
 }
 
 function syncNotesRoute() {
+  if (!profileName) return;
   const selection = parseNotesHash(location.hash);
   if (selection) {
     if (!notesActive) notesPrevious = currentScreen;
@@ -365,6 +369,7 @@ function goHome() {
     notesActive = false;
   }
   historySnapshot = null;
+  if (!profileName) { show("welcome"); return; }
   show("start");
   showHeroBrain();
 }
@@ -808,13 +813,34 @@ $("resume-lesson").addEventListener("click", async () => {
   finally { busy = false; }
 });
 window.addEventListener("hashchange", syncNotesRoute);
-syncNotesRoute();
 api("/health").then((h) => {
   if (h.live) return;
   $("live-off").hidden = false;
   for (const n of $("topic-form").querySelectorAll('button[type="submit"]')) n.disabled = true;
 }).catch(() => {});
-resume();
-profileLoad = loadBotProfile().catch(() => { profileLoad = null; });
-loadSavedBrains();
-loadLeaderboard();
+const welcome = setupWelcome({
+  create: async (name) => {
+    const data = await api(botProfilePath(), { bot_name: name });
+    profileReady = true;
+    applyBotProfile(data);
+    show("start");
+    syncNotesRoute();
+  },
+  retry: () => initialise(),
+});
+
+async function initialise() {
+  try {
+    profileLoad = loadBotProfile();
+    await profileLoad;
+    if (!profileName) { welcome.ready(); show("welcome"); return; }
+    show("start");
+    syncNotesRoute();
+    await resume();
+  } catch {
+    profileLoad = null;
+    welcome.failed();
+    show("welcome");
+  }
+}
+initialise();

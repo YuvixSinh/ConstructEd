@@ -16,8 +16,8 @@
 <header class="top">
   <button class="brand" id="home" type="button" aria-label="Get It? home"><span class="brand-mark" aria-hidden="true">?</span> Get It?</button>
   <span class="top-note">AI teaching studio</span>
-  <button type="button" class="secondary" id="notes-toggle" aria-controls="notes-sidebar" aria-expanded="false">Browse notes</button>
-  <div class="global-bot" aria-label="Your persistent bot">
+  <button type="button" class="secondary" id="notes-toggle" aria-controls="notes-sidebar" aria-expanded="false" hidden>Browse notes</button>
+  <div class="global-bot" aria-label="Your persistent bot" id="global-bot" hidden>
     <span>Your bot <strong id="header-bot-name">Pip</strong></span>
     <button type="button" class="secondary" id="rename-bot">Rename bot</button>
     <button type="button" class="secondary" id="reset-memory" hidden>Reset topic memory</button>
@@ -47,8 +47,27 @@
   <noscript><p class="banner">Get It? needs JavaScript to run.</p></noscript>
   <div class="banner" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" class="link" id="error-action" hidden></button></div>
 
+  <section class="screen welcome-page" id="screen-welcome">
+    <div class="welcome-card">
+      <p class="eyebrow"><span class="eyebrow-dot"></span> Welcome to Get It?</p>
+      <h1 tabindex="-1">Meet your learning bot</h1>
+      <p class="lead">Give your bot a name to start teaching. It will remember what you teach across lessons.</p>
+      <form id="welcome-form">
+        <label for="welcome-name">Your bot's name</label>
+        <div class="welcome-actions">
+          <input id="welcome-name" name="bot_name" maxlength="24" required autocomplete="off" value="Nova">
+          <button type="button" class="secondary" id="suggest-name">Suggest another</button>
+        </div>
+        <p class="small">Use up to 24 letters, numbers, spaces, apostrophes, hyphens or underscores. You can rename your bot later.</p>
+        <button type="submit" id="create-bot" disabled>Start learning</button>
+        <p id="welcome-status" class="small" role="status" aria-live="polite">Checking your profile…</p>
+        <button type="button" class="secondary" id="welcome-retry" hidden>Retry connection</button>
+      </form>
+    </div>
+  </section>
+
   <!-- Start -->
-  <section class="screen landing" id="screen-start">
+  <section class="screen landing" id="screen-start" hidden>
     <div class="card active-lesson" id="active-lesson" hidden>
       <div><strong>Lesson in progress</strong><p class="small" id="active-lesson-topic"></p></div>
       <button type="button" class="secondary" id="resume-lesson">Return to lesson</button>

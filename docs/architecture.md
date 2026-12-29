@@ -4,6 +4,8 @@
 
 FastAPI serves the static website and JSON API. The browser uses Three.js for the interactive brain, with a static fallback and reduced-motion support.
 
+The root start and stop files run `tools/local_app.py`. The launcher prepares the virtual environment on first use and manages the local server through a project-local control file. It opens the browser after startup.
+
 | Area | Responsibility |
 | --- | --- |
 | `app/main.py` | Session lifecycle, timed teaching and API routes |
@@ -47,7 +49,7 @@ The topic browser opens a dedicated, addressable revision view. A profile-scoped
 
 ## Identity and history
 
-The profile identifier lives in browser storage and identifies one persistent bot. It is not a sign-in account. Clearing browser storage can remove UI access to the profile. Lesson history records the bot's notebook, messages, evidence and completed results. An active session can be resumed by refreshing while the server retains it. Saved history remains available for viewing after a server restart.
+The profile identifier lives in browser storage and identifies one persistent bot. New profiles choose a bot name on the welcome screen. It is not a sign-in account. Clearing browser storage can remove UI access to the profile. Lesson history records the bot's notebook, messages, evidence and completed results. An active session can be resumed by refreshing while the server retains it. Saved history remains available for viewing after a server restart.
 
 Renaming changes the bot's display name while retaining its identity and memory. The current leaderboard entry uses the new name. A full reset retires active lessons, deletes the bot's topic memory and graph, and removes its leaderboard entry. The bot identity and name remain. Historical lesson snapshots and results remain available for read-only viewing and do not restore the cleared memory.
 

@@ -8,3 +8,4 @@ __pycache__/
 .spend*.json
 *.log
 .spend.tmp
+demo_video*/
