@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+from collections import Counter
 
 from .memory_graph import _terms
 from . import storage
@@ -10,6 +11,8 @@ from . import storage
 def initialize(db: sqlite3.Connection) -> None:
     """Index topic words and reverse edges, backfilling existing topics once."""
     db.execute("CREATE INDEX IF NOT EXISTS edge_target ON edges(bot_id, target, source)")
+    db.execute("""CREATE INDEX IF NOT EXISTS node_topic_activation
+                  ON nodes(bot_id, topic_key, status, activation DESC, id)""")
     exists = storage.table_exists(db, "topic_terms")
     if exists:
         return
@@ -37,7 +40,7 @@ def index_topic(db: sqlite3.Connection, bot_id: str, key: str, topic: str) -> No
 
 
 def _batches(values):
-    values = list(values)
+    values = sorted(values) if isinstance(values, (set, frozenset)) else list(values)
     for start in range(0, len(values), 400):
         yield values[start:start + 400]
 
@@ -50,27 +53,55 @@ def _seeds(db, bot_id: str, key: str, query: set[str]) -> set[str]:
     ids = {row["id"] for row in db.execute(
         """SELECT id FROM nodes WHERE bot_id=? AND topic_key=? AND status='active'
             ORDER BY activation DESC, id LIMIT 100""", (bot_id, key))}
-    for terms in _batches(query):
-        ids.update(row["node_id"] for row in db.execute(
-            f"""SELECT t.node_id FROM terms t CROSS JOIN nodes n ON n.id=t.node_id
-                WHERE t.bot_id=? AND t.term IN ({_slots(terms)}) AND n.status='active'
-                GROUP BY t.node_id ORDER BY COUNT(*) DESC, MAX(n.activation) DESC, t.node_id LIMIT 120""",
-            (bot_id, *terms)))
-        ids.update(row["id"] for row in db.execute(
-            f"""SELECT n.id FROM topic_terms t CROSS JOIN nodes n ON n.bot_id=t.bot_id AND n.topic_key=t.topic_key
-                WHERE t.bot_id=? AND t.term IN ({_slots(terms)}) AND n.status='active'
-                GROUP BY n.id ORDER BY COUNT(*) DESC, n.activation DESC, n.id LIMIT 120""", (bot_id, *terms)))
+    # Bound index postings even for common words. Prefer narrower terms when
+    # available, then rank the sampled matches by how many query terms agree.
+    terms = sorted(query)[:24]
+    postings, title_postings = [[] for _ in terms], [[] for _ in terms]
+    if terms:
+        args = [value for term in terms for value in (bot_id, term)]
+        # Batch the bounded posting lists into two round trips on PostgreSQL.
+        node_selects = [f"""SELECT {i} AS term_index, node_id FROM (
+            SELECT t.node_id FROM terms t CROSS JOIN nodes n ON n.id=t.node_id
+            WHERE t.bot_id=? AND t.term=? AND n.status='active'
+            ORDER BY t.node_id LIMIT 121) AS posting""" for i in range(len(terms))]
+        title_selects = [f"""SELECT {i} AS term_index, topic_key FROM (
+            SELECT topic_key FROM topic_terms WHERE bot_id=? AND term=?
+            ORDER BY topic_key LIMIT 17) AS posting""" for i in range(len(terms))]
+        for row in db.execute(" UNION ALL ".join(node_selects), args):
+            postings[row["term_index"]].append(row["node_id"])
+        for row in db.execute(" UNION ALL ".join(title_selects), args):
+            title_postings[row["term_index"]].append(row["topic_key"])
+
+    def candidates(groups, cap):
+        groups = [group for group in groups if group]
+        narrow = [group for group in groups if len(group) <= cap]
+        selected = narrow or groups
+        counts = Counter(value for group in selected for value in group[:cap])
+        return [value for value, _ in sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:cap]]
+
+    ids.update(candidates(postings, 120))
+    topic_keys = candidates(title_postings, 16)
+    if topic_keys:
+        # Each topic contributes at most eight ideas, enough for the final
+        # eight-result limit. The index supports each bounded lookup.
+        selects = ["SELECT id FROM (SELECT id FROM nodes WHERE bot_id=? AND topic_key=? "
+                   "AND status='active' ORDER BY activation DESC, id LIMIT 8) AS topic_candidates" for _ in topic_keys]
+        args = [value for topic_key in topic_keys for value in (bot_id, topic_key)]
+        ids.update(row["id"] for row in db.execute(" UNION ALL ".join(selects), args))
     return ids
 
 
 def _nodes(db, bot_id: str, ids: set[str]) -> dict:
     nodes = {}
     for batch in _batches(ids):
+        values = ",".join("(?)" for _ in batch)
         rows = db.execute(f"""
+            WITH requested(id) AS (VALUES {values})
             SELECT n.id, n.text, n.topic_key, n.activation, t.topic
-            FROM nodes n JOIN topics t ON n.bot_id=t.bot_id AND n.topic_key=t.topic_key
-            WHERE n.bot_id=? AND n.status='active' AND n.id IN ({_slots(batch)})
-        """, (bot_id, *batch))
+            FROM requested r CROSS JOIN nodes n ON n.id=r.id
+            JOIN topics t ON n.bot_id=t.bot_id AND n.topic_key=t.topic_key
+            WHERE n.bot_id=? AND n.status='active'
+        """, (*batch, bot_id))
         nodes.update((row["id"], dict(row)) for row in rows)
     return nodes
 
@@ -91,10 +122,21 @@ def _adjacent(db, bot_id: str, ids: set[str]) -> dict:
 def recall(db: sqlite3.Connection, bot_id: str, topic: str, key: str) -> list[dict]:
     query = _terms(topic)
     nodes = _nodes(db, bot_id, _seeds(db, bot_id, key, query))
+    # Estimate term specificity from the bounded candidate topic names. A word
+    # shared by several topics (e.g. "cell") carries less weight than a
+    # distinctive word (e.g. "respiration"). No corpus-wide count is needed.
+    titles = {node["topic_key"]: _terms(node["topic"]) for node in nodes.values()}
+    frequency = Counter(term for title in titles.values() for term in title if term in query)
+    weights = {term: 1 / max(1, frequency[term]) ** 2 for term in sorted(query)}
+    total = sum(weights.values()) or 1
     scores = {}
     for node_id, node in nodes.items():
-        overlap = len(query & _terms(node["text"] + " " + node["topic"])) / max(1, len(query))
-        score = 1.0 if node["topic_key"] == key else 0.45 * overlap
+        title_terms = _terms(node["topic"])
+        overlap = sum(weights[term] for term in sorted(query & (_terms(node["text"]) | title_terms))) / total
+        if node["topic_key"] == key:
+            score = 1.0
+        else:
+            score = 0.45 * overlap
         if score:
             scores[node_id] = score
     for _ in range(2):
