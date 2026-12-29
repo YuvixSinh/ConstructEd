@@ -4,29 +4,35 @@ from __future__ import annotations
 import os
 import sqlite3
 import time
+import math
 from contextlib import closing
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from .models import Level, Session
-from . import exam_history, progress
+from . import exam_history, progress, storage
 
 DB_PATH = Path(os.getenv("BRAINS_DB", Path(__file__).resolve().parents[1] / ".local" / "brains.sqlite3"))
 router = APIRouter()
 
 
-def connect() -> sqlite3.Connection:
-    path = Path(DB_PATH)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(path, timeout=10)
-    db.row_factory = sqlite3.Row
+def _initialize(db: sqlite3.Connection) -> None:
     db.executescript("""
         CREATE TABLE IF NOT EXISTS brains (
             id TEXT PRIMARY KEY, profile_id TEXT NOT NULL, snapshot TEXT NOT NULL,
             updated_at REAL NOT NULL, closed INTEGER NOT NULL DEFAULT 0
         );
         CREATE INDEX IF NOT EXISTS brain_profile ON brains(profile_id, updated_at);
+        CREATE TABLE IF NOT EXISTS brain_summaries (
+            brain_id TEXT PRIMARY KEY, profile_id TEXT NOT NULL, bot_name TEXT NOT NULL,
+            topic TEXT NOT NULL, focus TEXT, practice_mode TEXT NOT NULL, level TEXT NOT NULL,
+            subject TEXT NOT NULL, state TEXT NOT NULL, score INTEGER, total INTEGER, updated_at REAL NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS summary_profile ON brain_summaries(profile_id, updated_at DESC, brain_id DESC);
+        CREATE TABLE IF NOT EXISTS brain_sessions (
+            session_id TEXT PRIMARY KEY, brain_id TEXT NOT NULL UNIQUE
+        );
         CREATE TABLE IF NOT EXISTS leaderboard (
             profile_id TEXT PRIMARY KEY, brain_id TEXT NOT NULL, bot_name TEXT NOT NULL,
             topic TEXT NOT NULL, level TEXT NOT NULL, score INTEGER NOT NULL,
@@ -35,7 +41,20 @@ def connect() -> sqlite3.Connection:
     """)
     progress.initialize(db)
     exam_history.initialize(db)
-    return db
+    # Backfill once for databases created before the summary index existed.
+    rows = db.execute("""SELECT b.id, b.snapshot, b.updated_at FROM brains b
+        LEFT JOIN brain_summaries s ON s.brain_id=b.id
+        LEFT JOIN brain_sessions x ON x.brain_id=b.id
+        WHERE s.brain_id IS NULL OR x.brain_id IS NULL""")
+    while batch := rows.fetchmany(100):
+        for row in batch:
+            s = Session.model_validate_json(storage.unpack_json(row["snapshot"]))
+            _index_summary(db, s, row["updated_at"], row["id"])
+            db.execute("INSERT OR IGNORE INTO brain_sessions VALUES (?, ?)", (s.id, row["id"]))
+
+
+def connect() -> sqlite3.Connection:
+    return storage.connect(DB_PATH, _initialize)
 
 
 def save(s: Session) -> None:
@@ -54,7 +73,9 @@ def save(s: Session) -> None:
         db.execute("""
             INSERT INTO brains(id, profile_id, snapshot, updated_at) VALUES (?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot, updated_at=excluded.updated_at
-        """, (s.brain_id, s.profile_id, s.model_dump_json(), now))
+        """, (s.brain_id, s.profile_id, storage.pack_json(s.model_dump_json()), now))
+        _index_summary(db, s, now)
+        db.execute("INSERT OR IGNORE INTO brain_sessions VALUES (?, ?)", (s.id, s.brain_id))
 
 
 def previous_exams(profile_id: str, topic: str, subject: str, level: str) -> dict:
@@ -70,7 +91,18 @@ def load(brain_id: str, profile_id: str | None = None) -> Session | None:
         row = db.execute("SELECT profile_id, snapshot FROM brains WHERE id=?", (brain_id,)).fetchone()
     if row is None or (profile_id is not None and row["profile_id"] != profile_id):
         return None
-    return Session.model_validate_json(row["snapshot"])
+    return Session.model_validate_json(storage.unpack_json(row["snapshot"]))
+
+
+def resume(session_id: str, created_after: float) -> Session | None:
+    """Restore a still-open session after a process restart."""
+    with closing(connect()) as db:
+        row = db.execute("""SELECT b.snapshot FROM brain_sessions x JOIN brains b ON b.id=x.brain_id
+            WHERE x.session_id=? AND b.closed=0 AND b.updated_at>=?""", (session_id, created_after)).fetchone()
+    if not row:
+        return None
+    s = Session.model_validate_json(storage.unpack_json(row["snapshot"]))
+    return s if s.created >= created_after else None
 
 
 def open_ids(profile_id: str) -> list[str]:
@@ -88,11 +120,17 @@ def clear_leaderboard(profile_id: str) -> None:
     with closing(connect()) as db, db:
         db.execute("DELETE FROM leaderboard WHERE profile_id=?", (profile_id,))
         db.execute("DELETE FROM topic_scores WHERE profile_id=?", (profile_id,))
+        db.execute("DELETE FROM leaderboard_totals WHERE profile_id=?", (profile_id,))
 
 
 def progression(profile_id: str) -> list[dict]:
     with closing(connect()) as db:
         return progress.rows(db, profile_id)
+
+
+def progression_totals(profile_id: str) -> dict:
+    with closing(connect()) as db:
+        return progress.totals(db, profile_id)
 
 
 def summary(s: Session, updated_at: float, closed: bool) -> dict:
@@ -107,15 +145,40 @@ def summary(s: Session, updated_at: float, closed: bool) -> dict:
     }
 
 
+def _index_summary(db, s: Session, updated_at: float, brain_id: str | None = None) -> None:
+    item = summary(s, updated_at, False)
+    db.execute("""INSERT INTO brain_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(brain_id) DO UPDATE SET bot_name=excluded.bot_name, topic=excluded.topic,
+        focus=excluded.focus, practice_mode=excluded.practice_mode, level=excluded.level,
+        subject=excluded.subject, state=excluded.state, score=excluded.score, total=excluded.total,
+        updated_at=excluded.updated_at""", (brain_id or s.brain_id, s.profile_id, item["bot_name"],
+        item["topic"], item["focus"], item["practice_mode"], item["level"], item["subject"], item["state"],
+        item["score"], item["total"], updated_at))
+
+
 @router.get("/api/profiles/{profile_id}/history")
-def history(profile_id: str):
+def history(profile_id: str, limit: int = Query(50, ge=1, le=100), cursor: str = Query("", max_length=120)):
+    condition, args = "", [profile_id]
+    if cursor:
+        try:
+            stamp, brain_id = cursor.split(":", 1)
+            stamp = float(stamp)
+            if not math.isfinite(stamp) or not brain_id:
+                raise ValueError
+        except ValueError:
+            raise HTTPException(400, "Invalid history cursor.") from None
+        condition = " AND (s.updated_at, s.brain_id) < (?, ?)"
+        args.extend((stamp, brain_id))
     with closing(connect()) as db:
-        rows = db.execute("""
-            SELECT snapshot, updated_at, closed FROM brains
-            WHERE profile_id=? ORDER BY updated_at DESC
-        """, (profile_id,)).fetchall()
-    return {"brains": [summary(Session.model_validate_json(r["snapshot"]), r["updated_at"], bool(r["closed"]))
-                       for r in rows]}
+        rows = db.execute(f"""SELECT s.*, b.closed FROM brain_summaries s JOIN brains b ON b.id=s.brain_id
+            WHERE s.profile_id=?{condition} ORDER BY s.updated_at DESC, s.brain_id DESC LIMIT ?""",
+            (*args, limit + 1)).fetchall()
+    items = [{**dict(row), "state": "closed" if row["closed"] else row["state"]} for row in rows[:limit]]
+    for item in items:
+        item.pop("profile_id")
+        item.pop("closed")
+    next_cursor = f'{rows[limit - 1]["updated_at"]!r}:{rows[limit - 1]["brain_id"]}' if len(rows) > limit else None
+    return {"brains": items, "next": next_cursor}
 
 
 @router.get("/api/brains/{brain_id}")
@@ -128,7 +191,7 @@ def detail(brain_id: str, profile_id: str):
         """, (brain_id, profile_id)).fetchone()
     if row is None:
         raise HTTPException(404, "This saved bot was not found.")
-    s = Session.model_validate_json(row["snapshot"])
+    s = Session.model_validate_json(storage.unpack_json(row["snapshot"]))
     notebook = [{"id": b.id, "text": b.text, "status": b.status, "origin": b.origin,
                  "history": [h.model_dump() for h in b.history]} for b in s.notebook]
     drawings = {m.id: m.drawing_png for m in s.messages if getattr(m, "drawing_png", None)}
@@ -153,22 +216,19 @@ def leaderboard(level: Level | None = None):
 
     with closing(connect()) as db:
         rows = db.execute("""
-            SELECT profile_id, topic, level, score, updated_at FROM topic_scores
-            WHERE (? IS NULL OR level=?)
-            ORDER BY updated_at DESC, topic_key
-        """, (level, level)).fetchall()
-    groups = {}
-    for row in rows:
-        group = groups.setdefault(row["profile_id"], {
-            "topic": row["topic"], "level": row["level"], "updated_at": row["updated_at"],
-            "points": 0, "topics_completed": 0, "best_score": 0, "total": 50,
-        })
-        group["points"] += row["score"]
-        group["topics_completed"] += 1
-        group["best_score"] = max(group["best_score"], row["score"])
+            SELECT profile_id, topic, level, updated_at, points, topics_completed, best_score
+            FROM leaderboard_totals WHERE scope=?
+            ORDER BY points DESC, updated_at DESC, profile_id LIMIT 50
+        """, (level or "all",)).fetchall()
+    if not rows:
+        return {"entries": []}
+    slots = ",".join("?" for _ in rows)
+    with closing(memory.connect()) as db:
+        bots = {r["profile_id"]: {"bot_id": r["bot_id"], "bot_name": r["bot_name"]}
+                for r in db.execute(f"SELECT profile_id, bot_id, bot_name FROM bots WHERE profile_id IN ({slots})",
+                                    tuple(r["profile_id"] for r in rows))}
     entries = []
-    ranked = sorted(groups.items(), key=lambda item: (-item[1]["points"], -item[1]["updated_at"], item[0]))
-    for profile_id, group in ranked[:50]:
-        bot = memory.ensure_bot(profile_id)
-        entries.append({**group, **bot})
+    for row in rows:
+        bot = bots.get(row["profile_id"]) or memory.ensure_bot(row["profile_id"])
+        entries.append({**dict(row), **bot, "total": 50})
     return {"entries": entries}

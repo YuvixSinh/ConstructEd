@@ -24,11 +24,13 @@ export function renderRubric(question) {
   return list;
 }
 
-export function renderTopicBests(progression, subjectName, levelName) {
+export function renderTopicBests(progression, subjectName, levelName, totals) {
   const topics = Array.isArray(progression) ? progression : [];
   $("profile-topic-bests").hidden = !topics.length;
+  const points = totals?.points ?? topics.reduce((sum, t) => sum + t.best_score, 0);
+  const count = totals?.topics ?? topics.length;
   $("profile-points").textContent = topics.length
-    ? `${topics.reduce((sum, t) => sum + t.best_score, 0)} overall points · ${topics.length} completed ${topics.length === 1 ? "topic" : "topics"}` : "";
+    ? `${points} overall points · ${count} completed ${count === 1 ? "topic" : "topics"}${count > topics.length ? ` · Showing ${topics.length} recent topics` : ""}` : "";
   $("topic-bests-list").replaceChildren(...topics.map((topic) =>
     node("li", `${topic.topic} · ${subjectName(topic.subject)} · ${levelName(topic.level)} — ${topic.best_score}/${topic.total} marks`)));
 }

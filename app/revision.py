@@ -157,7 +157,8 @@ def update_draft(db, bot_id: str, key: str, ideas: list[dict]) -> None:
         old = db.execute("SELECT snapshot FROM topics WHERE bot_id=? AND topic_key=?", (bot_id, key)).fetchone()
         if old:
             from .models import Belief, Message
-            data = json.loads(old["snapshot"])
+            from . import storage
+            data = json.loads(storage.unpack_json(old["snapshot"]))
             old_ideas = sources({"notebook": [Belief.model_validate(b) for b in data["notebook"]],
                                 "messages": [Message.model_validate(m) for m in data["messages"]]})
             if fingerprint(old_ideas) == cached["fingerprint"]:

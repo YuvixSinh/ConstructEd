@@ -10,6 +10,7 @@ import sqlite3
 import threading
 import unicodedata
 from contextlib import closing
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -25,6 +26,11 @@ SCIENCES = ("biology", "chemistry", "physics")
 router = APIRouter()
 _lock = threading.Lock()
 _initialized: set[tuple[str, str]] = set()
+
+
+@lru_cache(maxsize=8)
+def _seed_digest(seed: Path, topics: Path, _stats: tuple) -> str:
+    return hashlib.sha256(seed.read_bytes() + topics.read_bytes() + b"topic-index-v1").hexdigest()
 
 KS3 = "https://www.gov.uk/government/collections/national-curriculum"
 GCSE = {
@@ -70,7 +76,8 @@ def source(subject: str, level: str, topic: str = "") -> str:
 
 def _connect() -> sqlite3.Connection:
     path = Path(DB_PATH)
-    fingerprint = hashlib.sha256(SEED.read_bytes() + TOPIC_SEED.read_bytes() + b"topic-index-v1").hexdigest()
+    stats = tuple((s.st_mtime_ns, s.st_size) for s in (SEED.stat(), TOPIC_SEED.stat()))
+    fingerprint = _seed_digest(SEED, TOPIC_SEED, stats)
     key = (str(path.resolve()), fingerprint)
     with _lock:
         path.parent.mkdir(parents=True, exist_ok=True)

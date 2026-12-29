@@ -10,7 +10,7 @@ import uuid
 from contextlib import closing
 from pathlib import Path
 
-from . import curriculum, memory_graph, memory_recall, revision
+from . import curriculum, materials, memory_graph, memory_recall, review, revision, storage
 from .memory_api import BotName, profile_bot, router, set_bot
 from .models import Belief, Message, Session
 
@@ -18,11 +18,7 @@ DB_PATH = Path(os.getenv("MEMORY_DB", Path(__file__).resolve().parents[1] / ".lo
 _lock = threading.RLock()
 
 
-def connect() -> sqlite3.Connection:
-    path = Path(DB_PATH)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(path, timeout=10)
-    db.row_factory = sqlite3.Row
+def _initialize(db: sqlite3.Connection) -> None:
     db.executescript("""
         CREATE TABLE IF NOT EXISTS bots (
             bot_id TEXT PRIMARY KEY, profile_id TEXT UNIQUE NOT NULL,
@@ -33,12 +29,14 @@ def connect() -> sqlite3.Connection:
             subject TEXT NOT NULL, level TEXT NOT NULL, snapshot TEXT NOT NULL,
             updated_at REAL NOT NULL, PRIMARY KEY(bot_id, topic_key)
         );
+        CREATE INDEX IF NOT EXISTS topic_browse ON topics(bot_id, subject, level, topic_key);
         CREATE TABLE IF NOT EXISTS nodes (
             id TEXT PRIMARY KEY, bot_id TEXT NOT NULL, topic_key TEXT NOT NULL,
             belief_id TEXT NOT NULL, text TEXT NOT NULL, status TEXT NOT NULL,
             activation REAL NOT NULL
         );
         CREATE INDEX IF NOT EXISTS node_topic ON nodes(bot_id, topic_key);
+        CREATE INDEX IF NOT EXISTS node_activation ON nodes(bot_id, activation DESC, id);
         CREATE TABLE IF NOT EXISTS terms (
             bot_id TEXT NOT NULL, term TEXT NOT NULL, node_id TEXT NOT NULL,
             PRIMARY KEY(bot_id, term, node_id)
@@ -58,7 +56,12 @@ def connect() -> sqlite3.Connection:
         );
     """)
     memory_recall.initialize(db)
-    return db
+    review.initialize(db)
+    materials.initialize(db)
+
+
+def connect() -> sqlite3.Connection:
+    return storage.connect(DB_PATH, _initialize)
 
 
 def topic_key(topic: str, subject: str, level: str) -> tuple[str, str, str, str]:
@@ -77,6 +80,8 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
     snapshot = json.dumps({"notebook": [b.model_dump() for b in notebook],
                            "messages": [m.model_dump(exclude={"drawing_png"}) for m in messages]},
                           ensure_ascii=False, separators=(",", ":"))
+    if len(snapshot) >= 4096:
+        snapshot = storage.pack_json(snapshot)
     with _lock, closing(connect()) as db, db:
         revision.update_draft(db, bot_id, key, revision.sources({"notebook": notebook, "messages": messages}))
         db.execute("""
@@ -116,6 +121,7 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
                 evidence.setdefault(message_id, []).append(node_id)
 
         memory_graph.link(db, bot_id, key, taught, changed, evidence)
+        review.sync(db, bot_id, key, any(b.status == "active" for b in taught), time.time())
 
 
 def remember(s: Session) -> None:
@@ -131,7 +137,7 @@ def restore(bot_id: str, topic: str, subject: str, level: str) -> dict | None:
                          (bot_id, key)).fetchone()
     if not row:
         return None
-    data = json.loads(row["snapshot"])
+    data = json.loads(storage.unpack_json(row["snapshot"]))
     return {"notebook": [Belief.model_validate(b) for b in data["notebook"]],
             "messages": [Message.model_validate(m) for m in data["messages"]]}
 
@@ -142,7 +148,7 @@ def _legacy(profile_id: str) -> list[Session]:
     with closing(brains.connect()) as db:
         rows = db.execute("SELECT snapshot FROM brains WHERE profile_id=? ORDER BY updated_at",
                           (profile_id,)).fetchall()
-    return [Session.model_validate_json(r["snapshot"]) for r in rows]
+    return [Session.model_validate_json(storage.unpack_json(r["snapshot"])) for r in rows]
 
 
 def _import_legacy(bot_id: str, sessions: list[Session]) -> None:

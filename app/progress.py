@@ -15,6 +15,30 @@ def initialize(db: sqlite3.Connection) -> None:
             updated_at REAL NOT NULL, PRIMARY KEY(profile_id, topic_key)
         )
     """)
+    db.executescript("""
+        CREATE INDEX IF NOT EXISTS score_profile_recent ON topic_scores(profile_id, updated_at DESC, topic_key);
+        CREATE TABLE IF NOT EXISTS leaderboard_totals (
+            profile_id TEXT NOT NULL, scope TEXT NOT NULL, points INTEGER NOT NULL,
+            topics_completed INTEGER NOT NULL, best_score INTEGER NOT NULL, topic TEXT NOT NULL,
+            level TEXT NOT NULL, updated_at REAL NOT NULL, PRIMARY KEY(profile_id, scope)
+        );
+        CREATE INDEX IF NOT EXISTS leaderboard_rank ON leaderboard_totals(scope, points DESC, updated_at DESC, profile_id);
+        CREATE TABLE IF NOT EXISTS progress_migrations (name TEXT PRIMARY KEY);
+    """)
+    if not db.execute("SELECT 1 FROM progress_migrations WHERE name='totals-v1'").fetchone():
+        for scope in ("all", "foundation", "standard", "challenge"):
+            where = "" if scope == "all" else "WHERE level=?"
+            args = () if scope == "all" else (scope,)
+            rows = db.execute(f"""SELECT profile_id, SUM(score) AS points, COUNT(*) AS topics, MAX(score) AS best
+                FROM topic_scores {where} GROUP BY profile_id""", args).fetchall()
+            for row in rows:
+                recent = db.execute(f"""SELECT topic, level, updated_at FROM topic_scores
+                    WHERE profile_id=? {'AND level=?' if scope != 'all' else ''}
+                    ORDER BY updated_at DESC, topic_key LIMIT 1""", (row["profile_id"], *args)).fetchone()
+                db.execute("INSERT OR IGNORE INTO leaderboard_totals VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                           (row["profile_id"], scope, row["points"], row["topics"], row["best"],
+                            recent["topic"], recent["level"], recent["updated_at"]))
+        db.execute("INSERT OR IGNORE INTO progress_migrations VALUES ('totals-v1')")
 
 
 def verified(s: Session) -> bool:
@@ -35,8 +59,14 @@ def verified(s: Session) -> bool:
 def rows(db: sqlite3.Connection, profile_id: str) -> list[dict]:
     return [dict(row) for row in db.execute("""
         SELECT topic, subject, level, score AS best_score, total, updated_at
-        FROM topic_scores WHERE profile_id=? ORDER BY updated_at DESC, topic_key
+        FROM topic_scores WHERE profile_id=? ORDER BY updated_at DESC, topic_key LIMIT 100
     """, (profile_id,))]
+
+
+def totals(db: sqlite3.Connection, profile_id: str) -> dict:
+    row = db.execute("SELECT points, topics_completed AS topics FROM leaderboard_totals WHERE profile_id=? AND scope='all'",
+                     (profile_id,)).fetchone()
+    return dict(row) if row else {"points": 0, "topics": 0}
 
 
 def publish(db: sqlite3.Connection, s: Session, now: float) -> None:
@@ -58,8 +88,14 @@ def publish(db: sqlite3.Connection, s: Session, now: float) -> None:
                 subject=excluded.subject, level=excluded.level, score=excluded.score,
                 total=excluded.total, updated_at=excluded.updated_at
         """, (s.profile_id, key, s.bot_id, s.brain_id, topic, subject, level, score, 50, now))
-    totals = db.execute("SELECT COALESCE(SUM(score), 0) AS points, COUNT(*) AS topics FROM topic_scores WHERE profile_id=?",
-                        (s.profile_id,)).fetchone()
+        for scope in ("all", level):
+            db.execute("""INSERT INTO leaderboard_totals VALUES (?, ?, ?, 1, ?, ?, ?, ?)
+                ON CONFLICT(profile_id, scope) DO UPDATE SET
+                    points=leaderboard_totals.points + ?, topics_completed=leaderboard_totals.topics_completed + ?,
+                    best_score=MAX(leaderboard_totals.best_score, excluded.best_score), topic=excluded.topic,
+                    level=excluded.level, updated_at=excluded.updated_at""",
+                (s.profile_id, scope, score, score, topic, level, now, score - previous_best, int(previous is None)))
+    total = totals(db, s.profile_id)
     s.progression = Progression(previous_best=previous_best, best_score=max(previous_best, score),
-                                points_gained=max(0, score - previous_best), points=totals["points"],
-                                topics_completed=totals["topics"])
+                                points_gained=max(0, score - previous_best), points=total["points"],
+                                topics_completed=total["topics"])

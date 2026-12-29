@@ -1,6 +1,6 @@
 /* Motion is restrained and never carries information on its own. */
 @keyframes panel-arrive {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: .95; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes processing-glow {
@@ -31,7 +31,7 @@ textarea:focus-visible, summary:focus-visible, a:focus-visible {
   .saved-brain-row:hover { background: #4f46e507; }
 }
 .screen:not([hidden]) .card, .screen:not([hidden]) .panel {
-  animation: panel-arrive .35s ease both;
+  animation: panel-arrive .22s ease both;
 }
 .brain-stage canvas, .brain-figure canvas { animation: brain-arrive .45s ease both; }
 .brain-legend { margin: 6px 0 0; }

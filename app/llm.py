@@ -6,6 +6,7 @@ import logging
 import os
 import threading
 import time
+from collections import deque
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
@@ -46,7 +47,7 @@ class Spend:
 
     def __init__(self, purpose: str, limit: float, path: str = ".spend.json"):
         self.purpose, self.limit, self.path = purpose, limit, Path(path)
-        self.calls: list[dict] = []
+        self.calls: deque[dict] = deque(maxlen=1000)
 
     def _load(self) -> dict:
         try:

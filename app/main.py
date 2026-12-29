@@ -25,7 +25,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import brains, curriculum, engine, memory, views
+from . import brains, curriculum, engine, materials, memory, review, views
 from .llm import LLM, LLMError, Spend
 from .models import CurriculumMatch, Level, Session, Subject, TeachingMinutes
 
@@ -44,7 +44,10 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.include_router(curriculum.router)
 app.include_router(brains.router)
 app.include_router(memory.router)
-llm = LLM(Spend("live", float(os.getenv("LIVE_BUDGET_USD", "2.50")), str(ROOT / ".spend.json")))
+app.include_router(review.router)
+app.include_router(materials.router)
+llm = LLM(Spend("live", float(os.getenv("LIVE_BUDGET_USD", "2.50")),
+                os.getenv("SPEND_PATH", str(ROOT / ".spend.json"))))
 sessions: dict[str, tuple[Session, threading.Lock]] = {}
 hits: dict[str, deque] = defaultdict(deque)
 hits_lock = threading.Lock()
@@ -85,9 +88,18 @@ def limit(request: Request, kind: str, most: int, seconds: int, message: str) ->
 
 
 def find(sid: str) -> tuple[Session, threading.Lock]:
-    if sid not in sessions:
-        raise HTTPException(404, "This session has expired. Please start again.")
-    s, lock = sessions[sid]
+    with profile_lock:
+        if sid not in sessions:
+            s = brains.resume(sid, time.time() - SESSION_LIFE)
+            if not s or len(sessions) >= MAX_SESSIONS:
+                raise HTTPException(404, "This session has expired. Please start again.")
+            if s.state in ("preparing", "examining"):
+                s.failed_step = s.state
+                s.state = "error"
+                s.error = "This step was interrupted when the server restarted. Please try again."
+                brains.save(s)
+            sessions[sid] = (s, threading.Lock())
+        s, lock = sessions[sid]
     s.bot_name = memory.ensure_bot(s.profile_id, s.bot_name)["bot_name"]
     return s, lock
 

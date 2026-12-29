@@ -21,7 +21,8 @@ export function prepareGraph(graph = {}, limits = LIMITS) {
     visibleEdges = visibleEdges.sort((a, b) => number(b.weight) - number(a.weight) ||
       compareId(a.source, b.source) || compareId(a.target, b.target)).slice(0, limits.edges);
   }
-  const view = { nodes: visibleNodes, edges: visibleEdges, totalNodes: nodes.length, totalEdges: edges.length };
+  const view = { nodes: visibleNodes, edges: visibleEdges,
+    totalNodes: graph.total_nodes ?? nodes.length, totalEdges: graph.total_edges ?? edges.length };
   if (limits === LIMITS) cachedViews.set(graph, view);
   return view;
 }

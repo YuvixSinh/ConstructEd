@@ -29,7 +29,7 @@ export function selectCatalogueTopics(catalogue, subject) {
   return catalogue.filter((entry) => entry.subject === subject);
 }
 
-export function setupNotesSidebar({ api, subjectName, levelName, openTopic }) {
+export function setupNotesSidebar({ api, profileId, subjectName, levelName, openTopic }) {
   const sidebar = $("notes-sidebar"), toggle = $("notes-toggle"), close = $("notes-close");
   const backdrop = $("notes-backdrop"), tree = $("notes-tree");
   const compact = matchMedia("(max-width: 999px)");
@@ -90,10 +90,17 @@ export function setupNotesSidebar({ api, subjectName, levelName, openTopic }) {
     link.setAttribute("aria-label", `View notes for ${topic.topic}`);
     link.append(node("span", topic.topic));
     if (topic.node_count) link.append(node("span", `${topic.node_count} ideas`, "note-count"));
-    link.addEventListener("click", () => {
+    link.addEventListener("click", async () => {
       if (currentFeedback) currentFeedback.textContent = "";
       currentFeedback = null;
       if (!topic.node_count) {
+        if (profileId) {
+          try {
+            const query = new URLSearchParams({ topic: topic.topic, subject: topic.subject, level: topic.level });
+            const result = await api(`/profiles/${encodeURIComponent(profileId)}/bot/notes?${query}`);
+            if (result.notes?.length) { setOpen(false); openTopic(topic); return; }
+          } catch { feedback.textContent = "Could not check this topic. Try again."; return; }
+        }
         feedback.textContent = "No teaching ideas yet";
         currentFeedback = feedback;
         return;
@@ -121,11 +128,31 @@ export function setupNotesSidebar({ api, subjectName, levelName, openTopic }) {
             .then((data) => selectCatalogueTopics(data.topics || [], subject)));
         }
         const catalogue = await catalogueCache.get(cacheKey);
-        const saved = savedTopics.filter((t) => t.subject === subject && t.level === level);
-        const entries = mergeTopics(catalogue, saved);
-        content.replaceChildren();
-        if (!entries.length) content.append(node("p", "No topics available.", "small"));
-        for (const topic of entries) addTopic(content, { ...topic, subject, level });
+        let saved = savedTopics.filter((t) => t.subject === subject && t.level === level), next = null;
+        const fetchPage = async (after = "") => {
+          const query = new URLSearchParams({ subject, level, after });
+          return api(`/profiles/${encodeURIComponent(profileId)}/bot/topics?${query}`);
+        };
+        if (profileId) {
+          const page = await fetchPage();
+          saved = page.topics || []; next = page.next;
+        }
+        const render = () => {
+          const entries = mergeTopics(catalogue, saved);
+          content.replaceChildren();
+          if (!entries.length) content.append(node("p", "No topics available.", "small"));
+          for (const topic of entries) addTopic(content, { ...topic, subject, level });
+          if (next) {
+            const more = node("button", "Load more saved topics", "secondary"); more.type = "button";
+            more.addEventListener("click", async () => {
+              more.disabled = true;
+              try { const page = await fetchPage(next); saved.push(...(page.topics || [])); next = page.next; render(); }
+              catch { more.textContent = "Try loading more again"; more.disabled = false; }
+            });
+            content.append(more);
+          }
+        };
+        render();
       } catch {
         catalogueCache.delete(cacheKey);
         loaded = false;

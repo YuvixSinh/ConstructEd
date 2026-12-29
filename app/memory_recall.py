@@ -47,16 +47,18 @@ def _slots(values) -> str:
 
 def _seeds(db, bot_id: str, key: str, query: set[str]) -> set[str]:
     ids = {row["id"] for row in db.execute(
-        "SELECT id FROM nodes WHERE bot_id=? AND topic_key=? AND status='active'", (bot_id, key))}
+        """SELECT id FROM nodes WHERE bot_id=? AND topic_key=? AND status='active'
+            ORDER BY activation DESC, id LIMIT 100""", (bot_id, key))}
     for terms in _batches(query):
         ids.update(row["node_id"] for row in db.execute(
-            f"SELECT node_id FROM terms WHERE bot_id=? AND term IN ({_slots(terms)})", (bot_id, *terms)))
-        keys = {row["topic_key"] for row in db.execute(
-            f"SELECT topic_key FROM topic_terms WHERE bot_id=? AND term IN ({_slots(terms)})", (bot_id, *terms))}
-        for batch in _batches(keys):
-            ids.update(row["id"] for row in db.execute(
-                f"SELECT id FROM nodes WHERE bot_id=? AND topic_key IN ({_slots(batch)}) AND status='active'",
-                (bot_id, *batch)))
+            f"""SELECT t.node_id FROM terms t CROSS JOIN nodes n ON n.id=t.node_id
+                WHERE t.bot_id=? AND t.term IN ({_slots(terms)}) AND n.status='active'
+                GROUP BY t.node_id ORDER BY COUNT(*) DESC, MAX(n.activation) DESC, t.node_id LIMIT 120""",
+            (bot_id, *terms)))
+        ids.update(row["id"] for row in db.execute(
+            f"""SELECT n.id FROM topic_terms t CROSS JOIN nodes n ON n.bot_id=t.bot_id AND n.topic_key=t.topic_key
+                WHERE t.bot_id=? AND t.term IN ({_slots(terms)}) AND n.status='active'
+                GROUP BY n.id ORDER BY COUNT(*) DESC, n.activation DESC, n.id LIMIT 120""", (bot_id, *terms)))
     return ids
 
 
@@ -79,6 +81,7 @@ def _adjacent(db, bot_id: str, ids: set[str]) -> dict:
             rows = db.execute(f"""
                 SELECT source, target, weight FROM edges
                 WHERE bot_id=? AND {endpoint} IN ({_slots(batch)})
+                ORDER BY weight DESC, source, target LIMIT 300
             """, (bot_id, *batch))
             edges.update(((row["source"], row["target"]), row["weight"]) for row in rows)
     return edges

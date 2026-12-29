@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/static/landing.css">
 <link rel="stylesheet" href="/static/motion.css">
 <link rel="stylesheet" href="/static/notes.css">
+<link rel="stylesheet" href="/static/study.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -76,8 +77,8 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="eyebrow-dot"></span> Interactive learning lab</p>
         <h1 tabindex="-1">Do you really get it?</h1>
-        <p class="lead">Teach a curious AI beginner, then see what it can do on an exam using only your explanation.</p>
-        <div class="journey" aria-label="How it works"><span><b>1</b> Teach</span><i aria-hidden="true">→</i><span><b>2</b> Test</span><i aria-hidden="true">→</i><span><b>3</b> Discover gaps</span></div>
+        <p class="lead">Teach a curious AI beginner, recall the idea yourself and revisit the evidence in your topic notes.</p>
+        <div class="journey" aria-label="How it works"><span><b>1</b> Teach</span><i aria-hidden="true">→</i><span><b>2</b> Recall</span><i aria-hidden="true">→</i><span><b>3</b> Review</span></div>
       </div>
       <figure class="hero-art">
         <div class="brain-stage" id="brain-hero">
@@ -89,9 +90,14 @@
           </svg>
         </div>
         <figcaption><span class="art-dot"></span> <span id="brain-hero-label">Learning visualisation</span> <span class="art-caption" id="brain-hero-caption">Illustrative preview</span></figcaption>
-        <p class="small brain-legend" id="brain-legend" hidden></p>
+        <details class="brain-legend-details" id="brain-legend-wrap" hidden><summary>About this visualisation</summary><p class="small brain-legend" id="brain-legend"></p></details>
       </figure>
     </div>
+    <section class="card review-banner" id="review-banner" aria-labelledby="review-banner-title" hidden>
+      <div class="review-banner-icon" aria-hidden="true">↻</div>
+      <div class="review-banner-copy"><p class="eyebrow">Recall practice</p><h2 id="review-banner-title">Your review queue</h2><p class="small" id="review-status" role="status">Checking your queue…</p></div>
+      <button type="button" class="secondary" id="review-start" disabled>Review topics</button>
+    </section>
     <div class="landing-grid">
       <div>
         <form id="topic-form" class="card setup-card">
@@ -100,9 +106,11 @@
             <div><label for="subject">Subject</label><select id="subject" name="subject"><option value="maths">Maths</option><option value="science">Science</option><option value="biology">Biology</option><option value="chemistry">Chemistry</option><option value="physics">Physics</option><option value="computing">Computing</option><option value="english">English</option><option value="history">History</option><option value="geography">Geography</option><option value="other">Other</option></select></div>
             <div><label for="level">Level</label><select id="level" name="level"><option value="foundation">KS3</option><option value="standard" selected>GCSE</option><option value="challenge">A-level</option></select></div>
           </div>
-          <div class="duration-field"><label for="teaching-minutes">Teaching time</label><select id="teaching-minutes" name="teaching_minutes"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option></select></div>
-          <div class="duration-field"><label for="practice-mode">Practice type</label><select id="practice-mode"><option value="quick" selected>Quick recall</option><option value="exam">Full bot knowledge check</option></select>
-            <p class="small" id="practice-help">Teach, recall the topic yourself, then compare with your saved ideas. No leaderboard score.</p></div>
+          <div class="setup-fields setup-options">
+            <div class="duration-field"><label for="teaching-minutes">Teaching time</label><select id="teaching-minutes" name="teaching_minutes"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option></select></div>
+            <div class="duration-field"><label for="practice-mode">Practice type</label><select id="practice-mode"><option value="quick" selected>Quick recall</option><option value="exam">Full bot knowledge check</option></select></div>
+          </div>
+          <p class="small" id="practice-help">Teach, recall the topic yourself, then compare with your saved ideas. No leaderboard score.</p>
           <label for="topic">What do you want to teach?</label>
           <div class="row topic-row">
             <div class="topic-combobox">
@@ -113,6 +121,8 @@
             <button class="primary" type="submit">Start lesson <span aria-hidden="true">→</span></button>
           </div>
           <p class="or">Your bot keeps what you teach across lessons.</p>
+          <button type="button" class="secondary" id="setup-materials">Manage course material</button>
+          <p class="small">Enter a topic first to attach your own reference text.</p>
         </form>
         <p class="live-off" id="live-off" hidden>Live teaching is unavailable right now. Please check the Gemini configuration or try again later.</p>
         <p class="small privacy-note">In live lessons, your messages and drawings are sent to Gemini to create your bot's replies. Please don't include personal details.</p>
@@ -191,11 +201,12 @@
         <p class="small" data-requested-topic hidden></p>
         <p class="session-context" data-session-context></p>
         <p class="small" id="turns"></p>
-        <details class="outline"><summary>What's on the exam?</summary><ul id="teach-covers" class="covers"></ul></details>
+        <details class="outline"><summary id="teach-outline-label">Learning objectives</summary><ul id="teach-covers" class="covers"></ul></details>
       </div>
       <div class="teaching-actions">
         <div class="teaching-clock" id="teaching-clock" data-state="active"><span>Teaching time left</span><strong id="teaching-countdown" role="timer" aria-live="off" aria-label="Teaching time left">10:00</strong></div>
         <button type="button" class="primary" id="ready">Ready for the exam</button>
+        <button type="button" class="secondary" id="lesson-materials">Course material</button>
         <button type="button" class="secondary" id="close-lesson">Save &amp; close</button>
       </div>
     </div>
@@ -219,13 +230,14 @@
         </form>
       </section>
       <section class="panel draw" aria-label="Drawing">
+        <div class="draw-heading"><h2>Sketch an idea</h2><p class="small">Use a diagram to explain a relationship or process.</p></div>
         <div class="tools" role="toolbar" aria-label="Drawing tools">
           <button type="button" id="pen" aria-pressed="true">Pen</button>
           <button type="button" id="eraser" aria-pressed="false">Eraser</button>
           <button type="button" id="undo">Undo</button>
           <button type="button" id="clear">Clear</button>
         </div>
-        <canvas id="canvas" width="1024" height="640" aria-label="Drawing area. If you can't draw here, describe your picture in the box below."></canvas>
+        <div class="canvas-frame"><canvas id="canvas" width="1024" height="640" aria-label="Drawing area. If you can't draw here, describe your picture in the box below."></canvas></div>
         <form id="draw-form">
           <label for="caption">Describe your drawing <span class="small">(optional, or use this instead of drawing)</span></label>
           <div class="row"><input id="caption" maxlength="300" autocomplete="off"><button class="primary" type="submit" id="send-drawing">Send drawing</button></div>
@@ -245,10 +257,73 @@
       <div class="row end"><button type="button" class="secondary" id="skip-reflection">Skip reflection</button><button type="submit" class="primary" id="save-reflection">Compare with notes</button></div>
     </form>
   </section>
+  <section class="screen materials-page" id="screen-materials" hidden>
+    <button type="button" class="secondary notes-back" id="materials-back">← Back</button>
+    <p class="eyebrow">Learning library</p>
+    <h1 tabindex="-1">Course material</h1>
+    <p class="lead" id="materials-context"></p>
+    <p class="small">Paste reference text you can use for studying. It stays separate from the ideas you teach your bot and is not sent to the AI automatically.</p>
+    <div class="card">
+      <h2>Saved references</h2>
+      <div id="materials-list"></div>
+      <button type="button" class="secondary" id="materials-more" hidden>Load more</button>
+    </div>
+    <form class="card" id="materials-form">
+      <h2 id="materials-form-title">Add a reference</h2>
+      <label for="materials-title">Reference title</label>
+      <input id="materials-title" maxlength="100" required placeholder="For example, chapter 4 notes">
+      <label for="materials-text">Reference text</label>
+      <textarea id="materials-text" maxlength="40000" rows="10" required placeholder="Paste your course notes or an excerpt…"></textarea>
+      <div class="rating-buttons">
+        <button type="submit" class="primary" id="materials-save">Save reference</button>
+        <button type="button" class="secondary" id="materials-cancel" hidden>Cancel editing</button>
+      </div>
+    </form>
+    <p class="small" id="materials-status" role="status" aria-live="polite"></p>
+  </section>
+  <section class="screen review-page" id="screen-review" hidden>
+    <button type="button" class="secondary notes-back" id="review-back">← Back to home</button>
+    <p class="eyebrow">Recall practice</p>
+    <h1 tabindex="-1">Review your topics</h1>
+    <p class="lead">Recall a topic from memory, compare with your taught ideas, then choose how it felt.</p>
+    <div class="card review-card" id="review-card" hidden>
+      <p class="small" id="review-context"></p>
+      <h2 id="review-topic"></h2>
+      <p id="review-question"></p>
+      <label for="review-text">Your recall <span class="small">(optional)</span></label>
+      <textarea id="review-text" rows="5" maxlength="2000" placeholder="Explain the idea and give an example…"></textarea>
+      <button type="button" class="primary" id="review-reveal">Show saved ideas</button>
+      <div id="review-revealed" hidden>
+        <h3>Saved ideas</h3>
+        <p class="small">Check these against your course material if anything looks uncertain.</p>
+        <ul id="review-ideas" class="gaps"></ul>
+        <button type="button" class="link" id="review-notes">Open topic notes</button>
+        <div id="review-excerpts"></div>
+        <fieldset class="rating-field"><legend>How well did you recall it?</legend>
+          <div class="rating-buttons">
+            <button type="button" data-rating="again">Again</button><button type="button" data-rating="hard">Hard</button>
+            <button type="button" data-rating="good">Good</button><button type="button" data-rating="easy">Easy</button>
+          </div>
+        </fieldset>
+      </div>
+    </div>
+    <div class="card review-empty" id="review-empty" hidden>
+      <div class="review-banner-icon" aria-hidden="true">✓</div>
+      <h2 id="review-empty-title">You're caught up</h2>
+      <p class="small" id="review-empty-detail"></p>
+      <div class="rating-buttons">
+        <button type="button" class="secondary" id="review-early" hidden>Review early</button>
+        <button type="button" class="secondary" id="review-home">Back to home</button>
+      </div>
+    </div>
+    <p class="small" id="review-message" role="status" aria-live="polite"></p>
+    <button type="button" class="secondary" id="review-refresh">Refresh queue</button>
+  </section>
   <section class="screen narrow" id="screen-quick-results" hidden>
     <p class="eyebrow">Quick recall</p>
     <h1 tabindex="-1">Compare your explanation</h1>
     <div id="quick-result-body"></div>
+      <div id="quick-excerpts"></div>
     <button type="button" class="primary wide" id="quick-again">Teach something else</button>
   </section>
 

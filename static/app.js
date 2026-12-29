@@ -6,6 +6,8 @@ import { setupNotesSidebar } from "./notes-sidebar.js";
 import { buildNotesHash, parseNotesHash } from "./notes-route.js";
 import { renderNotesView } from "./notes-view.js";
 import { setupWelcome } from "./welcome.js";
+import { setupReview } from "./review.js";
+import { setupMaterials } from "./materials.js";
 import { prepareGraph, graphSummary } from "./graph-data.js";
 import { renderTopicBests, renderLeaderboard, renderProgress, questionMark, renderRubric } from "./score-display.js";
 
@@ -29,7 +31,8 @@ let clockOffset = 0, clockInterval = null, warned = false, expiredAnnounced = fa
 let savedBrainsRun = 0;
 let historySnapshot = null;
 let profileReady = false, profileName = null, profileGraph = null, profileTopics = [];
-let notesSidebar = null, leaderboardRun = 0;
+const topicGraphs = new Map(), graphRequests = new Map();
+let notesSidebar = null, reviewUI = null, materialsUI = null, leaderboardRun = 0;
 let profileFetchRun = 0, profileLoad = null, lastProfileRefresh = "";
 let currentScreen = "welcome", notesActive = false, notesPrevious = "start";
 function browserProfileId() {
@@ -66,9 +69,10 @@ function applyBotProfile(data) {
   if (!data.graph) return;
   profileGraph = data.graph;
   profileTopics = Array.isArray(data.topics) ? data.topics : [];
-  renderTopicBests(data.progression, subjectName, levelName);
+  renderTopicBests(data.progression, subjectName, levelName, data.progression_totals);
   notesSidebar?.update(profileTopics);
-  $("profile-summary").textContent = `${profileName} has ${profileGraph.nodes?.length || 0} ideas across ${profileTopics.length} topics.`;
+  reviewUI?.refresh();
+  $("profile-summary").textContent = `${profileName} has ${profileGraph.total_nodes ?? profileGraph.nodes?.length ?? 0} ideas across ${data.topic_count ?? profileTopics.length} topics.`;
   updateProfileView();
 }
 async function loadBotProfile() {
@@ -95,11 +99,29 @@ async function ensureBot(name) {
   return profileName;
 }
 function graphForTopic(topic, subject, level) {
+  const cached = topicGraphs.get(JSON.stringify([topic, subject, level]));
+  if (cached) return cached;
   if (!profileGraph) return null;
   const nodes = (profileGraph.nodes || []).filter((node) => node.topic === topic &&
     (!node.subject || node.subject === subject) && (!node.level || node.level === level));
   const ids = new Set(nodes.map((node) => String(node.id)));
   return { nodes, edges: (profileGraph.edges || []).filter((edge) => ids.has(String(edge.source)) && ids.has(String(edge.target))) };
+}
+async function loadTopicGraph(topic, subject, level) {
+  const key = JSON.stringify([topic, subject, level]);
+  const request = (graphRequests.get(key) || 0) + 1;
+  graphRequests.set(key, request);
+  try {
+    const graph = await api(`${botProfilePath()}/graph?${new URLSearchParams({ topic, subject, level })}`);
+    if (graphRequests.get(key) !== request) return;
+    if (!topicGraphs.has(key) && topicGraphs.size >= 24) {
+      const oldest = topicGraphs.keys().next().value;
+      topicGraphs.delete(oldest); graphRequests.delete(oldest);
+    }
+    topicGraphs.set(key, graph);
+    if (historySnapshot) showHistoryBrain();
+    else if (session && (!$("screen-teach").hidden || !$("screen-results").hidden)) placeBrain();
+  } catch { /* The profile preview remains available. */ }
 }
 function brainCaption(graph) {
   if (!brainUnavailable) return graphSummary(prepareGraph(graph));
@@ -110,7 +132,7 @@ function updateProfileView() {
   if (!graph) return;
   $("brain-hero-label").textContent = `${profileName || "Your bot"}'s brain`;
   $("brain-hero-caption").textContent = brainCaption(graph);
-  $("brain-legend").hidden = false;
+  $("brain-legend-wrap").hidden = !(graph.total_nodes ?? graph.nodes?.length);
   $("brain-legend").textContent = brainUnavailable
     ? "The illustration is a fallback. Browse notes for your stored ideas and their evidence."
     : "Positions are illustrative. Larger dots show higher activation, and darker links show stronger associations. Purple dots are active, orange dots are doubted, and amber dots are replaced. Large views prioritise higher activation and stronger links. Browse notes for the ideas.";
@@ -126,6 +148,10 @@ async function loadSavedBrains() {
     const data = await api(`/profiles/${encodeURIComponent(profileId)}/history`);
     if (mine !== savedBrainsRun) return;
     const entries = Array.isArray(data.brains) ? data.brains : [];
+    renderSavedBrains(list, entries, data.next, mine);
+  } catch { if (mine === savedBrainsRun) list.replaceChildren(el("p", "small", "Learning history could not be loaded. Refresh to try again.")); }
+}
+function renderSavedBrains(list, entries, next, mine) {
     if (!entries.length) { list.replaceChildren(el("p", "small", "No lessons yet. Start a lesson to teach your bot.")); return; }
     const groups = new Map();
     for (const entry of entries) {
@@ -138,7 +164,17 @@ async function loadSavedBrains() {
       group.append(el("h3", "", topic.topic), el("p", "small", `${subjectName(topic.subject)} · ${levelName(topic.level)} · ${lessons.length} ${lessons.length === 1 ? "lesson" : "lessons"}`), ...lessons.map(savedBrainRow));
       return group;
     }));
-  } catch { if (mine === savedBrainsRun) list.replaceChildren(el("p", "small", "Learning history could not be loaded. Refresh to try again.")); }
+    if (next) {
+      const more = el("button", "secondary", "Load older lessons"); more.type = "button";
+      more.onclick = async () => {
+        more.disabled = true;
+        try {
+          const data = await api(`/profiles/${encodeURIComponent(profileId)}/history?${new URLSearchParams({ cursor: next })}`);
+          if (mine === savedBrainsRun) renderSavedBrains(list, [...entries, ...data.brains], data.next, mine);
+        } catch { more.textContent = "Try loading older lessons again"; more.disabled = false; }
+      };
+      list.append(more);
+    }
 }
 function savedBrainRow(data) {
   const row = el("div", "saved-brain-row"), info = el("div"), actions = el("div", "saved-brain-actions");
@@ -176,6 +212,7 @@ async function viewHistory(entry) {
     renderHistoryResults(data.results);
     show("history");
     showHistoryBrain();
+    loadTopicGraph(data.curriculum?.topic || data.topic, data.subject, data.level);
   } catch (e) { showError(e.message); }
 }
 function renderHistoryNotebook(notebook) {
@@ -240,6 +277,7 @@ function acceptSession(next) {
   if (next.bot_id && stamp !== lastProfileRefresh) {
     lastProfileRefresh = stamp;
     loadBotProfile().catch(() => { lastProfileRefresh = ""; });
+    loadTopicGraph(next.curriculum?.topic || next.topic, next.subject, next.level);
   }
 }
 function secondsLeft() {
@@ -307,11 +345,11 @@ function lessonOptions() {
 }
 
 // ---------- talking to the server ----------
-async function api(path, body) {
+async function api(path, body, method = "POST") {
   let r;
   try {
-    r = await fetch("/api" + path, body === undefined ? {} : {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    r = await fetch("/api" + path, body === undefined ? (method === "POST" ? {} : { method }) : {
+      method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
   } catch {
     throw new Error("I can't reach the server. Check your connection and try again.");
@@ -508,6 +546,7 @@ function bubble(role, text, picture) {
   return b;
 }
 function drawLesson() {
+  $("teach-outline-label").textContent = session.practice_mode === "quick" ? "Learning objectives" : "What's on the exam?";
   $("teach-covers").replaceChildren(...session.covers.map((c) => el("li", "", c)));
   placeBrain();
   $("teach-title").textContent = lessonFocus();
@@ -642,6 +681,9 @@ function renderQuickReview(host, result) {
 function showQuickResults(result) {
   renderQuickReview($("quick-result-body"), result);
   show("quick-results");
+  if (session) materialsUI?.excerpts($("quick-excerpts"), {
+    topic: session.curriculum?.topic || session.topic, subject: session.subject, level: session.level
+  }, result.reflection || "");
 }
 async function saveReflection(skip = false) {
   if (busy) return;
@@ -823,7 +865,7 @@ setupProfileControls({
   invalidateProfile: () => { profileFetchRun++; },
   getName: botName,
   canEdit: () => !busy,
-  afterReset: () => { if (session) leave(); loadSavedBrains(); loadLeaderboard(); },
+  afterReset: () => { topicGraphs.clear(); graphRequests.clear(); if (session) leave(); loadSavedBrains(); loadLeaderboard(); },
   afterRename: loadLeaderboard,
 });
 
@@ -834,7 +876,12 @@ $("topic-form").addEventListener("submit", (e) => {
   begin({ topic });
 });
 setupTopicSearch(api);
-notesSidebar = setupNotesSidebar({ api, subjectName, levelName, openTopic });
+notesSidebar = setupNotesSidebar({ api, profileId, subjectName, levelName, openTopic });
+materialsUI = setupMaterials({ api, profileId, show, goHome, showError, getLesson: () => session && ({
+  topic: session.curriculum?.topic || session.topic, subject: session.subject, level: session.level
+}) });
+reviewUI = setupReview({ api, profileId, show, goHome, openTopic, subjectName, levelName,
+  showExcerpts: (item, text) => materialsUI.excerpts($("review-excerpts"), item, text) });
 notesSidebar.update(profileTopics);
 $("leaderboard-level").addEventListener("change", loadLeaderboard);
 $("begin").addEventListener("click", startTeaching);
