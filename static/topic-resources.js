@@ -10,20 +10,37 @@ import { LANGUAGE_GAP_RESOURCES } from "./topic-resources-language-gaps.js";
 import { SCIENCE_TOPIC_RESOURCES } from "./topic-resources-science.js";
 import { GCSE_TOPIC_RESOURCES } from "./topic-resources-gcse.js";
 import { EXTRA_TOPIC_RESOURCES } from "./topic-resources-extra.js";
+import { EXTRA_CHEMISTRY_PHYSICS_RESOURCES } from "./resources-extra-chemistry-physics.js";
+import { EXTRA_HISTORY_GEOGRAPHY_RESOURCES } from "./resources-extra-history-geography.js";
+import { EXTRA_MATHS_BIOLOGY_RESOURCES } from "./resources-extra-maths-biology.js";
 
 // Match only the catalogue topic, subject and level. A loose keyword match
 // could send a learner to a different subject or qualification.
 const normalize = (value) => String(value || "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
 const key = ({ subject, level, topic }) => [subject, level, topic].map(normalize).join("\u0000");
 const entries = new Map();
-for (const entry of [...SCIENCE_TOPIC_RESOURCES, ...GCSE_TOPIC_RESOURCES, ...EXTRA_TOPIC_RESOURCES, ...LANGUAGE_GAP_RESOURCES, ...SCIENCE_GAP_RESOURCES, ...LANGUAGE_PAIR_RESOURCES, ...HUMANITIES_GAP_TOPIC_RESOURCES, ...LANGUAGE_COVERAGE_RESOURCES, ...HISTORY_EXTENDED_TOPIC_RESOURCES, ...SCIENCE_PRACTICE_RESOURCES, ...HISTORY_PRACTICE_TOPIC_RESOURCES, ...LITERARY_ANALYSIS_RESOURCES]) {
+for (const entry of [...SCIENCE_TOPIC_RESOURCES, ...GCSE_TOPIC_RESOURCES, ...EXTRA_TOPIC_RESOURCES, ...LANGUAGE_GAP_RESOURCES, ...SCIENCE_GAP_RESOURCES, ...LANGUAGE_PAIR_RESOURCES, ...HUMANITIES_GAP_TOPIC_RESOURCES, ...LANGUAGE_COVERAGE_RESOURCES, ...HISTORY_EXTENDED_TOPIC_RESOURCES, ...SCIENCE_PRACTICE_RESOURCES, ...HISTORY_PRACTICE_TOPIC_RESOURCES, ...LITERARY_ANALYSIS_RESOURCES, ...EXTRA_CHEMISTRY_PHYSICS_RESOURCES, ...EXTRA_HISTORY_GEOGRAPHY_RESOURCES, ...EXTRA_MATHS_BIOLOGY_RESOURCES]) {
   const id = key(entry);
   entries.set(id, [...(entries.get(id) || []), ...entry.resources]);
 }
 
-const resourceKinds = (resource) => /^lesson and practice/i.test(resource.type) ? ["notes", "practice"]
+const resourceKinds = (resource) => /^(lesson|notes) and practice/i.test(resource.type) ? ["notes", "practice"]
   : /^(practice|worksheet)/i.test(resource.type) ? ["practice"] : ["notes"];
 const resourceKind = (resource) => resourceKinds(resource).length === 1 && resourceKinds(resource)[0] === "practice" ? "practice" : "notes";
+
+function combineResources(resources) {
+  const byUrl = new Map();
+  for (const resource of resources) {
+    const previous = byUrl.get(resource.url);
+    if (!previous) { byUrl.set(resource.url, resource); continue; }
+    const kinds = new Set([...resourceKinds(previous), ...resourceKinds(resource)]);
+    if (kinds.size === 2 && resourceKinds(previous).length === 1) {
+      byUrl.set(resource.url, { ...resource, ...previous, type: "Notes and practice",
+        scopeHint: previous.scopeHint || resource.scopeHint });
+    }
+  }
+  return [...byUrl.values()];
+}
 
 function relatedLevelHint(resource, target, fallback) {
   const board = resource.board || "";
@@ -41,7 +58,12 @@ export function topicResources(selection) {
     standard: [["foundation", "KS3 recap"], ["challenge", "A level extension"]],
     challenge: [["standard", "GCSE recap"], ["foundation", "KS3 recap"]],
   };
-  const result = [...(entries.get(key(selection)) || [])];
+  const target = normalize(selection.level);
+  const result = combineResources(entries.get(key(selection)) || []).map((resource) => {
+    if (resource.levelHint) return resource;
+    const hint = relatedLevelHint(resource, target);
+    return hint ? { ...resource, levelHint: hint } : resource;
+  });
   const urls = new Set(result.map((resource) => resource.url));
   const kinds = new Set(result.flatMap(resourceKinds));
   for (const [level, levelHint] of alternatives[normalize(selection.level)] || []) {

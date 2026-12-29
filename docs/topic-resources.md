@@ -6,7 +6,7 @@ When a resource type is missing at the selected level, the app can offer the sam
 
 ## Coverage and verification
 
-As of 29 December 2026, the seeded catalogue has 574 distinct subject, level and topic combinations. Curated links cover 346 at the selected level and 228 through a labelled related-level or related-subtopic resource. Both study and practice links are available for 550 combinations, study links only for 12 and practice links only for 12. Personal links remain available for every topic. Related subtopics cover only the named part of a broader topic.
+As of 29 December 2026, the seeded catalogue has 574 distinct subject, level and topic combinations. Curated links include both study and practice for all 574. At least one selected-level resource is available for 351 combinations. The other 223 use a labelled related-level or related-subtopic resource. Individual resource types may still use a related level. Personal links remain available for every topic. Related subtopics cover only the named part of a broader topic.
 
 Links were selected from provider search results and checked against specific pages or PDFs where possible. The catalogue includes Save My Exams, Physics & Maths Tutor, Oak National Academy, BBC Bitesize, Study Rocket and exam-board resources. The web opening tool was used to check selected destinations and replace failed opens where possible. Supplemental links were checked against indexed provider pages. Access can change, and a successful web opening does not guarantee access for every learner. Save My Exams offers limited free access and may require a subscription for additional material. Its [access guide](https://www.savemyexams.com/learning-hub/support/is-save-my-exams-free/) describes the current options.
 

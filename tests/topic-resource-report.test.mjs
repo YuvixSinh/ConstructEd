@@ -9,6 +9,7 @@ test("resource coverage report reconciles its totals", () => {
   const { topics, selectedLevel, relatedLevelOnly, bothTypes, studyOnly, practiceOnly, noLinks } = report.totals;
   assert.equal(topics, selectedLevel + relatedLevelOnly + noLinks);
   assert.equal(topics, bothTypes + studyOnly + practiceOnly + noLinks);
+  assert.equal(bothTypes, topics, "Every catalogue topic should have study and practice resources.");
   assert.equal(report.missing.length, studyOnly + practiceOnly + noLinks);
   assert.equal(Object.values(report.subjects).reduce((sum, row) => sum + row.topics, 0), topics);
 });
