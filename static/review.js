@@ -2,7 +2,7 @@
 export function setupReview({ api, profileId, show, goHome, openTopic, subjectName, levelName, showExcerpts }) {
   const $ = (id) => document.getElementById(id);
   const base = `/profiles/${encodeURIComponent(profileId)}/bot/reviews`;
-  let current = null, queue = null, request = 0, loadRequest = 0, saving = false;
+  let current = null, queue = null, request = 0, loadRequest = 0, saving = false, returnToPlan = null, plannedKey = null;
   const date = (stamp) => new Date(stamp * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   function element(tag, text, cls = "") {
     const node = document.createElement(tag); node.textContent = text; if (cls) node.className = cls; return node;
@@ -23,13 +23,15 @@ export function setupReview({ api, profileId, show, goHome, openTopic, subjectNa
       if (mine === request) { $("review-status").textContent = "Review queue unavailable right now."; $("review-start").disabled = true; }
     }
   }
-  async function load(early = false) {
+  async function load(early = false, topicKey = null) {
     const mine = ++loadRequest;
     $("review-card").hidden = $("review-empty").hidden = true; current = null;
     $("review-prompt").hidden = true;
     $("review-message").textContent = "Loading review queue…";
     try {
-      const data = await api(base + (early ? "?include_upcoming=true" : ""));
+      const data = topicKey
+        ? { items: [await api(`${base}/item?${new URLSearchParams({ topic_key: topicKey })}`)] }
+        : await api(base + (early ? "?include_upcoming=true" : ""));
       if (mine !== loadRequest) return;
       current = data.items?.[0] || null;
       if (!current) {
@@ -40,7 +42,7 @@ export function setupReview({ api, profileId, show, goHome, openTopic, subjectNa
         $("review-message").textContent = "";
         return;
       }
-      $("review-context").textContent = `${subjectName(current.subject)} · ${levelName(current.level)} · ${early ? "Reviewing early" : `${data.due_count} due`}`;
+      $("review-context").textContent = `${subjectName(current.subject)} · ${levelName(current.level)} · ${topicKey ? "Planned review" : early ? "Reviewing early" : `${data.due_count} due`}`;
       $("review-topic").textContent = current.topic;
       $("review-question").textContent = `Without looking, explain ${current.topic} in your own words. Include a reason or example.`;
       $("review-text").value = ""; $("review-revealed").hidden = true;
@@ -57,12 +59,21 @@ export function setupReview({ api, profileId, show, goHome, openTopic, subjectNa
       } catch { /* Topic-level recall remains available. */ }
     } catch { $("review-message").textContent = "Could not load reviews. Try refreshing the queue."; }
   }
-  async function open() { show("review"); await load(!queue?.due_count); }
+  async function open() { returnToPlan = plannedKey = null; updateBack(); show("review"); await load(!queue?.due_count); }
+  function updateBack() {
+    $("review-back").textContent = returnToPlan ? "← Back to plan" : "← Back to home";
+    $("review-home").textContent = returnToPlan ? "Back to plan" : "Back to home";
+  }
+  function back() {
+    const callback = returnToPlan; returnToPlan = plannedKey = null; updateBack();
+    if (callback) callback(); else goHome();
+    refresh();
+  }
   $("review-start").addEventListener("click", open);
-  $("review-back").addEventListener("click", () => { goHome(); refresh(); });
-  $("review-home").addEventListener("click", () => { goHome(); refresh(); });
+  $("review-back").addEventListener("click", back);
+  $("review-home").addEventListener("click", back);
   $("review-early").addEventListener("click", () => load(true));
-  $("review-refresh").addEventListener("click", () => load());
+  $("review-refresh").addEventListener("click", () => load(false, plannedKey));
   $("review-reveal").addEventListener("click", async () => {
     if (!current) return;
     const item = current, button = $("review-reveal"); button.disabled = true;
@@ -87,11 +98,21 @@ export function setupReview({ api, profileId, show, goHome, openTopic, subjectNa
     try {
       const result = await api(`${base}/rate`, { topic_key: current.topic_key, version: current.version,
         rating: button.dataset.rating, recall_text: $("review-text").value.trim() });
+      if (returnToPlan) {
+        current = null; $("review-card").hidden = true; $("review-empty").hidden = false;
+        $("review-empty-title").textContent = "Review saved";
+        $("review-empty-detail").textContent = `Next review ${date(result.next_due_at)}.`;
+        $("review-early").hidden = true; $("review-message").textContent = "Your plan will update when you return.";
+        await refresh(); return;
+      }
       await load(); await refresh();
       $("review-message").textContent = `Review saved. Next review ${date(result.next_due_at)}.${current ? " Continue with the next topic." : ""}`;
     } catch (error) {
       $("review-message").textContent = error.status === 409 ? "This review changed. Refresh the queue." : "Review could not be saved. Try again.";
     } finally { saving = false; buttons.forEach((b) => { b.disabled = false; }); }
   });
-  return { refresh };
+  async function openTopic(topicKey, onReturn) {
+    returnToPlan = onReturn; plannedKey = topicKey; updateBack(); show("review"); await load(true, topicKey);
+  }
+  return { refresh, openTopic };
 }

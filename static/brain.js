@@ -1,6 +1,7 @@
 // Pip's brain in 3D. Ideas with a reason light up connected neurons; bare facts light up one lone neuron.
 import * as THREE from "./vendor/three.module.min.js";
 import { prepareGraph } from "./graph-data.js";
+import { createBrainAccess } from "./brain-access.js";
 
 const INK = new THREE.Color("#4f46e5"), FACT = new THREE.Color("#e08a00"), DOUBT = new THREE.Color("#c2410c"), IDLE = new THREE.Color("#b9b6dc");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -51,7 +52,18 @@ function shell(detail, place) {
 }
 
 export function createBrain() {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" }); // throws without WebGL
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
+  } catch {
+    document.body.classList.add("no-brain");
+    const access = createBrainAccess({ rotate() {}, reset() {}, toggle() {}, has3d: false });
+    return {
+      is3d: false,
+      show(where) { access.attach(where); access.update(null); },
+      showGraph(where, graph) { access.attach(where); access.update(prepareGraph(graph)); },
+    };
+  }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.domElement.setAttribute("role", "img");
   renderer.domElement.setAttribute("aria-label", "Interactive 3D brain. Use left and right arrow keys to rotate.");
@@ -192,19 +204,27 @@ export function createBrain() {
   }
 
   // ---------- drawing ----------
-  let host = null, visible = false, frame = 0, last = 0, turn = -.65, drag = null;
+  let host = null, visible = false, frame = 0, last = 0, turn = -.65, drag = null, paused = false;
+  const animating = () => !paused && !still.matches;
+  const access = createBrainAccess({
+    has3d: true,
+    rotate(delta) { turn += delta; draw(); },
+    reset() { turn = -.65; draw(); },
+    toggle() { paused = !paused; access.motion(paused, still.matches); draw(); },
+  });
+  access.motion(paused, still.matches);
   function tick(now) {
     frame = 0;
-    if (graphBody.visible && !still.matches && now - last < 32) { draw(); return; }
+    if (graphBody.visible && animating() && now - last < 32) { draw(); return; }
     const dt = Math.min(.05, (now - last) / 1000 || .016), k = still.matches ? 1 : 1 - Math.exp(-dt * 4);
     last = now;
-    if (!still.matches && drag === null) turn += dt * .22;
+    if (animating() && drag === null) turn += dt * .22;
     body.rotation.y = turn;
     let moving = false;
     if (!graphBody.visible) cells.forEach((c, i) => {
       const u = c.userData;
       u.size += (u.goal - u.size) * k; moving ||= Math.abs(u.goal - u.size) > 1e-4;
-      const beat = u.goal > .02 && !still.matches ? 1 + .1 * Math.sin(now / 420 + i) : 1;
+      const beat = u.goal > .02 && animating() ? 1 + .1 * Math.sin(now / 420 + i) : 1;
       c.scale.setScalar(u.size * beat); c.material.color.lerp(u.tint, k); c.material.opacity += (u.fade - c.material.opacity) * k;
     });
     if (!graphBody.visible) for (const [key, w] of wires) {
@@ -214,7 +234,7 @@ export function createBrain() {
       if (!u.goal && u.grown === 0) { body.remove(w); w.geometry.dispose(); w.material.dispose(); wires.delete(key); }
     }
     renderer.render(scene, camera);
-    if (!still.matches || moving) draw();
+    if (animating() || moving) draw();
   }
   function draw() { if (!frame && visible && !document.hidden) frame = requestAnimationFrame(tick); }
   function fit() {
@@ -226,7 +246,7 @@ export function createBrain() {
   seen.observe(renderer.domElement);
   const sized = new ResizeObserver(fit);
   document.addEventListener("visibilitychange", draw);
-  still.addEventListener("change", draw);
+  still.addEventListener("change", () => { access.motion(paused, still.matches); draw(); });
   const node = renderer.domElement;
   node.addEventListener("pointerdown", (e) => { drag = e.clientX; node.setPointerCapture(e.pointerId); });
   node.addEventListener("pointermove", (e) => { if (drag !== null) { turn += (e.clientX - drag) * .012; drag = e.clientX; draw(); } });
@@ -240,10 +260,13 @@ export function createBrain() {
 
   function place(where) {
     if (host !== where) { host = where; sized.disconnect(); where.append(node); sized.observe(where); fit(); }
+    access.attach(where);
   }
   return {
+    is3d: true,
     show(where, items) {
       place(where);
+      access.update(null);
       graphBody.visible = false;
       cells.forEach((cell) => { cell.visible = true; });
       for (const wire of wires.values()) wire.visible = true;
@@ -251,6 +274,7 @@ export function createBrain() {
     },
     showGraph(where, graph) {
       place(where);
+      access.update(prepareGraph(graph));
       cells.forEach((cell) => { cell.visible = false; });
       for (const wire of wires.values()) wire.visible = false;
       renderGraph(graph); graphBody.visible = true; draw();

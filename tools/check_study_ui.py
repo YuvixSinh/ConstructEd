@@ -3,6 +3,7 @@ import argparse
 import socket
 import threading
 import time
+from datetime import date, timedelta
 from pathlib import Path
 
 import uvicorn
@@ -35,7 +36,8 @@ def main():
         with sync_playwright() as playwright:
             options = {} if args.channel == "bundled" else {"channel": args.channel}
             browser = playwright.chromium.launch(headless=True, **options)
-            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            context = browser.new_context(viewport={"width": 1440, "height": 900})
+            page = context.new_page()
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
 
@@ -60,6 +62,15 @@ def main():
             page.locator("#materials-text").fill("A denominator names equal parts. Add numerators when denominators match.")
             page.locator("#materials-save").click()
             page.get_by_text("Reference saved.").wait_for()
+            page.get_by_role("button", name="Practice", exact=True).click()
+            page.locator("#check-consent").check()
+            page.locator("#check-create").click()
+            page.locator("#check-form").wait_for()
+            for index in range(5):
+                page.locator(f'input[name="q{index}"]').nth(index % 4).check()
+            page.locator("#check-submit").click()
+            page.get_by_text("5 / 5 correct").wait_for()
+            page.locator("#check-back").click()
             page.locator("#materials-back").click()
             shot("home")
             page.locator("#topic-form button[type=submit]").click()
@@ -82,11 +93,40 @@ def main():
             page.locator("#review-empty").wait_for()
             shot("review")
             page.locator("#review-home").click()
+            page.get_by_text("Browse ideas and links as text").click()
+            page.locator(".brain-browser input").fill("denominator")
+            page.locator(".brain-idea-list").get_by_text("A denominator names equal parts.").wait_for()
+            page.get_by_text("Browse ideas and links as text").click()
+            if page.locator(".brain-controls").is_visible():
+                page.get_by_role("button", name="Pause animation").click()
+                page.emulate_media(reduced_motion="reduce")
+                page.get_by_text("Reduced motion is on.", exact=False).wait_for()
+                page.emulate_media(reduced_motion="no-preference")
+            page.locator("#plan-open").click()
+            page.locator("#plan-exam-date").fill((date.today() + timedelta(days=14)).isoformat())
+            page.locator("#plan-minutes").select_option("10")
+            page.locator("#plan-save").click()
+            page.locator(".plan-day").first.wait_for()
+            shot("plan")
+            page.locator(".plan-item button", has_text="Review").first.click()
+            page.get_by_text("Planned review", exact=False).wait_for()
+            page.locator("#review-reveal").click()
+            page.locator("#review-revealed").wait_for()
+            page.locator("[data-rating=good]").click()
+            page.get_by_text("Review saved", exact=True).wait_for()
+            page.locator("#review-home").click()
+            page.locator("#screen-study-plan").wait_for()
+            page.locator("#plan-back").click()
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(300)
             if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
                 raise AssertionError("Mobile home has horizontal overflow.")
             shot("mobile")
+            page.locator("#plan-open").click()
+            page.locator(".plan-day").first.wait_for()
+            if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
+                raise AssertionError("Mobile revision plan has horizontal overflow.")
+            page.locator("#plan-back").click()
             page.locator("#topic-form button[type=submit]").click()
             page.locator("#begin").click()
             page.locator("#tab-draw").click()
@@ -106,6 +146,16 @@ def main():
             page.locator("#tab-chat").click()
             if errors:
                 raise AssertionError(f"Browser errors: {errors}")
+            fallback = page.context.new_page()
+            fallback.add_init_script("""const original = HTMLCanvasElement.prototype.getContext;
+              HTMLCanvasElement.prototype.getContext = function(kind, ...args) {
+                return /^(webgl2?|experimental-webgl)$/.test(kind) ? null : original.call(this, kind, ...args);
+              };""")
+            fallback.goto(f"http://127.0.0.1:{port}", wait_until="networkidle")
+            fallback.get_by_text("Browse ideas and links as text").click()
+            fallback.locator(".brain-browser input").fill("denominator")
+            fallback.locator(".brain-idea-list").get_by_text("A denominator names equal parts.").wait_for()
+            fallback.close()
             browser.close()
             print("Study UI smoke passed on desktop and mobile.")
     finally:

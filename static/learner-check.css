@@ -1,0 +1,22 @@
+.check-page { max-width: 760px; }
+.check-page > .card { margin: 18px 0; }
+.check-consent, .check-option { display: flex; align-items: flex-start; gap: 10px; }
+.check-consent { margin: 16px 0; }
+.check-consent input, .check-option input { width: auto; flex: none; margin: 3px 0 0; }
+.check-question { border: 0; padding: 0; margin: 22px 0; min-width: 0; }
+.check-question legend { font-size: 1.05rem; font-weight: 700; margin-bottom: 8px; }
+.check-option {
+  margin: 6px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  font-weight: 500;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.check-option:has(input:checked) { border-color: var(--accent); background: var(--accent-wash); }
+.check-explanation { border-top: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere; }
+.check-explanation h3, .check-explanation p { margin: 4px 0; }
+.check-explanation blockquote { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-wash); }
+.check-score { color: var(--accent-dark); font-size: 1.45rem; font-weight: 750; }

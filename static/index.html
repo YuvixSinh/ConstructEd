@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="/static/motion.css">
 <link rel="stylesheet" href="/static/notes.css">
 <link rel="stylesheet" href="/static/study.css">
+<link rel="stylesheet" href="/static/study-plan.css">
+<link rel="stylesheet" href="/static/learner-check.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -101,6 +103,11 @@
       <div class="review-banner-icon" aria-hidden="true">↻</div>
       <div class="review-banner-copy"><p class="eyebrow">Recall practice</p><h2 id="review-banner-title">Your review queue</h2><p class="small" id="review-status" role="status">Checking your queue…</p></div>
       <button type="button" class="secondary" id="review-start" disabled>Review topics</button>
+    </section>
+    <section class="card plan-banner" aria-labelledby="plan-banner-title">
+      <div class="plan-icon" aria-hidden="true">▦</div>
+      <div class="plan-banner-copy"><p class="eyebrow">Exam preparation</p><h2 id="plan-banner-title">Revision plan</h2><p class="small">Spread your saved reviews across the days before an exam.</p></div>
+      <button type="button" class="secondary" id="plan-open">Open plan</button>
     </section>
     <div class="landing-grid">
       <div>
@@ -266,7 +273,7 @@
     <p class="eyebrow">Learning library</p>
     <h1 tabindex="-1">Course material</h1>
     <p class="lead" id="materials-context"></p>
-    <p class="small">Paste reference text you can use for studying. It stays separate from the ideas you teach your bot and is not sent to the AI automatically.</p>
+    <p class="small">Import a document or paste reference text for studying. References stay separate from the ideas you teach your bot and are not sent to the AI automatically.</p>
     <div class="card">
       <h2>Saved references</h2>
       <div id="materials-list"></div>
@@ -274,6 +281,10 @@
     </div>
     <form class="card" id="materials-form">
       <h2 id="materials-form-title">Add a reference</h2>
+      <label for="materials-file">Import a document</label>
+      <input type="file" id="materials-file" accept=".pdf,.docx,.txt">
+      <p class="small">PDF, DOCX or UTF-8 TXT, up to 5 MB. Scanned PDFs need text recognition first. Review extracted text before saving.</p>
+      <button type="button" class="secondary" id="materials-import">Extract text for review</button>
       <label for="materials-title">Reference title</label>
       <input id="materials-title" maxlength="100" required placeholder="For example, chapter 4 notes">
       <label for="materials-text">Reference text</label>
@@ -284,6 +295,55 @@
       </div>
     </form>
     <p class="small" id="materials-status" role="status" aria-live="polite"></p>
+  </section>
+  <section class="screen check-page" id="screen-learner-check" hidden>
+    <button type="button" class="secondary notes-back" id="check-back">← Back to course material</button>
+    <p class="eyebrow">Learner practice</p>
+    <h1 tabindex="-1">Check your understanding</h1>
+    <p class="lead" id="check-context"></p>
+    <p class="small" id="check-status" role="status" aria-live="polite"></p>
+    <section class="card" id="check-generate" hidden>
+      <h2>Create a practice check</h2>
+      <p>Generate five multiple-choice questions from this saved reference. The reference text will be sent to Gemini and may incur an API charge.</p>
+      <p class="small" id="check-limits"></p>
+      <label class="check-consent"><input type="checkbox" id="check-consent"> I agree to send this reference to Gemini.</label>
+      <button type="button" class="primary" id="check-create" disabled>Generate questions</button>
+    </section>
+    <form class="card" id="check-form" hidden>
+      <h2>Answer the questions</h2>
+      <p class="small">Try without looking at the reference. Your answers and score are saved to this profile.</p>
+      <div id="check-questions"></div>
+      <button type="submit" class="primary" id="check-submit">See results</button>
+    </form>
+    <section class="card" id="check-results" hidden aria-labelledby="check-result-title">
+      <h2 id="check-result-title" tabindex="-1">Practice results</h2>
+      <p class="check-score" id="check-score"></p>
+      <p class="small">Compare each answer with its supporting excerpt. These practice results do not affect your bot's leaderboard.</p>
+      <div id="check-explanations"></div>
+      <button type="button" class="secondary" id="check-retry">Try again</button>
+    </section>
+    <button type="button" class="secondary" id="check-reload" hidden>Reload check</button>
+  </section>
+  <section class="screen plan-page" id="screen-study-plan" hidden>
+    <button type="button" class="secondary notes-back" id="plan-back">← Back to home</button>
+    <p class="eyebrow">Exam preparation</p>
+    <h1 tabindex="-1">Your revision plan</h1>
+    <p class="lead">Schedule short reviews from your saved topics before your exam.</p>
+    <form class="card plan-settings" id="plan-form">
+      <h2>Plan settings</h2>
+      <div class="plan-fields">
+        <div><label for="plan-exam-date">Exam date</label><input id="plan-exam-date" type="date" required></div>
+        <div><label for="plan-minutes">Daily review time</label><select id="plan-minutes"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15" selected>15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option><option value="90">90 minutes</option><option value="120">120 minutes</option></select></div>
+      </div>
+      <p class="small">Your plan uses the review dates from your saved topics. Review ratings update future suggestions.</p>
+      <button type="submit" class="primary" id="plan-save">Save and update plan</button>
+    </form>
+    <p class="small" id="plan-status" role="status" aria-live="polite"></p>
+    <section aria-labelledby="plan-schedule-title">
+      <h2 id="plan-schedule-title">Suggested schedule</h2>
+      <div id="plan-days"></div>
+      <button type="button" class="secondary" id="plan-more" hidden>Show more days</button>
+    </section>
   </section>
   <section class="screen review-page" id="screen-review" hidden>
     <button type="button" class="secondary notes-back" id="review-back">← Back to home</button>

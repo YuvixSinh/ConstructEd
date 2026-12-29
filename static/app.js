@@ -8,6 +8,8 @@ import { renderNotesView } from "./notes-view.js";
 import { setupWelcome } from "./welcome.js";
 import { setupReview } from "./review.js";
 import { setupMaterials } from "./materials.js";
+import { setupStudyPlan } from "./study-plan.js";
+import { setupLearnerCheck } from "./learner-check.js";
 import { prepareGraph, graphSummary } from "./graph-data.js";
 import { renderTopicBests, renderLeaderboard, renderProgress, questionMark, renderRubric } from "./score-display.js";
 
@@ -20,7 +22,7 @@ const el = (tag, cls, text) => {
 };
 const pad = new Pad($("canvas"));
 let brain = null, brainUnavailable = false;
-import("./brain.js").then((m) => { brain = m.createBrain(); if (historySnapshot) showHistoryBrain(); else session ? placeBrain() : showHeroBrain(); }).catch(() => {
+import("./brain.js").then((m) => { brain = m.createBrain(); brainUnavailable = !brain.is3d; if (historySnapshot) showHistoryBrain(); else session ? placeBrain() : showHeroBrain(); }).catch(() => {
   brain = null; brainUnavailable = true; document.body.classList.add("no-brain");
   if (profileGraph) updateProfileView();
   else $("brain-hero-caption").textContent = "Illustrative preview · 3D unavailable";
@@ -32,7 +34,7 @@ let savedBrainsRun = 0;
 let historySnapshot = null;
 let profileReady = false, profileName = null, profileGraph = null, profileTopics = [];
 const topicGraphs = new Map(), graphRequests = new Map();
-let notesSidebar = null, reviewUI = null, materialsUI = null, leaderboardRun = 0;
+let notesSidebar = null, reviewUI = null, materialsUI = null, learnerCheck = null, leaderboardRun = 0;
 let profileFetchRun = 0, profileLoad = null, lastProfileRefresh = "";
 let currentScreen = "welcome", notesActive = false, notesPrevious = "start";
 function browserProfileId() {
@@ -878,11 +880,15 @@ $("topic-form").addEventListener("submit", (e) => {
 });
 setupTopicSearch(api);
 notesSidebar = setupNotesSidebar({ api, profileId, subjectName, levelName, openTopic });
-materialsUI = setupMaterials({ api, profileId, show, goHome, showError, getLesson: () => session && ({
+materialsUI = setupMaterials({ api, profileId, show, goHome, showError,
+  openCheck: (item) => learnerCheck.open(item, () => show("materials")), getLesson: () => session && ({
   topic: session.curriculum?.topic || session.topic, subject: session.subject, level: session.level
 }) });
+learnerCheck = setupLearnerCheck({ api, profileId, show });
 reviewUI = setupReview({ api, profileId, show, goHome, openTopic, subjectName, levelName,
   showExcerpts: (item, text) => materialsUI.excerpts($("review-excerpts"), item, text) });
+setupStudyPlan({ api, profileId, show, goHome, openTopic, subjectName, levelName,
+  openReview: (key, onReturn) => reviewUI.openTopic(key, onReturn) });
 notesSidebar.update(profileTopics);
 $("leaderboard-level").addEventListener("change", loadLeaderboard);
 $("begin").addEventListener("click", startTeaching);
