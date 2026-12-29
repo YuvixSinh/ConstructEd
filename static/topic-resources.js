@@ -61,6 +61,27 @@ export function topicResources(selection) {
     .sort((a, b) => Number(resourceKind(a) === "practice") - Number(resourceKind(b) === "practice"));
 }
 
+// Broad computing topics can use explicitly named subtopics when a whole-topic
+// page is unavailable. Keep the scope visible beside each destination.
+const relatedComputingTopics = {
+  "Programming": "Programming constructs",
+  "Databases": "Relational databases",
+  "Algorithms": "Binary search",
+  "Boolean logic": "Logic gates",
+};
+for (const [topic, relatedTopic] of Object.entries(relatedComputingTopics)) {
+  for (const level of ["foundation", "standard", "challenge"]) {
+    const selection = { subject: "computing", level, topic };
+    const id = key(selection);
+    const existing = entries.get(id) || [];
+    const kinds = new Set(existing.flatMap(resourceKinds));
+    const related = topicResources({ ...selection, topic: relatedTopic });
+    const additions = related.filter((resource) => resourceKinds(resource).some((kind) => !kinds.has(kind)))
+      .map((resource) => ({ ...resource, scopeHint: `Related subtopic · ${relatedTopic}` }));
+    if (additions.length) entries.set(id, [...existing, ...additions]);
+  }
+}
+
 export function createTopicResources(selection) {
   const section = document.createElement("section");
   section.className = "revision-section topic-resources";
@@ -86,7 +107,7 @@ export function createTopicResources(selection) {
       link.textContent = resource.title || resource.type;
       const detail = document.createElement("span");
       detail.className = "small";
-      detail.textContent = [resource.provider, resource.type, resource.board, resource.levelHint, resource.access].filter(Boolean).join(" · ");
+      detail.textContent = [resource.provider, resource.type, resource.board, resource.levelHint, resource.scopeHint, resource.access].filter(Boolean).join(" · ");
       item.append(link, detail);
       list.append(item);
     }

@@ -54,7 +54,7 @@ export function formatNotesMarkdown({ selection, notes = {}, revision = {}, anno
   if (curated.length) {
     output.push("## External revision resources", "");
     for (const item of curated) {
-      output.push(`- [${line(item.title || item.type)}](<${new URL(item.url).href}>) · ${[item.provider, item.type, item.board, item.levelHint].filter(Boolean).map(line).join(" · ")}`);
+      output.push(`- [${line(item.title || item.type)}](<${new URL(item.url).href}>) · ${[item.provider, item.type, item.board, item.levelHint, item.scopeHint].filter(Boolean).map(line).join(" · ")}`);
     }
     output.push("");
   }

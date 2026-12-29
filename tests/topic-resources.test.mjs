@@ -60,3 +60,9 @@ test("missing resource types can be filled by clearly labelled same-topic altern
   assert.ok(resources.some((item) => item.type === "Revision notes" && item.levelHint === "GCSE extension"));
   assert.equal(new Set(resources.map((item) => item.url)).size, resources.length);
 });
+
+test("broad computing topics disclose the scope of related subtopics", () => {
+  const resources = topicResources({ subject: "computing", level: "standard", topic: "Algorithms" });
+  assert.ok(resources.some((item) => item.scopeHint === "Related subtopic · Binary search"));
+  assert.ok(resources.every((item) => !item.scopeHint || item.scopeHint.startsWith("Related subtopic · ")));
+});
