@@ -1,6 +1,5 @@
 import { createAnnotationPanel } from "./note-annotations.js";
 import { createNotesExport } from "./notes-export.js";
-import { createTopicResources } from "./topic-resources.js";
 import { createPersonalResources } from "./personal-resources.js";
 
 const element = (tag, text = "", className = "") => {
@@ -9,6 +8,19 @@ const element = (tag, text = "", className = "") => {
   if (className) el.className = className;
   return el;
 };
+
+function resourceSection(selection) {
+  const section = element("section", "", "revision-section topic-resources");
+  section.append(element("h2", "External revision resources"), element("p", "Loading resources…", "small"));
+  import("./topic-resources.js").then(({ createTopicResources }) => {
+    const rendered = createTopicResources(selection);
+    section.replaceChildren(...rendered.childNodes);
+  }).catch(() => {
+    section.replaceChildren(element("h2", "External revision resources"),
+      element("p", "Resources could not be loaded. Reopen this page to try again.", "small"));
+  });
+  return section;
+}
 
 function evidenceCard(note) {
   const card = element("article", "", "note-card");
@@ -88,7 +100,7 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
   loading.setAttribute("role", "status");
   const annotations = createAnnotationPanel({ api, profileId, selection });
   const download = createNotesExport({ api, profileId, selection });
-  const resources = createTopicResources(selection);
+  const resources = resourceSection(selection);
   const personalResources = createPersonalResources({ api, profileId, selection });
   body.replaceChildren(download, loading, resources, personalResources, annotations);
   const request = async () => {

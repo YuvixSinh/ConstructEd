@@ -1,3 +1,5 @@
+import { HUMANITIES_GAP_TOPIC_RESOURCES } from "./topic-resources-humanities-gaps.js";
+import { LANGUAGE_PAIR_RESOURCES } from "./topic-resources-language-pairs.js";
 import { SCIENCE_GAP_RESOURCES } from "./topic-resources-science-gaps.js";
 import { LANGUAGE_GAP_RESOURCES } from "./topic-resources-language-gaps.js";
 import { SCIENCE_TOPIC_RESOURCES } from "./topic-resources-science.js";
@@ -9,7 +11,7 @@ import { EXTRA_TOPIC_RESOURCES } from "./topic-resources-extra.js";
 const normalize = (value) => String(value || "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
 const key = ({ subject, level, topic }) => [subject, level, topic].map(normalize).join("\u0000");
 const entries = new Map();
-for (const entry of [...SCIENCE_TOPIC_RESOURCES, ...GCSE_TOPIC_RESOURCES, ...EXTRA_TOPIC_RESOURCES, ...LANGUAGE_GAP_RESOURCES, ...SCIENCE_GAP_RESOURCES]) {
+for (const entry of [...SCIENCE_TOPIC_RESOURCES, ...GCSE_TOPIC_RESOURCES, ...EXTRA_TOPIC_RESOURCES, ...LANGUAGE_GAP_RESOURCES, ...SCIENCE_GAP_RESOURCES, ...LANGUAGE_PAIR_RESOURCES, ...HUMANITIES_GAP_TOPIC_RESOURCES]) {
   const id = key(entry);
   entries.set(id, [...(entries.get(id) || []), ...entry.resources]);
 }

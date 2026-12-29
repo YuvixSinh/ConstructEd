@@ -6,7 +6,7 @@ When the exact level has no links, the app can offer the same canonical topic at
 
 ## Coverage and verification
 
-As of 29 December 2026, the seeded catalogue has 574 distinct subject, level and topic combinations. Curated links cover 280 at the selected level and 210 through a labelled same-topic alternative. The remaining 84 have no curated match. Some topics have only study links or only practice links. Personal links remain available for every topic.
+As of 29 December 2026, the seeded catalogue has 574 distinct subject, level and topic combinations. Curated links cover 317 at the selected level and 236 through a labelled related-level or related-example resource. The remaining 21 have no curated match. Some topics have only study links or only practice links. Personal links remain available for every topic.
 
 Links were selected from provider search results and checked against specific pages or PDFs where possible. The catalogue includes Save My Exams, Physics & Maths Tutor, Oak National Academy and BBC Bitesize resources. The web opening tool was used to check selected destinations and replace failed opens where possible. Supplemental links were checked against indexed provider pages. Access can change, and a successful web opening does not guarantee access for every learner. Save My Exams offers limited free access and may require a subscription for additional material. Its [access guide](https://www.savemyexams.com/learning-hub/support/is-save-my-exams-free/) describes the current options.
 
@@ -14,4 +14,4 @@ The app stores URLs and metadata only. It does not copy provider content or send
 
 ## Maintenance report
 
-Run `node tools/topic-resource-report.mjs` to count catalogue coverage by subject. Add `--missing` to list topics without a study or practice link, or `--json --missing` for machine-readable output. Study links include revision notes and explicitly labelled lesson resources. Practice links include question sets and worksheets. The report counts labelled related-level resources in the type totals and separates them from selected-level coverage.
+Run `node tools/topic-resource-report.mjs` to count catalogue coverage by subject. Add `--missing` to list topics without a study or practice link, or `--json --missing` for machine-readable output. Study links include revision notes, explicitly labelled lesson resources and worked examples. Practice links include question sets and worksheets. The report counts labelled related-level resources in the type totals and separates them from selected-level coverage.
