@@ -1,3 +1,5 @@
+import { SCIENCE_GAP_RESOURCES } from "./topic-resources-science-gaps.js";
+import { LANGUAGE_GAP_RESOURCES } from "./topic-resources-language-gaps.js";
 import { SCIENCE_TOPIC_RESOURCES } from "./topic-resources-science.js";
 import { GCSE_TOPIC_RESOURCES } from "./topic-resources-gcse.js";
 import { EXTRA_TOPIC_RESOURCES } from "./topic-resources-extra.js";
@@ -7,12 +9,22 @@ import { EXTRA_TOPIC_RESOURCES } from "./topic-resources-extra.js";
 const normalize = (value) => String(value || "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
 const key = ({ subject, level, topic }) => [subject, level, topic].map(normalize).join("\u0000");
 const entries = new Map();
-for (const entry of [...SCIENCE_TOPIC_RESOURCES, ...GCSE_TOPIC_RESOURCES, ...EXTRA_TOPIC_RESOURCES]) {
+for (const entry of [...SCIENCE_TOPIC_RESOURCES, ...GCSE_TOPIC_RESOURCES, ...EXTRA_TOPIC_RESOURCES, ...LANGUAGE_GAP_RESOURCES, ...SCIENCE_GAP_RESOURCES]) {
   const id = key(entry);
   entries.set(id, [...(entries.get(id) || []), ...entry.resources]);
 }
 
 const resourceKind = (resource) => /^(practice|worksheet)/i.test(resource.type) ? "practice" : "notes";
+
+function relatedLevelHint(resource, target, fallback) {
+  const board = resource.board || "";
+  const actual = /a[ -]?level/i.test(board) ? "challenge" : /gcse|igcse/i.test(board) ? "standard" : /ks3/i.test(board) ? "foundation" : null;
+  if (!actual) return resource.levelHint || fallback;
+  if (actual === target) return undefined;
+  if (actual === "challenge") return "A level extension";
+  if (actual === "standard") return target === "foundation" ? "GCSE extension" : "GCSE recap";
+  return "KS3 recap";
+}
 
 export function topicResources(selection) {
   const alternatives = {
@@ -29,12 +41,15 @@ export function topicResources(selection) {
     const missing = new Set(related.map(resourceKind).filter((kind) => !kinds.has(kind)));
     for (const resource of related) {
       if (!missing.has(resourceKind(resource)) || urls.has(resource.url)) continue;
-      result.push({ ...resource, levelHint });
+      const hint = relatedLevelHint(resource, normalize(selection.level), levelHint);
+      const { levelHint: previousHint, ...base } = resource;
+      result.push(hint ? { ...base, levelHint: hint } : base);
       urls.add(resource.url);
     }
     for (const resource of result) kinds.add(resourceKind(resource));
   }
-  return result.filter((resource, index) => result.findIndex((other) => other.url === resource.url) === index);
+  return result.filter((resource, index) => result.findIndex((other) => other.url === resource.url) === index)
+    .sort((a, b) => Number(resourceKind(a) === "practice") - Number(resourceKind(b) === "practice"));
 }
 
 export function createTopicResources(selection) {
@@ -67,6 +82,15 @@ export function createTopicResources(selection) {
       list.append(item);
     }
     section.append(list);
+    const kinds = new Set(resources.map(resourceKind));
+    if (kinds.size < 2) {
+      const missing = document.createElement("p");
+      missing.className = "small";
+      missing.textContent = kinds.has("practice")
+        ? "No verified revision notes link yet. You can add your own below."
+        : "No verified practice questions link yet. You can add your own below.";
+      section.append(missing);
+    }
   }
   return section;
 }

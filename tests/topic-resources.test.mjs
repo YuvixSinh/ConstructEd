@@ -5,6 +5,8 @@ import { SCIENCE_TOPIC_RESOURCES } from "../static/topic-resources-science.js";
 import { GCSE_TOPIC_RESOURCES } from "../static/topic-resources-gcse.js";
 import { EXTRA_TOPIC_RESOURCES } from "../static/topic-resources-extra.js";
 import { topicResources } from "../static/topic-resources.js";
+import { SCIENCE_GAP_RESOURCES } from "../static/topic-resources-science-gaps.js";
+import { LANGUAGE_GAP_RESOURCES } from "../static/topic-resources-language-gaps.js";
 
 const rows = (path) => readFileSync(new URL(path, import.meta.url), "utf8")
   .split(/\r?\n/).filter((line) => line && !line.startsWith("#")).map((line) => line.split("|"));
@@ -18,10 +20,11 @@ for (const [subject, topic] of rows("../app/data/curriculum.psv")) {
 for (const [subject, levels, topic] of rows("../app/data/catalogue_topics.psv")) {
   for (const code of levels) catalogue.add(key(subject, { F: "foundation", S: "standard", C: "challenge" }[code], topic));
 }
-const entries = [...SCIENCE_TOPIC_RESOURCES, ...GCSE_TOPIC_RESOURCES, ...EXTRA_TOPIC_RESOURCES];
+const entries = [...SCIENCE_TOPIC_RESOURCES, ...GCSE_TOPIC_RESOURCES, ...EXTRA_TOPIC_RESOURCES,
+  ...SCIENCE_GAP_RESOURCES, ...LANGUAGE_GAP_RESOURCES];
 
 test("curated entries use real catalogue identifiers and direct HTTPS destinations", () => {
-  const allowedHosts = new Set(["www.savemyexams.com", "cdn.savemyexams.com", "pmt.physicsandmathstutor.com", "downloads.bbc.co.uk"]);
+  const allowedHosts = new Set(["www.savemyexams.com", "cdn.savemyexams.com", "pmt.physicsandmathstutor.com", "downloads.bbc.co.uk", "www.thenational.academy"]);
   for (const { subject, level, topic, resources } of entries) {
     assert.ok(catalogue.has(key(subject, level, topic)), `Unknown catalogue topic ${key(subject, level, topic)}`);
     assert.ok(resources.length);
