@@ -98,7 +98,8 @@ def progression(profile_id: str) -> list[dict]:
 def summary(s: Session, updated_at: float, closed: bool) -> dict:
     return {
         "brain_id": s.brain_id, "bot_name": s.bot_name, "topic": s.topic,
-        "focus": (s.exam.focus or s.exam.topic) if s.exam else None,
+        "focus": (s.exam.focus or s.exam.topic) if s.exam else s.quick_scope.topic if s.quick_scope else s.topic if s.practice_mode == "quick" else None,
+        "practice_mode": s.practice_mode,
         "level": s.level, "subject": s.subject, "updated_at": updated_at,
         "state": "closed" if closed else s.state,
         "score": s.after.score if s.after else None,
@@ -131,7 +132,7 @@ def detail(brain_id: str, profile_id: str):
     notebook = [{"id": b.id, "text": b.text, "status": b.status, "origin": b.origin,
                  "history": [h.model_dump() for h in b.history]} for b in s.notebook]
     drawings = {m.id: m.drawing_png for m in s.messages if getattr(m, "drawing_png", None)}
-    result = views.results(s) if s.state == "results" and s.after else None
+    result = (views.quick_results(s) if s.practice_mode == "quick" else views.results(s)) if s.state == "results" and (s.after or s.practice_mode == "quick") else None
     return {**views.public(s), **summary(s, row["updated_at"], bool(row["closed"])),
             "notebook": notebook, "drawings": drawings, "results": result}
 

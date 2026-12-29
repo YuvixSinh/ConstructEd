@@ -7,7 +7,7 @@ from . import curriculum, guards, memory_graph, prompts
 from .exam_history import signature as exam_signature
 from .llm import LLMError
 from .models import (Belief, ChatOut, CompareOut, Exam, ExaminerOut, Level, Mark, MarkerOut, Message, Question, RewriteOut,
-                     Session, Sitting, SolverOut, Subject, TakerOut, UpdaterOut)
+                     Session, Sitting, SolverOut, Subject, TakerOut, TeachingTurnOut, UpdaterOut)
 
 LEVEL_GUIDANCE = {
     "foundation": "UK Key Stage 3: introductory concepts, everyday examples and simple reasoning.",
@@ -207,11 +207,17 @@ def teach(llm, s: Session, text: str, image: str | None = None, recalled: list[d
     mid = f"m{len(s.messages) + 1}"
     last = next((m.text for m in reversed(s.messages) if m.role == "pip"), "")
     query = f"{text} {last}"
-    out = llm.call("updater", prompts.UPDATER, "\n".join([
-        block("notebook", teaching_notebook(s.notebook, query)), block("pips_last_message", last),
-        block("recalled_context", recalled or []),
-        block("teacher_message", text or "(no text, only a drawing)"),
-    ]), UpdaterOut, image=image)
+    input_parts = [block("notebook", teaching_notebook(s.notebook, query)), block("pips_last_message", last),
+                   block("recalled_context", recalled or []),
+                   block("teacher_message", text or "(no text, only a drawing)")]
+    if s.practice_mode == "quick":
+        out = llm.call("teaching_turn", prompts.TEACHING_TURN.replace("Pip", s.bot_name), "\n".join([
+            *input_parts, block("topic", s.topic), block("subject", s.subject),
+            block("study_level", LEVEL_GUIDANCE[s.level]),
+            block("conversation", [{"from": m.role, "text": m.text} for m in s.messages[-12:]]),
+        ]), TeachingTurnOut, image=image)
+    else:
+        out = llm.call("updater", prompts.UPDATER, "\n".join(input_parts), UpdaterOut, image=image)
 
     draft = s.model_copy(deep=True)  # commit only if Pip's reply also succeeds
     changes = guards.apply_changes(draft, out, mid, text, bool(image))
@@ -219,16 +225,22 @@ def teach(llm, s: Session, text: str, image: str | None = None, recalled: list[d
                   drawing_png=image, drawing_description=out.drawing_description if image else None)
     draft.messages.append(msg)
     changed_ids = {b.id for b in draft.notebook if any(h.message_id == mid for h in b.history)}
-    reply = llm.call("chat", prompts.CHAT.replace("Pip", s.bot_name), "\n".join([
-        block("topic", s.topic), block("focus", s.exam.focus if s.exam and s.exam.focus else s.topic),
-        block("subject", s.subject), block("study_level", LEVEL_GUIDANCE[s.level]),
-        block("recalled_context", recalled or []),
-        block("notebook", teaching_notebook(draft.notebook, query, changed_ids)),
-        block("just_changed", [{"change": c.op, "before": c.before, "after": c.after} for c in changes] or "nothing"),
-        block("conversation", [{"from": m.role, "text": m.text, **({"drawing_shows": m.drawing_description} if m.has_drawing else {})}
-                               for m in draft.messages[-12:]]),
-    ]), ChatOut)
-    pip = Message(id=f"m{len(draft.messages) + 1}", lesson_id=s.brain_id, role="pip", text=reply.reply,
+    if s.practice_mode == "quick":
+        # A proposed reply may rely on a change rejected by the notebook rules.
+        reply_text = ("Could you explain that idea another way?" if len(draft.rejected_changes) > len(s.rejected_changes)
+                      else out.reply.strip()[:600] or "What would be a good example?")
+    else:
+        reply = llm.call("chat", prompts.CHAT.replace("Pip", s.bot_name), "\n".join([
+            block("topic", s.topic), block("focus", s.exam.focus if s.exam and s.exam.focus else s.topic),
+            block("subject", s.subject), block("study_level", LEVEL_GUIDANCE[s.level]),
+            block("recalled_context", recalled or []),
+            block("notebook", teaching_notebook(draft.notebook, query, changed_ids)),
+            block("just_changed", [{"change": c.op, "before": c.before, "after": c.after} for c in changes] or "nothing"),
+            block("conversation", [{"from": m.role, "text": m.text, **({"drawing_shows": m.drawing_description} if m.has_drawing else {})}
+                                   for m in draft.messages[-12:]]),
+        ]), ChatOut)
+        reply_text = reply.reply
+    pip = Message(id=f"m{len(draft.messages) + 1}", lesson_id=s.brain_id, role="pip", text=reply_text,
                   face=guards.face_for(changes))
     s.notebook, s.rejected_changes = draft.notebook, draft.rejected_changes
     s.messages = draft.messages + [pip]

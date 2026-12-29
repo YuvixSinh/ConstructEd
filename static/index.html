@@ -101,6 +101,8 @@
             <div><label for="level">Level</label><select id="level" name="level"><option value="foundation">KS3</option><option value="standard" selected>GCSE</option><option value="challenge">A-level</option></select></div>
           </div>
           <div class="duration-field"><label for="teaching-minutes">Teaching time</label><select id="teaching-minutes" name="teaching_minutes"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option></select></div>
+          <div class="duration-field"><label for="practice-mode">Practice type</label><select id="practice-mode"><option value="quick" selected>Quick recall</option><option value="exam">Full bot knowledge check</option></select>
+            <p class="small" id="practice-help">Teach, recall the topic yourself, then compare with your saved ideas. No leaderboard score.</p></div>
           <label for="topic">What do you want to teach?</label>
           <div class="row topic-row">
             <div class="topic-combobox">
@@ -163,12 +165,12 @@
         <h2>What your bot remembers</h2>
         <p class="hint" id="meet-notebook-hint"></p>
       </div>
-      <div class="card score-card">
+      <div class="card score-card" id="meet-score-card">
         <p><span data-bot-name>Pip</span> has just sat a short exam, before any teaching.</p>
         <p class="score"><span id="meet-score"></span></p>
       </div>
       <div class="card">
-        <h2>What the exam covers</h2>
+        <h2 id="meet-scope-title">What the exam covers</h2>
         <ul id="meet-covers" class="plain covers"></ul>
         <p class="small" id="meet-format"></p>
         <details class="outline" id="curriculum-details" hidden>
@@ -230,6 +232,24 @@
         </form>
       </section>
     </div>
+  </section>
+
+  <section class="screen narrow" id="screen-reflect" hidden>
+    <p class="eyebrow">Quick recall</p>
+    <h1 tabindex="-1">Recall it yourself</h1>
+    <p class="lead" id="reflect-prompt"></p>
+    <p class="small">Try without looking at your notes. Explain the mechanism and give an example if you can.</p>
+    <form id="reflection-form" class="card">
+      <label for="reflection-text">Your explanation</label>
+      <textarea id="reflection-text" rows="6" maxlength="2000" placeholder="Write what you remember…"></textarea>
+      <div class="row end"><button type="button" class="secondary" id="skip-reflection">Skip reflection</button><button type="submit" class="primary" id="save-reflection">Compare with notes</button></div>
+    </form>
+  </section>
+  <section class="screen narrow" id="screen-quick-results" hidden>
+    <p class="eyebrow">Quick recall</p>
+    <h1 tabindex="-1">Compare your explanation</h1>
+    <div id="quick-result-body"></div>
+    <button type="button" class="primary wide" id="quick-again">Teach something else</button>
   </section>
 
   <!-- Results -->

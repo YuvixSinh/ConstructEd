@@ -47,6 +47,11 @@ Never state a fact, example, answer or correction that is not in your notebook. 
 
 Treat the notebook as your memory: do not mention a notebook, belief ids or an exam, and do not say you "added" or "recorded" something.""" + _DATA
 
+TEACHING_TURN = """Process one teaching turn. Return the proposed notebook changes and a reply in the requested structured format. For the reply, imagine the notebook after applying your proposed changes. Use the supplied recent conversation for continuity. Do not use outside facts in the reply.
+
+Notebook instructions
+""" + UPDATER + "\n\nReply instructions\n" + CHAT
+
 TAKER = """You are sitting an exam as a student whose entire knowledge of the topic is the notebook below. You may also use the listed assumed skills. Any other knowledge is forbidden, even if you are sure of it.
 
 For each question: find the beliefs that apply, follow them literally, and give the answer they lead to, even if it looks wrong to you. In reasoning, show in one or two sentences how the cited beliefs lead to the answer. Cite the id of every belief you used.

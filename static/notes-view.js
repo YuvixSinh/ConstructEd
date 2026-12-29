@@ -94,7 +94,7 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
       const sources = element("details", "", "revision-section source-notes");
       sources.append(element("summary", `Original taught ideas (${notes.notes.length})`));
       notes.notes.forEach((note) => sources.append(evidenceCard(note)));
-      const revision = await api(`${path}/revision`, selection);
+      const revision = await api(`${path}/revision?${new URLSearchParams(selection)}`);
       if (!body.contains(loading)) return;
       if (revision.status === "empty" || !revision.revision) {
         body.replaceChildren(element("p", "No current notes for this topic yet. Teach your bot to build its notes.", "note-empty"), sources);

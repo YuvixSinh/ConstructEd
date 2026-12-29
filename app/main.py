@@ -27,7 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import brains, curriculum, engine, memory, views
 from .llm import LLM, LLMError, Spend
-from .models import Level, Session, Subject, TeachingMinutes
+from .models import CurriculumMatch, Level, Session, Subject, TeachingMinutes
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("gotit")
@@ -59,11 +59,16 @@ class NewSession(BaseModel):
     level: Level = "standard"
     subject: Subject | None = None
     teaching_minutes: TeachingMinutes = 10
+    practice_mode: Literal["quick", "exam"] = "exam"
 
 
 class NewMessage(BaseModel):
     text: str = Field("", max_length=600)
     drawing_png: str | None = Field(None, max_length=600_000)
+
+
+class Reflection(BaseModel):
+    text: str = Field("", max_length=2000)
 
 
 # ---------- helpers ----------
@@ -181,9 +186,14 @@ def create(body: NewSession, request: Request, tasks: BackgroundTasks):
         messages = restored["messages"] if restored else []
         s = Session(topic=topic, profile_id=profile_id, bot_id=bot["bot_id"], bot_name=bot["bot_name"], level=body.level,
                     subject=subject, teaching_minutes=body.teaching_minutes, notebook=notebook, messages=messages,
-                    round_start_messages=len(messages))
+                    round_start_messages=len(messages), practice_mode=body.practice_mode)
+        if body.practice_mode == "quick":
+            s.quick_scope = CurriculumMatch.model_validate(match) if match else None
+            s.state = "teaching"
         sessions[s.id] = (s, threading.Lock())
         brains.save(s)
+        if body.practice_mode == "quick":
+            return views.public(s)
         previous = brains.previous_exams(profile_id, topic, subject, body.level)
         tasks.add_task(run_step, s, "preparing", lambda model, session: engine.prepare(model, session, previous))
         return views.public(s)
@@ -247,6 +257,8 @@ def exam(sid: str, tasks: BackgroundTasks):
         raise HTTPException(409, "Pip is still thinking about your last message.")
     try:
         ensure_active(s)
+        if s.practice_mode != "exam":
+            raise HTTPException(409, "Use the quick recall check for this lesson.")
         retry = s.state == "error" and s.failed_step == "examining"
         if s.state != "teaching" and not retry:
             raise HTTPException(409, "Pip can't sit the exam right now.")
@@ -260,12 +272,43 @@ def exam(sid: str, tasks: BackgroundTasks):
         lock.release()
 
 
+@app.post("/api/sessions/{sid}/quick-check")
+def quick_check(sid: str):
+    s, lock = find(sid)
+    if not lock.acquire(blocking=False):
+        raise HTTPException(409, "Pip is still thinking about your last message.")
+    try:
+        ensure_active(s)
+        if s.practice_mode != "quick" or s.state != "teaching" or s.teaching_started_at is None:
+            raise HTTPException(409, "This lesson is not ready for quick recall.")
+        if not any(m.role == "teacher" for m in s.messages[s.round_start_messages:]):
+            raise HTTPException(409, "Teach at least one idea before starting recall.")
+        s.state = "reflecting"
+        brains.save(s)
+        return views.public(s)
+    finally:
+        lock.release()
+
+
+@app.post("/api/sessions/{sid}/quick-reflection")
+def quick_reflection(sid: str, body: Reflection):
+    s, lock = find(sid)
+    with lock:
+        ensure_active(s)
+        if s.practice_mode != "quick" or s.state != "reflecting":
+            raise HTTPException(409, "This lesson is not waiting for a reflection.")
+        s.reflection = body.text.strip()
+        s.state = "results"
+        brains.save(s)
+        return views.public(s)
+
+
 @app.get("/api/sessions/{sid}/results")
 def results(sid: str):
     s, _ = find(sid)
     if s.state != "results":
         raise HTTPException(409, "The results aren't ready yet.")
-    return views.results(s)
+    return views.quick_results(s) if s.practice_mode == "quick" else views.results(s)
 
 
 # ---------- safety and static files ----------

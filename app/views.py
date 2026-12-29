@@ -22,22 +22,35 @@ def public(s: Session) -> dict:
     """Before the results: never the exam, the answers, or anything about the misconception."""
     current = s.messages[s.round_start_messages:]
     turns = sum(m.role == "teacher" for m in current)
+    scope = s.exam.curriculum if s.exam else s.quick_scope
     return {
         "id": s.id, "brain_id": s.brain_id, "bot_id": s.bot_id, "round_start_messages": s.round_start_messages,
-        "mode": s.mode, "state": s.state, "topic": s.topic,
+        "mode": s.mode, "practice_mode": s.practice_mode, "state": s.state, "topic": s.topic,
         "error": s.error, "failed_step": s.failed_step,
         "bot_name": s.bot_name, "level": s.level, "subject": s.subject,
         "teaching_minutes": s.teaching_minutes, "teaching_started_at": s.teaching_started_at,
         "teaching_deadline": s.teaching_deadline, "server_time": time.time(),
-        "focus": (s.exam.focus or s.exam.topic) if s.exam else None,
-        "curriculum": s.exam.curriculum.model_dump() if s.exam and s.exam.curriculum else None,
+        "focus": (s.exam.focus or s.exam.topic) if s.exam else scope.topic if scope else s.topic if s.practice_mode == "quick" else None,
+        "curriculum": scope.model_dump() if scope else None,
         "beliefs": [b.text for b in s.before.notebook if b.status == "active"] if s.before else [],
+        "remembered_count": sum(b.origin == "taught" and b.status == "active" for b in s.notebook),
         "before": {"score": s.before.score, "total": s.before.total} if s.before else None,
-        "covers": s.exam.covers if s.before else [],
+        "covers": s.exam.covers if s.before else scope.objectives if scope and s.practice_mode == "quick" else [],
         "brain": brain(s),
         "messages": [{"id": m.id, "role": m.role, "text": m.text.replace("Pip", s.bot_name) if m.role == "pip" else m.text, "has_drawing": m.has_drawing, "face": m.face}
                      for m in current],
         "turns_left": MAX_TURNS - turns,
+    }
+
+
+def quick_results(s: Session) -> dict:
+    """A self-review of the taught record, without claiming a verified score."""
+    return {
+        "practice_mode": "quick", "topic": s.topic, "focus": s.quick_scope.topic if s.quick_scope else s.topic,
+        "bot_name": s.bot_name, "subject": s.subject, "level": s.level,
+        "reflection": s.reflection or "",
+        "ideas": [{"text": b.text, "status": b.status} for b in s.notebook
+                  if b.origin == "taught" and b.status != "replaced"],
     }
 
 

@@ -195,6 +195,7 @@ function renderHistoryResults(results) {
   section.hidden = !results;
   host.replaceChildren();
   if (!results) return;
+  if (results.practice_mode === "quick") { renderQuickReview(host, results); return; }
   host.append(el("p", "", `Before: ${results.before}/${results.total} · After: ${results.after}/${results.total}`));
   if (results.progression) host.append(el("p", "small", `${results.progression.points_gained} points earned in this check · Topic best: ${results.progression.best_score}/${results.progression.total}`));
   for (const question of results.questions || []) {
@@ -302,7 +303,7 @@ function showHeroBrain() {
 }
 function lessonOptions() {
   return { profile_id: profileId, subject: $("subject").value, level: $("level").value,
-    teaching_minutes: Number($("teaching-minutes").value) };
+    teaching_minutes: Number($("teaching-minutes").value), practice_mode: $("practice-mode").value };
 }
 
 // ---------- talking to the server ----------
@@ -434,10 +435,15 @@ async function waitForLesson() {
   }
   $("meet-wait").hidden = true;
   $("meet-ready").hidden = false;
+  const quick = session.practice_mode === "quick";
+  $("meet-score-card").hidden = quick;
+  $("meet-scope-title").textContent = quick ? "Suggested learning objectives" : "What the exam covers";
   $("meet-topic").textContent = lessonFocus();
-  $("meet-notebook-hint").textContent = session.beliefs.length
-    ? `${botName()} remembers ${session.beliefs.length} ${session.beliefs.length === 1 ? "idea" : "ideas"} for this topic. Browse notes to explore them.`
-    : `${botName()} has no saved ideas for this topic yet. Teach the ideas and examples it will use in the knowledge check.`;
+  const remembered = quick ? session.remembered_count : session.beliefs.length;
+  $("meet-notebook-hint").textContent = remembered
+    ? `${botName()} remembers ${remembered} ${remembered === 1 ? "idea" : "ideas"} for this topic. Browse notes to explore them.`
+    : quick ? `${botName()} has no saved ideas for this topic yet. Teach an explanation and an example.`
+      : `${botName()} has no saved ideas for this topic yet. Teach the ideas and examples it will use in the knowledge check.`;
   const outline = () => session.covers.map((c) => el("li", "", c));
   $("meet-covers").replaceChildren(...outline());
   const curriculum = session.curriculum;
@@ -447,10 +453,11 @@ async function waitForLesson() {
     $("curriculum-source").href = curriculum.source;
     $("curriculum-source").hidden = false;
   } else $("curriculum-source").hidden = true;
-  $("meet-format").textContent = session.before.total === 50
+  $("meet-format").textContent = quick ? "After teaching, recall the topic yourself and compare with your saved ideas."
+    : session.before.total === 50
     ? "10 questions worth 5 marks each. Questions can award partial credit. Some apply the idea in a new situation."
     : `This knowledge check is worth ${session.before.total} marks.`;
-  $("meet-score").textContent = `${session.before.score} out of ${session.before.total} marks`;
+  if (!quick) $("meet-score").textContent = `${session.before.score} out of ${session.before.total} marks`;
   show("meet");
 }
 
@@ -522,7 +529,7 @@ function setBusy(on) {
   $("send").disabled = on || done;
   $("send-drawing").disabled = on || done;
   $("ready").disabled = on;
-  $("ready").textContent = expired ? "Start knowledge check" : "Ready for the exam";
+  $("ready").textContent = session?.practice_mode === "quick" ? "Start quick recall" : expired ? "Start knowledge check" : "Ready for the exam";
   for (const id of ["pen", "eraser", "undo", "clear"]) $(id).disabled = on || expired;
   $("work").setAttribute("aria-busy", on);
   $("count").textContent = `${$("text").value.length} / 600`;
@@ -582,6 +589,7 @@ function pick(tool) {
 // ---------- exam and results ----------
 async function sitExam() {
   if (busy) return;
+  if (session.practice_mode === "quick") { await startReflection(); return; }
   if (session.mode === "live" && !session.messages.length &&
       !confirm(`You haven't taught ${botName()} anything yet. Send it into the exam anyway?`)) return;
   busy = true;
@@ -600,6 +608,52 @@ async function sitExam() {
     busy = false;
     if (!$("screen-teach").hidden) setBusy(false);
   }
+}
+function showReflection() {
+  stopClock();
+  $("reflect-prompt").textContent = `What can you remember about ${lessonFocus()}?`;
+  $("reflection-text").value = "";
+  show("reflect");
+}
+async function startReflection() {
+  if (!session.messages.some((message) => message.role === "teacher")) return showError("Teach an idea before starting recall.");
+  busy = true; showError(); setBusy(true);
+  try {
+    acceptSession(await api(`/sessions/${session.id}/quick-check`, {}));
+    showReflection();
+  } catch (e) { failed(e); }
+  finally { busy = false; setBusy(false); }
+}
+function renderQuickReview(host, result) {
+  host.replaceChildren();
+  const yours = section("Your recall", result.reflection || "You skipped the written recall.");
+  const notes = section("Ideas taught to your bot", "Compare your recall with these recorded ideas. Check uncertain or inaccurate ideas against your course materials.");
+  const list = el("ul", "gaps");
+  for (const idea of result.ideas || []) {
+    const item = el("li"); item.append(el("span", "", idea.text));
+    if (idea.status === "doubted") item.append(el("span", "uncertain-tag", "Needs review"));
+    list.append(item);
+  }
+  if (list.childElementCount) notes.append(list);
+  else notes.append(el("p", "small", "No ideas were recorded for this topic."));
+  const next = section("Check your understanding", "Did you explain why it happens and give an example? Revisit any missing ideas, then try again without looking.");
+  host.append(yours, notes, next);
+}
+function showQuickResults(result) {
+  renderQuickReview($("quick-result-body"), result);
+  show("quick-results");
+}
+async function saveReflection(skip = false) {
+  if (busy) return;
+  const text = $("reflection-text").value.trim();
+  if (!skip && !text) return showError("Write what you remember or choose Skip reflection.");
+  busy = true; showError();
+  $("save-reflection").disabled = $("skip-reflection").disabled = true;
+  try {
+    acceptSession(await api(`/sessions/${session.id}/quick-reflection`, { text: skip ? "" : text }));
+    showQuickResults(await api(`/sessions/${session.id}/results`));
+  } catch (e) { failed(e); }
+  finally { busy = false; $("save-reflection").disabled = $("skip-reflection").disabled = false; }
 }
 async function finishExam() {
   if (!(await pollWhile("examining"))) return;
@@ -740,7 +794,11 @@ async function closeLesson() {
 }
 async function restoreSessionView() {
     const id = session.id;
-    if (session.state === "results") showResults(await api(`/sessions/${id}/results`));
+    if (session.state === "results") {
+      const result = await api(`/sessions/${id}/results`);
+      if (session.practice_mode === "quick") showQuickResults(result); else showResults(result);
+    }
+    else if (session.state === "reflecting") showReflection();
     else if (session.state === "examining") {
       const stop = waiting(botName() + " is sitting the exam", ["The answers are being marked."]);
       try { await finishExam(); } finally { stop(); }
@@ -793,6 +851,14 @@ $("clear").addEventListener("click", () => pad.clear());
 $("tab-chat").addEventListener("click", () => tab("chat"));
 $("tab-draw").addEventListener("click", () => tab("draw"));
 $("ready").addEventListener("click", sitExam);
+$("reflection-form").addEventListener("submit", (e) => { e.preventDefault(); saveReflection(); });
+$("skip-reflection").addEventListener("click", () => saveReflection(true));
+$("quick-again").addEventListener("click", leave);
+$("practice-mode").addEventListener("change", () => {
+  $("practice-help").textContent = $("practice-mode").value === "quick"
+    ? "Teach, recall the topic yourself, then compare with your saved ideas. No leaderboard score."
+    : "Your bot takes a 50-mark check. Completed results can contribute to the leaderboard.";
+});
 $("again").addEventListener("click", leave);
 $("close-lesson").addEventListener("click", closeLesson);
 $("history-back").addEventListener("click", leave);

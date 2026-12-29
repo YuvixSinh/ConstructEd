@@ -140,7 +140,8 @@ class Session(BaseModel):
     round_start_messages: int = 0
     created: float = Field(default_factory=time.time)
     mode: Literal["live"] = "live"
-    state: Literal["preparing", "teaching", "examining", "results", "error"] = "preparing"
+    practice_mode: Literal["quick", "exam"] = "exam"
+    state: Literal["preparing", "teaching", "reflecting", "examining", "results", "error"] = "preparing"
     error: str | None = None
     failed_step: Literal["preparing", "examining"] | None = None
     topic: str
@@ -151,6 +152,8 @@ class Session(BaseModel):
     teaching_started_at: float | None = None
     teaching_deadline: float | None = None
     exam: Exam | None = None
+    quick_scope: CurriculumMatch | None = None
+    reflection: str | None = None
     notebook: list[Belief] = Field(default_factory=list)
     messages: list[Message] = Field(default_factory=list)
     before: Sitting | None = None
@@ -219,6 +222,10 @@ class UpdaterOut(BaseModel):
 
 
 class ChatOut(BaseModel):
+    reply: str
+
+
+class TeachingTurnOut(UpdaterOut):
     reply: str
 
 
