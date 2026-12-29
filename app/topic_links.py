@@ -93,6 +93,24 @@ def personal_topics(profile_id: str, subject: Subject, level: Level):
     return {"topics": [dict(row) for row in rows]}
 
 
+@router.get("/api/profiles/{profile_id}/bot/topic-search")
+def search_personal_topics(profile_id: str, q: str = Query(min_length=2, max_length=80)):
+    from . import memory
+
+    term = q.strip().lower().replace("!", "!!").replace("%", "!%").replace("_", "!_")
+    if not term:
+        return {"topics": []}
+    with closing(memory.connect()) as db:
+        rows = db.execute("""SELECT topic, subject, level FROM (
+            SELECT t.topic, t.subject, t.level FROM topics t JOIN bots b ON b.bot_id=t.bot_id
+                WHERE b.profile_id=?
+            UNION SELECT topic, subject, level FROM annotation_topics WHERE profile_id=?
+            UNION SELECT topic, subject, level FROM topic_link_topics WHERE profile_id=?
+        ) AS personal WHERE LOWER(topic) LIKE ? ESCAPE '!'
+        ORDER BY topic, subject, level LIMIT 50""", (profile_id, profile_id, profile_id, "%" + term + "%")).fetchall()
+    return {"topics": [dict(row) for row in rows]}
+
+
 @router.get("/api/profiles/{profile_id}/bot/topic-links")
 def list_links(profile_id: str, topic: str = Query(min_length=3, max_length=80),
                subject: Subject = ..., level: Level = ...):

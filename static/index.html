@@ -39,6 +39,12 @@
     <div class="notes-heading"><h2 id="notes-title">Bot notes</h2><button type="button" class="secondary" id="notes-close">Close</button></div>
     <p class="small">Explore subjects, study levels and your bot's taught ideas.</p>
   </div>
+  <div class="notes-search">
+    <label for="notes-search">Search notes topics</label>
+    <input type="search" id="notes-search" placeholder="Search all subjects" autocomplete="off">
+    <p class="small" id="notes-search-status" role="status"></p>
+  </div>
+  <nav id="notes-search-results" aria-label="Search results" hidden></nav>
   <nav id="notes-tree" aria-label="Subjects and topics"></nav>
 </aside>
 

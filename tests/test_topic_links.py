@@ -37,6 +37,10 @@ def exercise_links():
         custom = "?topic=My%20custom%20topic&subject=maths&level=standard"
         saved = client.post(path + custom, json=body).json()["link"]
         assert client.get(topics).json()["topics"][0]["topic"] == "My custom topic"
+        search = f"/api/profiles/{profile}/bot/topic-search"
+        assert client.get(search + "?q=custom").json()["topics"][0]["topic"] == "My custom topic"
+        assert client.get(search.replace(profile, other) + "?q=custom").json()["topics"] == []
+        assert client.get(search + "?q=%25%25").json()["topics"] == []
         annotation = client.post(f"/api/profiles/{profile}/bot/note-annotations" + custom,
                                  json={"text": "A personal explanation"}).json()["annotation"]
         assert len(client.get(topics).json()["topics"]) == 1

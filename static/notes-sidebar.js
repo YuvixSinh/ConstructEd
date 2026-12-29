@@ -1,3 +1,5 @@
+import { searchNoteTopics } from "./notes-search.js";
+
 const $ = (id) => document.getElementById(id);
 function node(tag, text = "", className = "") {
   const element = document.createElement(tag);
@@ -35,6 +37,54 @@ export function setupNotesSidebar({ api, profileId, subjectName, levelName, open
   const compact = matchMedia("(max-width: 999px)");
   let open = false, signature = null, savedTopics = [], expandedKeys = new Set();
   const catalogueCache = new Map();
+  const search = $("notes-search"), results = $("notes-search-results"), searchStatus = $("notes-search-status");
+  let allCatalogue = null, searchRun = 0, searchTimer = null;
+
+  function loadSearchCatalogue() {
+    if (!allCatalogue) {
+      allCatalogue = Promise.all(["foundation", "standard", "challenge"].map((level) =>
+        api(`/curriculum?${new URLSearchParams({ subject: "other", level })}`, undefined, "GET")
+          .then((data) => data.topics || [])))
+        .then((groups) => groups.flat()).catch((error) => { allCatalogue = null; throw error; });
+    }
+    return allCatalogue;
+  }
+
+  async function runSearch(term, mine) {
+    searchStatus.textContent = "Searching topics…";
+    try {
+      const [catalogue, personal] = await Promise.all([
+        loadSearchCatalogue(),
+        profileId ? api(`/profiles/${encodeURIComponent(profileId)}/bot/topic-search?${new URLSearchParams({ q: term })}`,
+          undefined, "GET").then((data) => data.topics || []) : [],
+      ]);
+      if (mine !== searchRun) return;
+      const matches = searchNoteTopics(catalogue, personal, term, levelName, subjectName);
+      results.replaceChildren();
+      for (const topic of matches.slice(0, 40)) {
+        const button = node("button", "", "notes-topic-link search-result");
+        button.type = "button";
+        button.append(node("span", topic.topic), node("span", `${subjectName(topic.subject)} · ${levelName(topic.level)}`, "note-count"));
+        button.addEventListener("click", () => { setOpen(false); openTopic(topic); });
+        results.append(button);
+      }
+      searchStatus.textContent = matches.length > 40 ? `Showing 40 of ${matches.length} matches. Refine your search.`
+        : matches.length ? `${matches.length} matching topics.` : "No matching topics.";
+    } catch {
+      if (mine === searchRun) searchStatus.textContent = "Search is unavailable. Please try again.";
+    }
+  }
+
+  search.addEventListener("input", () => {
+    const term = search.value.trim(), mine = ++searchRun;
+    clearTimeout(searchTimer);
+    results.replaceChildren();
+    const active = term.length >= 2;
+    tree.hidden = active; results.hidden = !active;
+    searchStatus.textContent = term && !active ? "Enter at least two characters." : "";
+    if (active) searchTimer = setTimeout(() => runSearch(term, mine), 200);
+  });
+
 
   function syncViewport() {
     const modal = open && compact.matches;

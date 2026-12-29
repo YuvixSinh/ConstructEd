@@ -21,6 +21,14 @@
 .notes-heading h2 { margin: 0; }
 .notes-heading button { font-size: .8rem; min-height: 36px; padding: .4em .9em; }
 .notes-header > .small { margin: 7px 0 0; }
+.notes-search { padding: 12px 18px 4px; border-bottom: 1px solid var(--line); }
+.notes-search label { display: block; font-size: .8rem; font-weight: 650; margin-bottom: 5px; }
+.notes-search input { width: 100%; min-width: 0; }
+.notes-search .small { margin: 4px 0; }
+.notes-search .small:empty { display: none; }
+#notes-search-results { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px 36px; }
+.search-result { align-items: flex-start; flex-direction: column; gap: 2px; }
+
 #notes-tree { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 12px 36px; scrollbar-width: thin; }
 .notes-backdrop { display: none; }
 .notes-modal { overflow: hidden; }
