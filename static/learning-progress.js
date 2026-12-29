@@ -1,0 +1,117 @@
+// Read-only progress overview. All actions open existing study flows.
+export function setupLearningProgress({ api, profileId, container, openReview, openTopic, openPractice,
+  subjectName = (x) => x, levelName = (x) => x }) {
+  const host = typeof container === "string" ? document.getElementById(container) : container;
+  if (!host) throw new Error("A progress container is required.");
+  const node = (tag, text, cls) => {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    if (cls) element.className = cls;
+    return element;
+  };
+  const button = (label, action) => {
+    const el = node("button", label, "secondary");
+    el.type = "button";
+    el.addEventListener("click", action);
+    return el;
+  };
+  const date = (stamp) => {
+    const value = new Date(stamp * 1000);
+    const el = node("time", value.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }));
+    el.dateTime = value.toISOString();
+    return el;
+  };
+  const status = node("p", "", "small");
+  status.setAttribute("role", "status");
+  const body = node("div", undefined, "learning-progress-content");
+  const retry = button("Refresh progress", () => refresh());
+  host.replaceChildren(status, body, retry);
+  let run = 0;
+
+  function render(data) {
+    body.replaceChildren();
+    const summary = data.summary;
+    const stats = node("dl", undefined, "learning-progress-summary");
+    for (const [label, value] of [
+      ["Saved topics", summary.saved_topics], ["Reviews due", summary.reviews_due],
+      ["Self-rated reviews completed", summary.reviews_completed],
+      ["Learner practice attempts", summary.practice_attempts],
+      ["Topics practised by you", summary.practiced_topics],
+      ["Bot knowledge checks completed by topic", summary.bot_assessed_topics],
+    ]) {
+      const pair = node("div");
+      pair.append(node("dt", label), node("dd", String(value)));
+      stats.append(pair);
+    }
+    body.append(node("h2", "Progress summary"), stats,
+      node("p", "Practice marks reflect your answers on taught notes, which may contain mistakes. Reviews are self-rated. Bot knowledge-check marks measure the bot’s answers.", "small"));
+    if (data.next_review) {
+      const next = data.next_review;
+      const section = node("section", undefined, "revision-section");
+      section.append(node("h2", "Next review"), node("p", `${next.topic} · ${subjectName(next.subject)} · ${levelName(next.level)}`));
+      const when = node("p", next.due ? "Ready now" : "Scheduled for ", "small");
+      if (!next.due) when.append(date(next.due_at));
+      section.append(when);
+      if (openReview) section.append(button(next.due ? "Start review" : "Review early", () => openReview(next.topic_key)));
+      body.append(section);
+    }
+    const topics = node("section", undefined, "revision-section");
+    topics.append(node("h2", "Topic progress"));
+    const list = node("ul");
+    for (const topic of data.topics) {
+      const row = node("li");
+      row.append(node("strong", topic.topic), node("p", `${subjectName(topic.subject)} · ${levelName(topic.level)}`, "small"));
+      const details = node("ul");
+      if (topic.practice) {
+        const p = topic.practice;
+        details.append(node("li", `Your practice · ${p.latest.score}/${p.latest.total} on latest attempt · ${p.attempts} ${p.attempts === 1 ? "attempt" : "attempts"} across saved versions`));
+      }
+      if (topic.review) {
+        const r = topic.review;
+        details.append(node("li", `Self-rated review · ${r.last_rating || "Not yet rated"}${r.due ? " · Due now" : ""}`));
+      }
+      if (topic.bot_assessment) {
+        const a = topic.bot_assessment;
+        details.append(node("li", `Bot knowledge check · Best ${a.best_score}/${a.total}`));
+      }
+      if (details.childNodes.length) row.append(details);
+      if (openTopic && topic.taught_at != null) row.append(button("Open notes", () => openTopic(topic)));
+      if (openPractice && topic.taught_at != null) row.append(button("Open practice", () => openPractice(topic)));
+      if (openReview && topic.review?.due_at != null) row.append(button("Review topic", () => openReview(topic.topic_key)));
+      list.append(row);
+    }
+    topics.append(data.topics.length ? list : node("p", "No saved topic activity yet. Teach a topic to get started.", "small"));
+    if (data.has_more) topics.append(node("p", "Showing the most recently active topics.", "small"));
+    body.append(topics);
+    const activity = node("section", undefined, "revision-section");
+    activity.append(node("h2", "Recent activity"));
+    const history = node("ol");
+    const labels = { teaching: "Topic notes saved", learner_practice: "Your practice",
+      self_rated_review: "Self-rated review", bot_assessment: "Bot best knowledge check" };
+    for (const event of data.activity) {
+      const row = node("li");
+      const result = event.score != null ? ` · ${event.score}/${event.total}` : event.rating ? ` · ${event.rating}` : "";
+      row.append(node("span", `${labels[event.kind] || "Activity"} · ${event.topic}${result} · `), date(event.at));
+      history.append(row);
+    }
+    activity.append(data.activity.length ? history : node("p", "Activity will appear here as you study.", "small"));
+    body.append(activity);
+  }
+
+  async function refresh() {
+    const mine = ++run;
+    status.textContent = "Loading progress…";
+    retry.disabled = true;
+    try {
+      const data = await api(`/profiles/${encodeURIComponent(profileId)}/learning-progress`, undefined, "GET");
+      if (mine !== run) return;
+      render(data);
+      status.textContent = "Progress updated.";
+    } catch {
+      if (mine === run) status.textContent = "Could not load progress. Refresh to try again.";
+    } finally {
+      if (mine === run) retry.disabled = false;
+    }
+  }
+  return { refresh };
+}

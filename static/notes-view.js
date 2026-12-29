@@ -1,3 +1,4 @@
+import { createTopicPractice } from "./topic-practice.js";
 import { createAnnotationPanel } from "./note-annotations.js";
 import { createNotesExport } from "./notes-export.js";
 import { createPersonalResources } from "./personal-resources.js";
@@ -101,15 +102,16 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
   const annotations = createAnnotationPanel({ api, profileId, selection });
   const download = createNotesExport({ api, profileId, selection });
   const resources = resourceSection(selection);
+  const practice = createTopicPractice({ api, profileId, selection });
   const personalResources = createPersonalResources({ api, profileId, selection });
-  body.replaceChildren(download, loading, resources, personalResources, annotations);
+  body.replaceChildren(download, loading, practice, resources, personalResources, annotations);
   const request = async () => {
     const path = `/profiles/${encodeURIComponent(profileId)}/bot/notes`;
     try {
       const notes = await api(`${path}?${new URLSearchParams(selection)}`, undefined, "GET");
       if (!body.contains(loading)) return;
       if (!notes.notes?.length) {
-        body.replaceChildren(download, element("p", "No taught notes for this topic yet. You can still add personal annotations.", "note-empty"), resources, personalResources, annotations);
+        body.replaceChildren(download, element("p", "No taught notes for this topic yet. You can still add personal annotations.", "note-empty"), practice, resources, personalResources, annotations);
         return;
       }
       const sources = element("details", "", "revision-section source-notes");
@@ -118,7 +120,7 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
       const revision = await api(`${path}/revision?${new URLSearchParams(selection)}`, undefined, "GET");
       if (!body.contains(loading)) return;
       if (revision.status === "empty" || !revision.revision) {
-        body.replaceChildren(download, element("p", "No current notes for this topic yet. Teach your bot to build its notes.", "note-empty"), sources, resources, personalResources, annotations);
+        body.replaceChildren(download, element("p", "No current notes for this topic yet. Teach your bot to build its notes.", "note-empty"), sources, practice, resources, personalResources, annotations);
         return;
       }
       const content = [];
@@ -136,13 +138,13 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
       }
       const diagram = diagramView(revision.revision.diagram);
       if (diagram) content.push(diagram);
-      body.replaceChildren(download, ...content, sources, resources, personalResources, annotations);
+      body.replaceChildren(download, ...content, sources, practice, resources, personalResources, annotations);
     } catch {
       if (!body.contains(loading)) return;
       const retry = element("button", "Try again", "secondary");
       retry.type = "button";
       retry.addEventListener("click", () => renderNotesView({ selection, api, profileId, subjectName, levelName }));
-      body.replaceChildren(download, element("p", "Topic notes could not be prepared. Please try again.", "note-empty"), retry, resources, personalResources, annotations);
+      body.replaceChildren(download, element("p", "Topic notes could not be prepared. Please try again.", "note-empty"), retry, practice, resources, personalResources, annotations);
     }
   };
   request();

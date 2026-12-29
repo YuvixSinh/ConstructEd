@@ -12,6 +12,7 @@ import { setupMaterials } from "./materials.js";
 import { setupStudyPlan } from "./study-plan.js";
 import { setupLearnerCheck } from "./learner-check.js";
 import { setupPilotFeedback } from "./pilot-feedback.js";
+import { setupLearningProgress } from "./learning-progress.js";
 import { prepareGraph, graphSummary } from "./graph-data.js";
 import { renderTopicBests, renderLeaderboard, renderProgress, questionMark, renderRubric } from "./score-display.js";
 
@@ -37,7 +38,7 @@ let savedBrainsRun = 0;
 let historySnapshot = null;
 let profileReady = false, profileName = null, profileGraph = null, profileTopics = [];
 const topicGraphs = new Map(), graphRequests = new Map();
-let notesSidebar = null, reviewUI = null, materialsUI = null, learnerCheck = null, leaderboardRun = 0;
+let notesSidebar = null, reviewUI = null, progressUI = null, materialsUI = null, learnerCheck = null, leaderboardRun = 0;
 let profileFetchRun = 0, profileLoad = null, lastProfileRefresh = "";
 let currentScreen = "welcome", notesActive = false, notesPrevious = "start";
 function browserProfileId() {
@@ -400,6 +401,7 @@ function show(name) {
     if (session) $("active-lesson-topic").textContent = session.focus || session.topic;
     loadSavedBrains(); loadLeaderboard();
   }
+  if (name === "learning-progress") progressUI?.refresh();
 }
 
 function syncNotesRoute() {
@@ -904,6 +906,16 @@ materialsUI = setupMaterials({ api, profileId, show, goHome, showError,
 learnerCheck = setupLearnerCheck({ api, profileId, show });
 reviewUI = setupReview({ api, profileId, show, goHome, openTopic, subjectName, levelName,
   showExcerpts: (item, text) => materialsUI.excerpts($("review-excerpts"), item, text) });
+progressUI = setupLearningProgress({ api, profileId, container: "learning-progress", subjectName, levelName,
+  openTopic,
+  openReview: (key) => reviewUI.openTopic(key, () => show("learning-progress"), "progress"),
+  openPractice: (topic) => {
+    openTopic(topic);
+    const details = document.querySelector(".topic-practice details");
+    if (details) { details.open = true; details.querySelector("summary")?.focus(); }
+  } });
+$("progress-open").addEventListener("click", () => show("learning-progress"));
+$("progress-back").addEventListener("click", goHome);
 setupStudyPlan({ api, profileId, show, goHome, openTopic, subjectName, levelName,
   openReview: (key, onReturn) => reviewUI.openTopic(key, onReturn) });
 setupPilotFeedback({ api, profileId, show, goHome });

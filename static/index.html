@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="/static/study-plan.css">
 <link rel="stylesheet" href="/static/learner-check.css">
 <link rel="stylesheet" href="/static/pilot-feedback.css">
+<link rel="stylesheet" href="/static/learning-progress.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -115,6 +116,11 @@
       <div class="plan-icon" aria-hidden="true">▦</div>
       <div class="plan-banner-copy"><p class="eyebrow">Exam preparation</p><h2 id="plan-banner-title">Revision plan</h2><p class="small">Spread your saved reviews across the days before an exam.</p></div>
       <button type="button" class="secondary" id="plan-open">Open plan</button>
+    </section>
+    <section class="card plan-banner" aria-labelledby="progress-banner-title">
+      <div class="plan-icon" aria-hidden="true">↗</div>
+      <div class="plan-banner-copy"><p class="eyebrow">Study activity</p><h2 id="progress-banner-title">Learning progress</h2><p class="small">See your practice, self-rated reviews and bot knowledge checks.</p></div>
+      <button type="button" class="secondary" id="progress-open">View progress</button>
     </section>
     <div class="landing-grid">
       <div>
@@ -354,6 +360,13 @@
       <button type="button" class="secondary" id="check-retry">Try again</button>
     </section>
     <button type="button" class="secondary" id="check-reload" hidden>Reload check</button>
+  </section>
+  <section class="screen plan-page" id="screen-learning-progress" hidden>
+    <button type="button" class="secondary notes-back" id="progress-back">← Back to home</button>
+    <p class="eyebrow">Study activity</p>
+    <h1 tabindex="-1">Learning progress</h1>
+    <p class="lead">Follow your own practice and recall alongside your bot's knowledge checks.</p>
+    <div id="learning-progress"></div>
   </section>
   <section class="screen plan-page" id="screen-study-plan" hidden>
     <button type="button" class="secondary notes-back" id="plan-back">← Back to home</button>

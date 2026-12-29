@@ -142,3 +142,10 @@ main { container: app / inline-size; }
   .notes-backdrop[hidden] { opacity: 0; pointer-events: none; }
   @starting-style { .notes-backdrop:not([hidden]) { opacity: 0; } }
 }
+
+.topic-practice > details > summary { color: var(--accent-dark); font-weight: 650; cursor: pointer; }
+.topic-practice-content { margin-top: 14px; }
+.topic-practice-consent { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0; }
+.topic-practice-consent input { width: auto; flex: none; margin: 4px 0 0; }
+.topic-practice-form { margin-top: 14px; }
+.topic-practice-results { margin-top: 14px; }

@@ -28,7 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import brains, curriculum, engine, learner_checks, materials, memory, note_annotations, pilot_feedback, review, revision, session_runtime, study_plan, topic_links, turn_persistence, views
+from . import brains, curriculum, engine, learner_checks, learning_progress, materials, memory, note_annotations, pilot_feedback, review, revision, session_runtime, study_plan, topic_links, topic_practice, turn_persistence, views
 from .llm import LLM, LLMError, Spend
 from .models import CurriculumMatch, Level, Session, Subject, TeachingMinutes
 from .spend_storage import PostgresLedger
@@ -68,6 +68,8 @@ app.include_router(learner_checks.router)
 app.include_router(pilot_feedback.router)
 app.include_router(note_annotations.router)
 app.include_router(topic_links.router)
+app.include_router(topic_practice.router)
+app.include_router(learning_progress.router)
 llm = LLM(Spend("live", float(os.getenv("LIVE_BUDGET_USD", "2.50")),
                 os.getenv("SPEND_PATH", str(ROOT / ".spend.json"))))
 sessions: dict[str, tuple[Session, threading.Lock]] = {}

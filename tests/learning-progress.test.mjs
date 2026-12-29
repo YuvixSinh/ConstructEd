@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { setupLearningProgress } from "../static/learning-progress.js";
+
+class Element {
+  constructor(tag) { this.tag = tag; this.childNodes = []; this.listeners = {}; this.attributes = {}; this.textContent = ""; }
+  append(...nodes) { this.childNodes.push(...nodes); }
+  replaceChildren(...nodes) { this.childNodes = nodes; }
+  setAttribute(key, value) { this.attributes[key] = value; }
+  addEventListener(key, fn) { this.listeners[key] = fn; }
+  click() { return this.listeners.click?.(); }
+}
+const walk = (el) => [el, ...el.childNodes.flatMap(walk)];
+const payload = {
+  summary: { saved_topics: 1, reviews_due: 1, reviews_completed: 2, practice_attempts: 3,
+    practiced_topics: 1, bot_assessed_topics: 1, bot_points: 30 },
+  next_review: { topic_key: "maths:standard:fractions", topic: "Fractions", subject: "maths", level: "standard", due: true, due_at: 1 },
+  topics: [{ topic_key: "maths:standard:fractions", topic: "Fractions", subject: "maths", level: "standard", taught_at: 1,
+    practice: { attempts: 3, latest: { score: 4, total: 5 } }, review: { last_rating: "hard", due: true, due_at: 1 },
+    bot_assessment: { best_score: 30, total: 50 } }],
+  activity: [{ kind: "learner_practice", topic: "Fractions", score: 4, total: 5, at: 1 }], has_more: false,
+};
+
+test("progress labels result types and opens existing study actions", async (t) => {
+  const original = globalThis.document;
+  globalThis.document = { createElement: (tag) => new Element(tag) };
+  t.after(() => { globalThis.document = original; });
+  const host = new Element("div"), calls = [];
+  const ui = setupLearningProgress({ container: host, profileId: "profile", api: async (path) => {
+    assert.equal(path, "/profiles/profile/learning-progress"); return payload;
+  }, openReview: (key) => calls.push(["review", key]), openTopic: (topic) => calls.push(["notes", topic]),
+  openPractice: (topic) => calls.push(["practice", topic]) });
+  await ui.refresh();
+  const nodes = walk(host), text = nodes.map((n) => n.textContent).join(" ");
+  assert.match(text, /Your practice · 4\/5/);
+  assert.match(text, /Self-rated review · hard/);
+  assert.match(text, /Bot knowledge check · Best 30\/50/);
+  assert.ok(nodes.some((n) => n.attributes.role === "status"));
+  for (const label of ["Start review", "Open notes", "Open practice"]) nodes.find((n) => n.textContent === label).click();
+  assert.deepEqual(calls.map(([kind]) => kind), ["review", "notes", "practice"]);
+  assert.equal(calls[0][1], payload.next_review.topic_key);
+});
+
+test("progress reports failed reads and permits a retry", async (t) => {
+  const original = globalThis.document;
+  globalThis.document = { createElement: (tag) => new Element(tag) };
+  t.after(() => { globalThis.document = original; });
+  const host = new Element("div");
+  let fail = true;
+  const ui = setupLearningProgress({ container: host, profileId: "profile", api: async () => {
+    if (fail) throw Error("offline"); return payload;
+  } });
+  await ui.refresh();
+  assert.match(walk(host).map((n) => n.textContent).join(" "), /Could not load progress/);
+  fail = false;
+  await walk(host).find((n) => n.textContent === "Refresh progress").click();
+  assert.match(walk(host).map((n) => n.textContent).join(" "), /Progress updated/);
+});

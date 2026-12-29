@@ -19,6 +19,8 @@ The root start and stop files run `tools/local_app.py`. The launcher prepares th
 | `app/memory_api.py` | Expose bot identity, topic history and graph endpoints |
 | `app/revision.py` | Maintain incremental topic notes and optionally generate polished summaries |
 | `app/review.py` | Schedule self-rated topic reviews and produce local recall prompts |
+| `app/topic_practice.py` | Cache optional learner questions for a bounded snapshot of active taught ideas and store attempts |
+| `app/learning_progress.py` | Read bounded topic activity and aggregate learner, review and bot results separately |
 | `app/materials.py` | Store and index topic-scoped references for local excerpts |
 | `app/storage.py` | Initialize SQLite stores and compress lesson snapshots |
 | `app/llm.py` | Gemini requests, structured responses and estimated spending |
@@ -61,6 +63,8 @@ The revision planner places saved reviews before the learner's exam date within 
 Optional learner checks are generated from a selected saved reference after explicit consent. The app stores the source version and five questions locally. It checks that each quoted excerpt occurs in the source and scores selected answers deterministically. A quote match does not establish that a generated question or answer is factually correct. These checks do not use the bot's taught notebook or award leaderboard points. Deleting the reference also deletes its cached checks.
 
 Each completed practice attempt stores the selected options and score for its reference version. A repeated submission with the same attempt identifier is counted once. Repeating the same questions can improve scores through familiarity, so these scores do not establish independent learning gains. Deleting the reference also deletes its attempts.
+
+Topic practice uses up to 40 active taught ideas and 12,000 characters. It requires explicit consent to send those ideas to the model. Questions are cached by a fingerprint of the selected ideas and versioned when those ideas change. Scoring uses the saved questions and an idempotent attempt identifier. Taught notes may contain errors. The progress overview uses indexed aggregate queries and bounded recent lists, with separate labels for learner practice, self-rated reviews and bot assessments.
 
 Teaching queues a local note update in the same transaction as the topic save. A background worker coalesces pending updates per topic and retries after a restart. Reading notes processes any pending update for that topic before returning. No model request is required for these updates.
 

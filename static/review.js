@@ -2,7 +2,7 @@
 export function setupReview({ api, profileId, show, goHome, openTopic, subjectName, levelName, showExcerpts }) {
   const $ = (id) => document.getElementById(id);
   const base = `/profiles/${encodeURIComponent(profileId)}/bot/reviews`;
-  let current = null, queue = null, request = 0, loadRequest = 0, saving = false, returnToPlan = null, plannedKey = null;
+  let current = null, queue = null, request = 0, loadRequest = 0, saving = false, returnToPlan = null, plannedKey = null, returnLabel = "plan";
   const date = (stamp) => new Date(stamp * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   function element(tag, text, cls = "") {
     const node = document.createElement(tag); node.textContent = text; if (cls) node.className = cls; return node;
@@ -61,8 +61,8 @@ export function setupReview({ api, profileId, show, goHome, openTopic, subjectNa
   }
   async function open() { returnToPlan = plannedKey = null; updateBack(); show("review"); await load(!queue?.due_count); }
   function updateBack() {
-    $("review-back").textContent = returnToPlan ? "← Back to plan" : "← Back to home";
-    $("review-home").textContent = returnToPlan ? "Back to plan" : "Back to home";
+    $("review-back").textContent = returnToPlan ? `← Back to ${returnLabel}` : "← Back to home";
+    $("review-home").textContent = returnToPlan ? `Back to ${returnLabel}` : "Back to home";
   }
   function back() {
     const callback = returnToPlan; returnToPlan = plannedKey = null; updateBack();
@@ -102,7 +102,7 @@ export function setupReview({ api, profileId, show, goHome, openTopic, subjectNa
         current = null; $("review-card").hidden = true; $("review-empty").hidden = false;
         $("review-empty-title").textContent = "Review saved";
         $("review-empty-detail").textContent = `Next review ${date(result.next_due_at)}.`;
-        $("review-early").hidden = true; $("review-message").textContent = "Your plan will update when you return.";
+        $("review-early").hidden = true; $("review-message").textContent = `Your ${returnLabel} will update when you return.`;
         await refresh(); return;
       }
       await load(); await refresh();
@@ -111,8 +111,8 @@ export function setupReview({ api, profileId, show, goHome, openTopic, subjectNa
       $("review-message").textContent = error.status === 409 ? "This review changed. Refresh the queue." : "Review could not be saved. Try again.";
     } finally { saving = false; buttons.forEach((b) => { b.disabled = false; }); }
   });
-  async function openTopic(topicKey, onReturn) {
-    returnToPlan = onReturn; plannedKey = topicKey; updateBack(); show("review"); await load(true, topicKey);
+  async function openTopic(topicKey, onReturn, label = "plan") {
+    returnLabel = label; returnToPlan = onReturn; plannedKey = topicKey; updateBack(); show("review"); await load(true, topicKey);
   }
   return { refresh, openTopic };
 }
