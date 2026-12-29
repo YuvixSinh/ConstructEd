@@ -33,7 +33,7 @@ test("progress labels result types and opens existing study actions", async (t) 
   openPractice: (topic) => calls.push(["practice", topic]) });
   await ui.refresh();
   const nodes = walk(host), text = nodes.map((n) => n.textContent).join(" ");
-  assert.match(text, /Your practice · 4\/5/);
+  assert.match(text, /Taught-note practice · 4\/5/);
   assert.match(text, /Worked practice · 3\/4/);
   assert.match(text, /Self-rated review · hard/);
   assert.match(text, /Bot knowledge check · Best 30\/50/);

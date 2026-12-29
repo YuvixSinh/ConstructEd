@@ -1,10 +1,12 @@
 """Run an isolated browser smoke test. Requires Playwright and an installed browser."""
 import argparse
 import json
+import os
 import socket
 import sys
 import threading
 import time
+import traceback
 from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -581,4 +583,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:
+        if os.getenv("GITHUB_ACTIONS") == "true":
+            detail = traceback.format_exc()[-3500:].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+            print(f"::error title=Study UI smoke::{detail}", flush=True)
+        raise

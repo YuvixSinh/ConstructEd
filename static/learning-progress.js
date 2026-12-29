@@ -100,7 +100,7 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
       const details = node("ul");
       if (topic.practice) {
         const p = topic.practice;
-        details.append(node("li", `Your practice · ${p.latest.score}/${p.latest.total} on latest attempt · ${p.attempts} ${p.attempts === 1 ? "attempt" : "attempts"} across saved versions`));
+        details.append(node("li", `Taught-note practice · ${p.latest.score}/${p.latest.total} on latest attempt · ${p.attempts} ${p.attempts === 1 ? "attempt" : "attempts"} across saved versions`));
       }
       if (topic.worked_practice) {
         const p = topic.worked_practice;

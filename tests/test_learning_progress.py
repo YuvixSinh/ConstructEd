@@ -115,3 +115,18 @@ def test_worked_practice_appears_without_a_taught_notebook():
 
 def test_worked_practice_appears_without_a_taught_notebook_postgres(postgres):
     check_worked_practice_without_notebook()
+
+
+def test_older_worked_practice_is_included_for_a_recently_taught_topic():
+    profile = str(uuid4())
+    bot = memory.ensure_bot(profile)["bot_id"]
+    memory._store(bot, "Differentiation", "maths", "challenge",
+                  [Belief(id="older", text="A derivative gives a gradient.", origin="taught")], [])
+    topics = authored_practice.bank()["topics"]
+    with closing(memory.connect()) as db, db:
+        for index, topic in enumerate(topics):
+            db.execute("INSERT INTO authored_practice_attempts VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                       (profile, str(uuid4()), topic["id"], "{}", "{}", 2, 4, index + 1))
+    data = learning_progress.overview(profile, limit=1)
+    assert data["topics"][0]["topic"] == "Differentiation"
+    assert data["topics"][0]["worked_practice"]["latest"]["score"] == 2
