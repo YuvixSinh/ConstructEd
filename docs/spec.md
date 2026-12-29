@@ -15,6 +15,7 @@ Students learn by teaching their persistent bot with their own explanations and 
 - Match recognised topics against the KS3, GCSE and A-level curriculum catalogue. Show the selected scope before teaching.
 - Allow unlisted topics to be scoped by the model. Broad topics are narrowed to a coherent lesson.
 - Generate a fresh 50-mark knowledge check with Gemini for the chosen topic and level. Show the scope because a single check samples only part of a topic.
+- Offer quick recall as the default. Start teaching without generating an exam, then let the learner write a recall response and compare it with recorded ideas. Quick recall does not award leaderboard points.
 - Generate a new check for each new lesson. Keep that check for the lesson's before and after results and for retries within the same lesson.
 - Retry temporary Gemini HTTP 500, 502, 503 and 504 responses up to three attempts with short delays. Show a clear temporary-unavailability message if retries fail. Keep rate-limit and other errors distinct.
 - Show only real completed knowledge-check results on the leaderboard. Sum each topic's best 50-mark result into one entry per browser profile. Repeating a check without improving the best score does not add points.
@@ -25,7 +26,7 @@ Students learn by teaching their persistent bot with their own explanations and 
 - Store ideas with their source messages and revision history. Maintain weighted connections between related ideas across topics.
 - Show the full stored graph as an interactive 3D brain with a text alternative.
 - Offer a collapsible subject, level and topic browser. Selecting a topic with taught ideas opens a dedicated revision page. For topics without ideas, show “No teaching ideas yet.”
-- Generate compact revision notes from the bot's taught ideas using the configured Gemini API. Include clear text and simple diagrams where they help explain the material. Do not invent untaught facts.
+- Update revision notes locally when taught ideas change. Preserve unaffected points and remove stale references. Opening notes makes no model request. An optional endpoint can generate a polished summary and diagram from the taught ideas.
 - Provide a back control on the revision page and make the top logo return to the home page. Preserve the existing colour palette, keyboard access and responsive layout.
 - Use the selected topic notebook in subsequent knowledge checks. Retrieve related graph context to inform teaching conversations.
 - Start the countdown when teaching begins. At zero, stop accepting teaching input and offer the knowledge check.

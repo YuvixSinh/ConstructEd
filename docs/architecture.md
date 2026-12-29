@@ -17,7 +17,7 @@ The root start and stop files run `tools/local_app.py`. The launcher prepares th
 | `app/memory.py` | Maintain one bot per local profile, restore topic memory and import earlier lessons |
 | `app/memory_graph.py` | Build weighted links and retrieve related ideas |
 | `app/memory_api.py` | Expose bot identity, topic history and graph endpoints |
-| `app/revision.py` | Generate, validate and cache topic revision notes and diagrams |
+| `app/revision.py` | Maintain incremental topic notes and optionally generate polished summaries |
 | `app/llm.py` | Gemini requests, structured responses and estimated spending |
 | `app/views.py` | Browser-facing session and result representations |
 | `static/` | Landing page, teaching interface, history and brain visualisation |
@@ -25,9 +25,11 @@ The root start and stop files run `tools/local_app.py`. The launcher prepares th
 
 ## Data flow
 
-A browser creates a learner profile identifier and sends it with a new lesson. The server resolves the profile's stable bot identity, checks the curriculum catalogue and prepares an exam. A new topic starts with an empty notebook. A matching topic, subject and level restores the bot's earlier notebook and evidence. Each lesson has its own chat view, deadline and saved snapshot.
+A browser creates a learner profile identifier and sends it with a new lesson. The server resolves the profile's stable bot identity and checks the curriculum catalogue. Quick recall starts without generating an exam. Full checks prepare an exam. A new topic starts with an empty notebook. A matching topic, subject and level restores the bot's earlier notebook and evidence. Each lesson has its own chat view, deadline and saved snapshot.
 
 Teaching updates the notebook and saves topic memory. The server enforces the selected deadline. Related ideas from the same bot can be retrieved as context for the updater and chat. The browser's subject and topic sidebar shows notes from the actual stored notebook. Closing a lesson leaves its read-only history available.
+
+Quick recall combines the notebook update and reply in one model request. If a proposed change is rejected, the app uses a neutral follow-up question. Full checks use separate updater and chat requests. Teaching prompts select up to 24 relevant or recent beliefs for larger notebooks. Full exam marking still uses the complete notebook.
 
 ## Assessments and points
 
@@ -45,7 +47,9 @@ The animated brain visualises this associative graph. Its connections and activa
 
 ## Revision notes
 
-The topic browser opens a dedicated, addressable revision view. A profile-scoped endpoint reads the topic's taught ideas and drawing descriptions, then asks Gemini for compact sections and optional labelled connections. Empty topics do not call Gemini. The server validates source references and marks uncertain ideas for review. It caches successful summaries by a fingerprint of the current ideas and drawing context, so changed teaching produces a new summary. Provider errors are not cached.
+The topic browser opens a dedicated, addressable revision view. Notes update locally when teaching is saved. Unchanged points are retained, changed points are replaced, and stale diagram references are removed. New points use the taught text and mark doubted ideas for review. The browser reads these notes without a model request. An optional POST endpoint can generate a polished, source-validated summary and diagram, cached by a fingerprint of the taught ideas.
+
+Quick recall saves the learner's own written explanation for comparison with recorded ideas. It does not assign marks or publish leaderboard points. Full checks retain the scored bot exam.
 
 ## Identity and history
 
@@ -55,4 +59,4 @@ Renaming changes the bot's display name while retaining its identity and memory.
 
 ## Storage
 
-The SQLite databases under `.local/` hold curriculum references, bot identities, topic memory, graph links and lesson history. The curriculum is rebuilt when its seed changes. Learner history and leaderboard results come from actual sessions. The app has no cross-device sign-in or shared account recovery.
+The SQLite databases under `.local/` hold curriculum references, bot identities, topic memory, graph links and lesson history. Topic memory stores drawing descriptions without duplicating image data. Lesson snapshots retain the original drawings. The curriculum is rebuilt when its seed changes. Learner history and leaderboard results come from actual sessions. The app has no cross-device sign-in or shared account recovery.
