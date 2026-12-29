@@ -76,13 +76,15 @@ def results(s: Session) -> dict:
     now = {b.id: b for b in s.notebook}
     old = {b.id: b for b in s.before.notebook}
     before = {m.question_id: m for m in s.before.marks}
+    initial_questions = {q.id: q for q in (s.initial_exam or s.exam).questions}
     questions = []
     for q, m in zip(s.exam.questions, s.after.marks):
         first = before[q.id]
         questions.append({
             "text": q.text, "is_transfer": q.is_transfer, "correct_answer": q.correct_answer,
             "max_score": q.max_score, "mark_points": q.mark_points,
-            "before": {"answer": first.answer, "score": first.score, "max_score": first.max_score,
+            "before": {**({"text": initial_questions[q.id].text} if s.initial_exam else {}),
+                       "answer": first.answer, "score": first.score, "max_score": first.max_score,
                        "earned_points": first.earned_points,
                        "beliefs": [old[i].text for i in first.cited_belief_ids]},
             "after": {"answer": m.answer, "score": m.score, "max_score": m.max_score,
@@ -107,6 +109,7 @@ def results(s: Session) -> dict:
         "mode": s.mode, "topic": s.topic, "bot_id": s.bot_id, "bot_name": s.bot_name, "level": s.level, "subject": s.subject,
         "focus": s.exam.focus or s.exam.topic, "curriculum": s.exam.curriculum.model_dump() if s.exam.curriculum else None,
         "total": s.after.total, "before": s.before.score, "after": s.after.score,
+        "distinct_exams": bool(s.initial_exam),
         "progression": s.progression.model_dump() if s.progression else None,
         "questions": questions, "lessons": lessons,
         "misconception": None,

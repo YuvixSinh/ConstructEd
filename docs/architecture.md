@@ -41,6 +41,8 @@ Quick recall combines the notebook update and reply in one model request. If a p
 
 Gemini generates ten questions for the selected topic and level, each with five distinct one-mark criteria. An independent solve and comparison pass checks the questions before publication. The marker returns earned criteria, which the application validates before awarding marks. Incomplete tests are not published as 50-mark assessments.
 
+Each new full-check lesson requests a fresh exam from the model. When teaching ends, the final sitting generates and checks another paper on the same scope. Recent question text is supplied to guide variation, and an indexed history rejects exact question repeats for the same profile, topic and level, including after rewriting. The check normalises case, spacing, Unicode and trailing punctuation. It cannot detect every semantic paraphrase. The two papers can differ in difficulty, so score changes are approximate. Retrying an interrupted sitting can reuse its already prepared paper.
+
 The best verified result for each canonical subject, topic and level contributes to a profile's total points. Repeating a test without improving that best does not add points. Leaderboards can filter by level. Older five-mark results remain in history and do not contribute to the new points system.
 
 ## Topic memory and visualisation
@@ -68,6 +70,8 @@ Each completed practice attempt stores the selected options and score for its re
 Topic practice uses up to 40 active taught ideas and 12,000 characters. It requires explicit consent to send those ideas to the model. Questions are cached by a fingerprint of the selected ideas and versioned when those ideas change. Scoring uses the saved questions and an idempotent attempt identifier. Taught notes may contain errors. The progress overview uses indexed aggregate queries and bounded recent lists, with separate labels for learner practice, self-rated reviews and bot assessments.
 
 Teaching queues a local note update in the same transaction as the topic save. A background worker coalesces pending updates per topic and retries after a restart. Reading notes processes any pending update for that topic before returning. No model request is required for these updates.
+
+Optional curriculum study guides use only the catalogue topic, level and objectives. A shared cache reuses each guide across profiles. A short lease coalesces concurrent generation and expires after a worker interruption. Generated guides remain separate from taught notes and can be included in Markdown downloads. Their factual accuracy requires review.
 
 Teaching prompts select a bounded working set of current changes, recent corrections and relevant older ideas. Long beliefs can be sent as marked excerpts and cannot be replaced using an excerpt alone. Full exam marking retains the complete notebook. The selection uses lexical matching, so relevant older ideas can still be omitted.
 

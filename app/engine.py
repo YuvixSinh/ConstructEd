@@ -5,9 +5,10 @@ import json
 import math
 import re
 from collections import Counter
+from uuid import uuid4
 
 from . import curriculum, guards, prompts
-from .exam_history import signature as exam_signature
+from .exam_history import question_hash, signature as exam_signature
 from .llm import LLMError
 from .models import (Belief, ChatOut, CompareOut, Exam, ExaminerOut, Level, Mark, MarkerOut, Message, Question, RewriteOut,
                      Session, Sitting, SolverOut, Subject, TakerOut, TeachingTurnOut, UpdaterOut)
@@ -188,23 +189,37 @@ def check_exam(llm, exam: Exam) -> list[dict]:
 
 
 def write_exam(llm, topic: str, level: Level = "standard", subject: Subject = "other",
-               previous: dict | None = None) -> tuple[Exam, list[Belief]]:
-    entry = curriculum.lookup(topic, subject, level)
+               previous: dict | None = None, *, scope: Exam | None = None) -> tuple[Exam, list[Belief]]:
+    entry = (scope.curriculum.model_dump() if scope.curriculum else None) if scope else curriculum.lookup(topic, subject, level)
     if entry:
         subject = entry["subject"]
     parts = [block("topic", topic), block("subject", subject),
              block("level", {"id": level, "guidance": LEVEL_GUIDANCE[level]})]
     if entry:
         parts.append(block("curriculum", entry))
+    if scope:
+        parts.append(block("fixed_scope", {"focus": scope.focus, "covers": scope.covers,
+                                            "assumed_skills": scope.assumed_skills}))
     previous = previous or {"signatures": set(), "questions": []}
+    previous_hashes = set(previous.get("question_hashes", ()))
+    previous_hashes.update(question_hash(q) for q in previous["questions"])
+    def repeats(questions):
+        return (exam_signature([q.text for q in questions]) in previous["signatures"]
+                or any(question_hash(q.text) in previous_hashes for q in questions))
+
     if previous["questions"]:
         parts.append(block("previous_questions", previous["questions"]))
+    parts.append(block("generation_id", uuid4().hex))
     for attempt in range(3):
         context = "\n".join(parts + [block("generation_attempt", attempt + 1)])
-        out = llm.call("examiner", prompts.EXAMINER, context, ExaminerOut)
+        instructions = prompts.EXAMINER
+        if scope:
+            instructions += ("\nThis is the final assessment. Keep the supplied fixed scope, coverage headings and "
+                             "assumed skills unchanged. Write new questions using different examples and scenarios.")
+        out = llm.call("examiner", instructions, context, ExaminerOut)
         if not out.suitable or not valid_questions(out.questions):
             break
-        if exam_signature([q.text for q in out.questions]) not in previous["signatures"]:
+        if not repeats(out.questions):
             break
     else:
         raise LLMError("The AI repeated a previous test. Please try preparing a fresh one.")
@@ -212,8 +227,10 @@ def write_exam(llm, topic: str, level: Level = "standard", subject: Subject = "o
         raise LLMError(out.reason or "I can't write a fair exam on that. Try a more specific topic.")
     if not valid_questions(out.questions):
         raise LLMError("The AI couldn't prepare a complete 50-mark test. Please try again.")
-    focus = entry["focus"] if entry else (out.focus.strip() or topic)
-    exam = Exam(topic=topic, focus=focus, curriculum=entry, covers=out.covers[:4], assumed_skills=out.assumed_skills,
+    focus = scope.focus if scope else entry["focus"] if entry else (out.focus.strip() or topic)
+    exam = Exam(topic=topic, focus=focus, curriculum=entry,
+                covers=scope.covers[:] if scope else out.covers[:4],
+                assumed_skills=scope.assumed_skills[:] if scope else out.assumed_skills,
                 questions=[Question(id=f"q{i}", **q.model_dump()) for i, q in enumerate(out.questions, 1)])
     disputed = check_exam(llm, exam)
     for _ in range(2):
@@ -234,7 +251,7 @@ def write_exam(llm, topic: str, level: Level = "standard", subject: Subject = "o
     exam.questions = [q for q in exam.questions if q.id not in still_bad]
     if not valid_questions(exam.questions):
         raise LLMError("The AI couldn't verify a complete 50-mark test. Please try again.")
-    if exam_signature([q.text for q in exam.questions]) in previous["signatures"]:
+    if repeats(exam.questions):
         raise LLMError("The AI repeated a previous test. Please try preparing a fresh one.")
     return exam, []
 
@@ -353,5 +370,21 @@ def teach(llm, s: Session, text: str, image: str | None = None, recalled: list[d
 
 
 def finish(llm, s: Session) -> None:
+    if s.exam is None:
+        raise LLMError("The initial test is unavailable. Please start a new lesson.")
+    if s.initial_exam is None:
+        from . import brains
+
+        previous = brains.previous_exams(s.profile_id, s.topic, s.subject, s.level)
+        baseline = [q.text for q in s.exam.questions]
+        previous["signatures"].add(exam_signature(baseline))
+        previous["question_hashes"].update(question_hash(q) for q in baseline)
+        previous["questions"] = list(dict.fromkeys(baseline + previous["questions"]))[:30]
+        final, _ = write_exam(llm, s.exam.topic, s.level, s.subject, previous, scope=s.exam)
+        s.initial_exam, s.exam = s.exam, final
+        # Persist the new paper before taking it. A failed marking request or
+        # worker restart resumes this paper without another generation call.
+        if s.state == "examining":
+            brains.save(s)
     s.after = sit_exam(llm, s.exam, s.notebook, final=True, bot_name=s.bot_name)
     s.state = "results"

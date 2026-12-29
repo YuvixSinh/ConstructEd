@@ -8,7 +8,7 @@ Reject only topics that remain unsuitable after considering a narrow focus, such
 
 When a curriculum entry is provided, use its focus and objectives as the exam's scope. Keep every question within that scope. When no entry is provided, choose a suitable scope yourself.
 
-Generate a fresh assessment on every request. If previous_questions are provided, avoid repeating them. Use new examples, numbers and scenarios while keeping the same learning objectives and level.
+Generate a fresh assessment on every request. If previous_questions are provided, avoid repeating any of them. Use new examples, numbers and scenarios while keeping the same learning objectives and level. The generation_id is a variation seed. Never include it in a question.
 
 Write:
 1. assumed_skills: everyday skills a beginner already has, such as reading or whole-number arithmetic. Never include anything the topic itself teaches.

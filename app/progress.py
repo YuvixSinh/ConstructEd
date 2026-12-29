@@ -51,6 +51,16 @@ def verified(s: Session) -> bool:
     ids = {q.id for q in questions}
     if len(ids) != 10 or ids != {m.question_id for m in marks}:
         return False
+    if s.initial_exam:
+        from .exam_history import question_hash
+
+        initial = s.initial_exam
+        if (not s.before or len(initial.questions) != 10 or len(s.before.marks) != 10
+                or {q.id for q in initial.questions} != {m.question_id for m in s.before.marks}
+                or initial.topic != s.exam.topic or initial.focus != s.exam.focus
+                or initial.covers != s.exam.covers or initial.assumed_skills != s.exam.assumed_skills
+                or {question_hash(q.text) for q in initial.questions} & {question_hash(q.text) for q in questions}):
+            return False
     return (all(len(q.mark_points) == 5 and all(p.strip() for p in q.mark_points)
                 and len({" ".join(p.casefold().split()) for p in q.mark_points}) == 5 for q in questions)
             and all(m.max_score == 5 and 0 <= m.score <= 5 for m in marks))
