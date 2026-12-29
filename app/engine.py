@@ -323,8 +323,12 @@ def teach(llm, s: Session, text: str, image: str | None = None, recalled: list[d
     ]), TeachingTurnOut, image=None if confirmed_description else image)
 
     if image and out.drawing_needs_confirmation and not confirmed_description:
+        focus = out.drawing_focus
+        if not (focus and len(focus) == 4 and 0 <= focus[0] < focus[2] <= 1 and 0 <= focus[1] < focus[3] <= 1
+                and (focus[2] - focus[0]) * (focus[3] - focus[1]) >= 0.01):
+            focus = None
         s.pending_drawing = PendingDrawing(text=text, image=image,
-            description=(out.drawing_description or "Please describe the unclear labels or relationships.")[:600])
+            description=(out.drawing_description or "Please describe the unclear labels or relationships.")[:600], focus=focus)
         return None
 
     draft = s.model_copy(deep=True)  # commit only if Pip's reply also succeeds

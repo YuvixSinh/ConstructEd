@@ -480,6 +480,7 @@ def main():
             page.mouse.up()
             page.locator("#send-drawing").click()
             confirmation = page.locator("#drawing-confirmation")
+            confirmation.get_by_alt_text("Area of the drawing to review").wait_for()
             confirmation.get_by_role("heading", name="Confirm your drawing").wait_for()
             confirmation.get_by_role("button", name="Cancel drawing").click()
             confirmation.wait_for(state="hidden")

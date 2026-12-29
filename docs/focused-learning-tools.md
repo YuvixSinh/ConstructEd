@@ -42,7 +42,9 @@ uses the AI service and does not change the bot's notebook.
 
 When the model flags a meaning-changing detail in a drawing as unclear, the
 drawing is held for confirmation. The learner can edit the interpretation or
-cancel and revise the drawing. No proposed belief changes are applied before
+cancel and revise the drawing. When the model supplies a usable location, the
+panel shows a cropped area with an option to view the full drawing. The full
+image is shown when the location is unavailable. No proposed belief changes are applied before
 confirmation. Confirmation uses a second model request with the learner's
 description. The model can miss ambiguities, so drawings should still be
 reviewed against the saved notes.

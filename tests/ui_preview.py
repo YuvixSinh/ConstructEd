@@ -28,7 +28,7 @@ class PreviewModel:
     def call(self, role, instructions, content, schema, image=None):
         if role == "teaching_turn" and image:
             return TeachingTurnOut(reply="Could you explain the label?", drawing_description="The label may be 3 or 8.",
-                                   drawing_needs_confirmation=True, changes=[])
+                                   drawing_needs_confirmation=True, drawing_focus=[0.25, 0.25, 0.75, 0.75], changes=[])
         confirmed = re.search(r"<confirmed_drawing_description>\n(.*?)\n</confirmed_drawing_description>", content, re.S)
         if role == "teaching_turn" and confirmed:
             text = confirmed.group(1)

@@ -136,6 +136,7 @@ class PendingDrawing(BaseModel):
     text: str = ""
     image: str
     description: str
+    focus: list[float] | None = None
 
 
 class Session(BaseModel):
@@ -236,6 +237,7 @@ class ChatOut(BaseModel):
 class TeachingTurnOut(UpdaterOut):
     reply: str
     drawing_needs_confirmation: bool
+    drawing_focus: list[float] | None = None
 
 
 class TakenAnswer(BaseModel):

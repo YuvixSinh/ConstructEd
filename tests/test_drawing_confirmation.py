@@ -1,9 +1,10 @@
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 
-from app import brains, main
-from app.models import TeachingTurnOut
+from app import brains, engine, main
+from app.models import Session, TeachingTurnOut
 from tests.test_api import start
 from tests.test_engine import FakeLLM, change
 
@@ -22,7 +23,7 @@ def setup_client(monkeypatch):
         calls.append((content, image))
         if image:
             return TeachingTurnOut(drawing_description="The label might be 3 or 8.",
-                                   drawing_needs_confirmation=True, reply="I can see it.",
+                                   drawing_needs_confirmation=True, drawing_focus=[0.2, 0.2, 0.8, 0.8], reply="I can see it.",
                                    changes=[change("add", text="Unconfirmed idea", quote="3")])
         return TeachingTurnOut(drawing_description=None, reply="Why is it 8?", drawing_needs_confirmation=False,
                                changes=[change("add", text="The label is 8", quote="The label is 8")])
@@ -40,6 +41,7 @@ def test_unclear_drawing_is_not_saved_as_a_belief_until_confirmed(monkeypatch):
     url = f"/api/sessions/{sid}/messages"
     pending = client.post(url, json={"drawing_png": PNG, "turn_id": str(uuid4())}).json()
     assert pending["pending_drawing"]["image"] == PNG
+    assert pending["pending_drawing"]["focus"] == [0.2, 0.2, 0.8, 0.8]
     assert pending["messages"] == [] and pending["remembered_count"] == 0
     assert client.post(url, json={"text": "another message"}).status_code == 409
     assert client.post(url, json={"drawing_action": "confirm", "drawing_description": " "}).status_code == 400
@@ -63,3 +65,16 @@ def test_cancel_drawing_preserves_notebook_and_does_not_call_model_again(monkeyp
     result = client.post(url, json={"drawing_action": "cancel"}).json()
     assert result["pending_drawing"] is None and result["messages"] == []
     assert result["remembered_count"] == 0 and len(calls) == 1
+
+
+@pytest.mark.parametrize("focus", [None, [], [0, 0, 1], [0.8, 0.2, 0.3, 0.7],
+                                   [-1, 0, 1, 1], [0.2, 0.2, 0.21, 0.21]])
+def test_unusable_focus_falls_back_to_full_drawing(focus):
+    class Model:
+        def call(self, *args, **kwargs):
+            return TeachingTurnOut(reply="Please clarify", changes=[], drawing_description="Unclear label",
+                                   drawing_needs_confirmation=True, drawing_focus=focus)
+
+    session = Session(topic="Fractions")
+    engine.teach(Model(), session, "", PNG)
+    assert session.pending_drawing.focus is None and not session.notebook
