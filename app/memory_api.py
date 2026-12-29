@@ -1,5 +1,6 @@
 """HTTP endpoints for the persistent learner bot."""
 from contextlib import closing
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
@@ -16,6 +17,19 @@ class BotName(BaseModel):
     @field_validator("bot_name", mode="before")
     @classmethod
     def trim(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class TopicAnnotation(BaseModel):
+    annotation_id: UUID
+    text: str = Field(min_length=1, max_length=600)
+    topic: str = Field(min_length=3, max_length=80)
+    subject: Subject
+    level: Level
+
+    @field_validator("text", mode="before")
+    @classmethod
+    def trim_text(cls, value):
         return value.strip() if isinstance(value, str) else value
 
 
@@ -123,6 +137,19 @@ def notes_overview(profile_id: str, subject: Subject, level: Level, topic: str =
     # Full evidence is loaded separately when its panel is opened.
     summary = [{key: note[key] for key in ("id", "text", "status", "confidence")} for note in notes["notes"]]
     return {"notes": summary, "revision": current}
+
+
+@router.post("/api/profiles/{profile_id}/bot/notes/annotations")
+def add_topic_annotation(profile_id: str, body: TopicAnnotation):
+    """Append an annotation to both the topic notes and the bot's memory."""
+    from . import main, memory
+
+    main.sync_profile(profile_id)
+    try:
+        memory.add_annotation(profile_id, body.topic, body.subject, body.level, str(body.annotation_id), body.text)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return notes_overview(profile_id, body.subject, body.level, body.topic)
 
 
 @router.post("/api/profiles/{profile_id}/bot")

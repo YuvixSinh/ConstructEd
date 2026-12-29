@@ -9,7 +9,7 @@ export function outcomeScoreLines(scores = {}) {
 }
 
 // Read-only progress overview. All actions open existing study flows.
-export function setupLearningProgress({ api, profileId, container, openReview, openTopic, openPractice, openBelief,
+export function setupLearningProgress({ api, profileId, container, openReview, openTopic, openPractice, openBelief, openOutcome = openTopic,
   subjectName = (x) => x, levelName = (x) => x }) {
   const host = typeof container === "string" ? document.getElementById(container) : container;
   if (!host) throw new Error("A progress container is required.");
@@ -39,17 +39,17 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
   let run = 0;
 
   function showAvailableChecks(data) {
-    if (!openTopic || !data.topics?.length) return;
+    if (!openOutcome || !data.topics?.length) return;
     const section = node("details", undefined, "revision-section");
     section.append(node("summary", "Explore available independent checks"));
-    section.append(node("p", "These original question banks are ready to use. Other curriculum topics can be prepared from their notes pages.", "small"));
+    section.append(node("p", "Choose a topic to check your own understanding.", "small"));
     for (const level of ["foundation", "standard", "challenge"]) {
       const group = node("ul");
       section.append(node("h3", levelName(level)), group);
       for (const topic of data.topics.filter((item) => item.level === level)
         .sort((a, b) => a.subject.localeCompare(b.subject) || a.topic.localeCompare(b.topic))) {
         const row = node("li");
-        row.append(button(`${subjectName(topic.subject)} · ${topic.topic}`, () => openTopic(topic)));
+        row.append(button(`${subjectName(topic.subject)} · ${topic.topic}`, () => openOutcome(topic)));
         group.append(row);
       }
     }
@@ -97,7 +97,7 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
         const marks = outcomeScoreLines(check.scores).join(" · ");
         row.append(node("strong", check.topic.topic), node("p", `${levelName(check.topic.level)} · ${marks || "No scores yet"}`, "small"));
         if (check.phase === "waiting") row.append(node("p", `Follow-up opens ${formatOutcomeDate(check.due_at)}.`, "small"));
-        if (openTopic) row.append(button("Open learning check", () => openTopic(check.topic)));
+        if (openOutcome) row.append(button("Open learning check", () => openOutcome(check.topic)));
         list.append(row);
       };
       data.outcome_checks.forEach(appendCheck);
@@ -164,10 +164,10 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
       }
       if (details.childNodes.length) row.append(details);
       const actions = node("div", undefined, "learning-progress-actions");
-      if (openTopic && (topic.taught_at != null || topic.worked_practice)) {
-        actions.append(button(topic.taught_at != null ? "Open notes" : "Open notes and worked practice", () => openTopic(topic)));
+       if (openTopic && topic.taught_at != null) {
+         actions.append(button("Open notes", () => openTopic(topic)));
       }
-      if (openPractice && topic.taught_at != null) actions.append(button("Open practice", () => openPractice(topic)));
+       if (openPractice && (topic.taught_at != null || topic.worked_practice)) actions.append(button("Open practice", () => openPractice(topic)));
       if (openReview && topic.review?.due_at != null) actions.append(button("Review topic", () => openReview(topic.topic_key)));
       if (actions.childNodes.length) row.append(actions);
       list.append(row);

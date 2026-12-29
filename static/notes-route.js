@@ -15,3 +15,15 @@ export function parseNotesHash(hash) {
     return { subject, level, topic };
   } catch { return null; }
 }
+
+export function buildToolsHash(selection, mode) {
+  if (!["practice", "outcome", "belief"].includes(mode)) throw new Error("Unknown study tool");
+  return buildNotesHash(selection).replace("#notes/", `#study-tools/${mode}/`);
+}
+
+export function parseToolsHash(hash) {
+  const [, mode, ...parts] = hash.split("/");
+  if (!hash.startsWith("#study-tools/") || !["practice", "outcome", "belief"].includes(mode)) return null;
+  const selection = parseNotesHash("#notes/" + parts.join("/"));
+  return selection ? { selection, mode } : null;
+}

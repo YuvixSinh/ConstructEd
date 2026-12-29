@@ -5,8 +5,10 @@ import { setupProfileControls } from "./profile-controls.js";
 import { setupProfileData } from "./profile-data.js";
 import { setupTopicSearch } from "./topic-search.js";
 import { setupNotesSidebar } from "./notes-sidebar.js";
-import { buildNotesHash, parseNotesHash } from "./notes-route.js";
+import { buildNotesHash, parseNotesHash, buildToolsHash, parseToolsHash } from "./notes-route.js";
 import { renderNotesView, stopNotesLive } from "./notes-view.js";
+import { renderTopicTools } from "./topic-tools-view.js";
+import { setHomePath, setupLearningPaths } from "./learning-paths.js";
 import { announceNotesUpdated } from "./notes-updates.js";
 import { createTurnDraft, randomTurnId } from "./turn-draft.js";
 import { setupWelcome } from "./welcome.js";
@@ -52,7 +54,7 @@ let profileReady = false, profileName = null, profileGraph = null, profileTopics
 const topicGraphs = new Map(), graphRequests = new Map();
 let notesSidebar = null, reviewUI = null, progressUI = null, materialsUI = null, learnerCheck = null, trialUI = null, leaderboardRun = 0;
 let profileFetchRun = 0, profileLoad = null, lastProfileRefresh = "";
-let currentScreen = "welcome", notesActive = false, notesPrevious = "start", pendingBeliefId = null;
+let currentScreen = "welcome", notesActive = false, notesPrevious = "start";
 function browserProfileId() {
   let id;
   try { id = localStorage.getItem("gotit-profile"); } catch { /* Storage is optional. */ }
@@ -409,6 +411,7 @@ function show(name) {
   const h = [...$("screen-" + name).querySelectorAll("h1")].find((x) => x.offsetParent);
   h?.focus({ preventScroll: true });
   if (name === "start") {
+    setHomePath("choose");
     trialUI?.refresh();
     $("active-lesson").hidden = !session;
     if (session) $("active-lesson-topic").textContent = session.focus || session.topic;
@@ -419,13 +422,15 @@ function show(name) {
 
 function syncNotesRoute() {
   if (!profileName) return;
-  const selection = parseNotesHash(location.hash);
+  const tools = parseToolsHash(location.hash);
+  const selection = tools?.selection || parseNotesHash(location.hash);
   if (selection) {
     if (!notesActive) notesPrevious = currentScreen;
     notesActive = true;
     show("notes");
-    renderNotesView({ selection, api, profileId, subjectName, levelName, beliefId: pendingBeliefId });
-    pendingBeliefId = null;
+    const options = { selection, api, profileId, subjectName, levelName };
+    if (tools) renderTopicTools({ ...options, mode: tools.mode, beliefId: history.state?.beliefId });
+    else renderNotesView(options);
   } else if (notesActive) {
     notesActive = false;
     show(notesPrevious);
@@ -435,9 +440,12 @@ function openTopic(topic) {
   history.pushState({ notesNavigation: true }, "", buildNotesHash(topic));
   syncNotesRoute();
 }
+function openTopicTools(topic, mode) {
+  history.pushState({ notesNavigation: true, beliefId: topic.belief_id || null }, "", buildToolsHash(topic, mode));
+  syncNotesRoute();
+}
 function openBelief(topic) {
-  pendingBeliefId = topic.belief_id;
-  openTopic(topic);
+  openTopicTools(topic, "belief");
 }
 function goHome() {
   if (busy) return;
@@ -608,7 +616,7 @@ function setBusy(on) {
   $("send").disabled = on || done;
   $("send-drawing").disabled = on || done;
   $("ready").disabled = on || (!!session?.pending_drawing && !expired);
-  $("ready").textContent = session?.practice_mode === "quick" ? "Start quick recall" : expired ? "Start knowledge check" : "Ready for the exam";
+  $("ready").textContent = session?.practice_mode === "quick" ? "Start quick recall" : `Have ${botName()} take the test`;
   for (const id of ["pen", "eraser", "undo", "clear"]) $(id).disabled = on || expired;
   $("work").setAttribute("aria-busy", on);
   $("count").textContent = `${$("text").value.length} / 600`;
@@ -774,7 +782,7 @@ function appendLessonCheck(host) {
     "Try an independent question set on this topic. Your answers are marked separately from the bot.");
   const open = el("button", "secondary", "Open independent check");
   open.type = "button";
-  open.addEventListener("click", () => { openTopic(selection); focusOutcomeCheck(); });
+  open.addEventListener("click", () => { openTopicTools(selection, "outcome"); focusOutcomeCheck(); });
   card.append(open);
   host.append(card);
 }
@@ -935,10 +943,7 @@ $("topic-form").addEventListener("submit", (e) => {
   begin({ topic });
 });
 setupTopicSearch(api);
-$("hero-lesson-setup").addEventListener("click", () => {
-  $("topic-form").scrollIntoView({ block: "start", behavior: "auto" });
-  $("topic").focus({ preventScroll: true });
-});
+setupLearningPaths({ api, show, goHome, openTopic, openTools: openTopicTools });
 const drawingConfirmation = setupDrawingConfirmation({ api, getSession: () => session, onError: failed,
   onSaved: () => announceNotesUpdated(profileId),
   onComplete: (next, pending, action) => {
@@ -985,6 +990,7 @@ window.addEventListener("teach-correction", (event) => {
   const selection = event.detail;
   if (busy || !selection?.topic) return;
   goHome();
+  setHomePath("teach");
   for (const key of ["subject", "level"]) {
     if ([...$(key).options].some((option) => option.value === selection[key])) $(key).value = selection[key];
   }
@@ -1000,10 +1006,10 @@ learnerCheck = setupLearnerCheck({ api, profileId, show });
 reviewUI = setupReview({ api, profileId, show, goHome, openTopic, subjectName, levelName,
   showExcerpts: (item, text) => materialsUI.excerpts($("review-excerpts"), item, text) });
 progressUI = setupLearningProgress({ api, profileId, container: "learning-progress", subjectName, levelName,
-  openTopic, openBelief,
+  openTopic, openBelief, openOutcome: (topic) => openTopicTools(topic, "outcome"),
   openReview: (key) => reviewUI.openTopic(key, () => show("learning-progress"), "progress"),
   openPractice: (topic) => {
-    openTopic(topic);
+    openTopicTools(topic, "practice");
     const details = document.querySelector(".topic-practice details");
     if (details) { details.open = true; details.querySelector("summary")?.focus(); }
   } });
@@ -1011,7 +1017,7 @@ $("progress-open").addEventListener("click", () => show("learning-progress"));
 $("progress-back").addEventListener("click", goHome);
 setupStudyPlan({ api, profileId, show, goHome, openTopic, subjectName, levelName,
   openBelief,
-  openOutcome: (item) => { openTopic(item); focusOutcomeCheck(); },
+  openOutcome: (item) => { openTopicTools(item, "outcome"); focusOutcomeCheck(); },
   openReview: (key, onReturn) => reviewUI.openTopic(key, onReturn) });
 setupPilotFeedback({ api, profileId, show, goHome });
 setupPilotCheckout({ api, profileId });
@@ -1035,11 +1041,6 @@ $("ready").addEventListener("click", sitExam);
 $("reflection-form").addEventListener("submit", (e) => { e.preventDefault(); saveReflection(); });
 $("skip-reflection").addEventListener("click", () => saveReflection(true));
 $("quick-again").addEventListener("click", leave);
-$("practice-mode").addEventListener("change", () => {
-  $("practice-help").textContent = $("practice-mode").value === "quick"
-    ? "Teach, recall the topic yourself, then compare with your saved ideas. No leaderboard score."
-    : "Your bot takes a 50-mark check. Completed results can contribute to the leaderboard.";
-});
 $("again").addEventListener("click", leave);
 $("close-lesson").addEventListener("click", closeLesson);
 $("history-back").addEventListener("click", leave);

@@ -25,6 +25,7 @@
 <link rel="stylesheet" href="/static/drawing-confirmation.css">
 <link rel="stylesheet" href="/static/belief-evidence.css">
 <link rel="stylesheet" href="/static/physics-challenge.css">
+<link rel="stylesheet" href="/static/workspace-layout.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -62,9 +63,8 @@
 
 <main id="main" tabindex="-1">
   <section class="screen notes-page" id="screen-notes" hidden>
-    <button type="button" class="secondary notes-back" id="notes-back">← Back to previous view</button>
+    <button type="button" class="secondary notes-back" id="notes-back">← Back</button>
     <div class="notes-page-heading">
-      <p class="notes-kicker">Learning library</p>
       <h1 tabindex="-1" id="notes-view-title">Topic notes</h1>
       <p class="session-context" id="notes-view-context"></p>
     </div>
@@ -93,7 +93,7 @@
   </section>
 
   <!-- Start -->
-  <section class="screen landing" id="screen-start" hidden>
+  <section class="screen landing" id="screen-start" data-path="choose" hidden>
     <section class="card feedback-invite" id="pilot-trial-banner" aria-labelledby="pilot-trial-title" hidden>
       <div><p class="eyebrow">Learning pilot</p><h2 id="pilot-trial-title">Free teaching sessions</h2>
         <p class="small" id="pilot-trial-status" role="status"></p></div>
@@ -102,36 +102,24 @@
       <div><strong>Lesson in progress</strong><p class="small" id="active-lesson-topic"></p></div>
       <button type="button" class="secondary" id="resume-lesson">Return to lesson</button>
     </div>
-    <div class="hero">
-      <div class="hero-copy">
-        <p class="eyebrow"><span class="eyebrow-dot"></span> Interactive learning lab</p>
-        <h1 tabindex="-1">Do you really get it?</h1>
-        <p class="lead">Teach a curious AI beginner, recall the idea yourself and revisit the evidence in your topic notes.</p>
-        <div class="journey" aria-label="How it works"><span><b>1</b> Teach</span><i aria-hidden="true">→</i><span><b>2</b> Recall</span><i aria-hidden="true">→</i><span><b>3</b> Review</span></div>
-        <button type="button" class="primary hero-action" id="hero-lesson-setup" aria-controls="topic-form">Set up a lesson</button>
+    <section class="path-picker" aria-labelledby="path-title">
+      <h1 id="path-title" tabindex="-1">What would you like to do?</h1>
+      <div class="path-options">
+        <button type="button" class="path-option" id="hero-lesson-setup" aria-controls="topic-form" aria-expanded="false">
+          <strong>Teach your bot</strong><span>Explain a topic, then see your bot take a test.</span>
+        </button>
+        <button type="button" class="path-option" id="learn-open">
+          <strong>Learn on your own</strong><span>Explore notes, resources and practice questions.</span>
+        </button>
       </div>
-      <details class="hero-brain-disclosure" open>
-      <summary>Explore the learning visualisation</summary>
-      <figure class="hero-art">
-        <div class="brain-stage" id="brain-hero">
-          <svg class="brain-fallback" viewBox="0 0 320 225" aria-hidden="true">
-            <defs><linearGradient id="brain-fill" x2="1" y2="1"><stop stop-color="#f2efff"/><stop offset="1" stop-color="#9188ec"/></linearGradient></defs>
-            <path d="M159 48C134 25 104 39 92 49 67 45 49 66 47 83 27 96 30 124 45 137 46 159 67 171 89 172 109 189 136 182 157 168 172 182 203 184 221 170 247 167 263 152 270 133 287 116 279 91 264 80 261 57 239 43 218 47 196 30 175 35 159 48Z" fill="url(#brain-fill)" stroke="#5b50cc" stroke-width="3"/>
-            <g fill="none" stroke="#776bdc" stroke-width="3" stroke-linecap="round"><path d="M159 49c-8 18-6 30 0 43s-7 24-2 39 0 25 0 37M91 50c-10 12-10 24 1 31s19 5 22 19-13 22-6 34 20 10 26 22M48 84c13-9 30-4 34 9s-8 21-5 33 12 18 24 18M45 137c11-8 22-9 32-4M111 42c-6 11 0 19 12 24s21 13 15 26M217 48c9 12 4 22-8 30s-19 15-13 27 18 17 11 34-17 18-20 30M263 81c-17-4-27 6-28 21s10 24 3 35-16 14-28 15M267 134c-11-7-21-7-29-1M197 39c5 12 0 21-12 28s-17 18-11 30"/></g>
-            <g fill="#fff" stroke="#4f46e5" stroke-width="3"><circle cx="92" cy="81" r="5"/><circle cx="114" cy="100" r="5"/><circle cx="138" cy="92" r="5"/><circle cx="196" cy="105" r="5"/><circle cx="235" cy="102" r="5"/><circle cx="187" cy="69" r="5"/></g>
-          </svg>
-        </div>
-        <figcaption><span class="art-dot"></span> <span id="brain-hero-label">Learning visualisation</span> <span class="art-caption" id="brain-hero-caption">Illustrative preview</span></figcaption>
-        <details class="brain-legend-details" id="brain-legend-wrap" hidden><summary>About this visualisation</summary><p class="small brain-legend" id="brain-legend"></p></details>
-      </figure>
-      </details>
-    </div>
+    </section>
     <section class="card review-banner" id="review-banner" aria-labelledby="review-banner-title" hidden>
       <div class="review-banner-icon" aria-hidden="true">↻</div>
       <div class="review-banner-copy"><p class="eyebrow">Recall practice</p><h2 id="review-banner-title">Your review queue</h2><p class="small" id="review-status" role="status">Checking your queue…</p></div>
       <button type="button" class="secondary" id="review-start" disabled>Review topics</button>
     </section>
-    <div class="landing-grid">
+    <div class="landing-grid" id="teaching-setup">
+      <button type="button" class="secondary path-back" id="teaching-setup-back">Back to choices</button>
       <div>
         <form id="topic-form" class="card setup-card">
           <div class="section-heading"><span class="section-number">01</span><div><h2>Set up your lesson</h2><p class="small" id="setup-description">Choose what to teach your bot.</p></div></div>
@@ -150,9 +138,9 @@
           </div>
           <div class="setup-fields setup-options">
             <div class="duration-field"><label for="teaching-minutes">Teaching time</label><select id="teaching-minutes" name="teaching_minutes"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option></select></div>
-            <div class="duration-field"><label for="practice-mode">Practice type</label><select id="practice-mode"><option value="quick" selected>Quick recall</option><option value="exam">Full bot knowledge check</option></select></div>
           </div>
-          <p class="small" id="practice-help">Teach, recall the topic yourself, then compare with your saved ideas. No leaderboard score.</p>
+          <select id="practice-mode" hidden aria-hidden="true" tabindex="-1"><option value="exam" selected>Bot takes a test</option><option value="quick">Quick recall</option></select>
+          <p class="small" id="practice-help">Teach your bot, then see how it does on a new test.</p>
           <div class="setup-actions">
             <button class="primary" type="submit">Start lesson <span aria-hidden="true">→</span></button>
             <button type="button" class="secondary" id="setup-materials" aria-describedby="materials-hint">Manage course material</button>
@@ -170,6 +158,12 @@
         <p class="small" id="leaderboard-status" role="status">Loading scores…</p>
       </aside>
     </div>
+    <details class="home-tools"><summary>Study tools and account</summary>
+    <figure class="hero-art">
+      <div class="brain-stage" id="brain-hero"></div>
+      <figcaption><span id="brain-hero-label">Your bot's brain</span> <span id="brain-hero-caption"></span></figcaption>
+      <details id="brain-legend-wrap" hidden><summary>About the brain view</summary><p id="brain-legend" class="small"></p></details>
+    </figure>
     <div class="study-shortcuts">
     <section class="card plan-banner" aria-labelledby="plan-banner-title">
       <div class="plan-icon" aria-hidden="true">▦</div>
@@ -200,6 +194,27 @@
       <div><p class="eyebrow">Optional paid pilot</p><h2 id="pilot-checkout-banner-title">View the pilot offer</h2><p class="small">Read the price and terms before deciding whether to continue.</p></div>
       <button type="button" class="secondary" id="pilot-checkout-open">View offer</button>
     </section>
+    </details>
+  </section>
+
+  <section class="screen learn-page" id="screen-learn" hidden>
+    <button type="button" class="secondary notes-back" id="learn-back">Home</button>
+    <h1 tabindex="-1">Learn on your own</h1>
+    <p class="lead">Choose a topic to open your notes or practise independently.</p>
+    <form id="learn-form" class="learn-form">
+      <div class="setup-fields">
+        <div><label for="learn-subject">Subject</label><select id="learn-subject"></select></div>
+        <div><label for="learn-level">Level</label><select id="learn-level"></select></div>
+      </div>
+      <label for="learn-topic">Topic</label>
+      <input id="learn-topic" list="learn-topics" maxlength="80" minlength="3" required placeholder="Enter a topic">
+      <datalist id="learn-topics"></datalist>
+      <div class="learn-actions">
+        <button type="submit" class="primary" value="notes">Open notes &amp; links</button>
+        <button type="submit" class="secondary" value="practice">Practise independently</button>
+      </div>
+      <p id="learn-status" class="small" role="status"></p>
+    </form>
   </section>
 
   <section class="screen feedback-page" id="screen-pilot-feedback" hidden>
@@ -272,6 +287,7 @@
   <section class="screen" id="screen-teach" hidden>
     <div class="teach-head">
       <div>
+        <p class="teach-label">Teach your bot</p>
         <h1 tabindex="-1" id="teach-title"></h1>
         <p class="small" data-requested-topic hidden></p>
         <p class="session-context" data-session-context></p>
@@ -280,7 +296,7 @@
       </div>
       <div class="teaching-actions">
         <div class="teaching-clock" id="teaching-clock" data-state="active"><span>Teaching time left</span><strong id="teaching-countdown" role="timer" aria-live="off" aria-label="Teaching time left">10:00</strong></div>
-        <button type="button" class="primary" id="ready">Ready for the exam</button>
+        <button type="button" class="primary" id="ready">Have bot take the test</button>
         <button type="button" class="secondary" id="lesson-materials">Course material</button>
         <button type="button" class="secondary" id="close-lesson">Save &amp; close</button>
       </div>
@@ -296,8 +312,8 @@
         <div class="pip-bar">
           <div class="face" id="chat-face" data-face="curious"></div>
           <div class="pip-text"><p><strong data-bot-name>Pip</strong> <span id="mood" role="status">is curious</span></p><p class="small" id="brain-text"></p></div>
-          <div class="brain" id="brain-teach"></div>
         </div>
+        <details class="teach-visualization"><summary>View bot's brain</summary><div class="brain" id="brain-teach"></div></details>
         <div id="log" role="log" aria-label="Conversation" tabindex="0"></div>
         <form id="chat-form">
           <label for="text" id="text-label">Explain it to Pip</label>

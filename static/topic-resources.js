@@ -109,17 +109,17 @@ for (const [topic, relatedTopic] of Object.entries(relatedComputingTopics)) {
 
 export function createTopicResources(selection) {
   const section = document.createElement("section");
-  section.className = "revision-section topic-resources";
+  section.className = "topic-resources";
   const heading = document.createElement("h2");
-  heading.textContent = "External revision resources";
+  heading.textContent = "Notes and practice links";
   section.append(heading);
   const resources = topicResources(selection);
-  const description = document.createElement("p");
-  description.className = "small";
-  description.textContent = resources.length
-    ? "Links cover the named topic or a related subtopic. Check the exam board and tier before using them. Links open in a new tab."
-    : "No verified external links for this topic and level yet.";
-  section.append(description);
+  if (!resources.length) {
+    const empty = document.createElement("p");
+    empty.className = "small";
+    empty.textContent = "No links available for this topic yet.";
+    section.append(empty);
+  }
   if (resources.length) {
     const list = document.createElement("ul");
     list.className = "topic-resource-list";
@@ -129,23 +129,17 @@ export function createTopicResources(selection) {
       link.href = resource.url;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      link.textContent = resource.title || resource.type;
+      link.className = "resource-tile";
+      const title = document.createElement("strong");
+      title.textContent = resource.title || resource.type;
       const detail = document.createElement("span");
-      detail.className = "small";
+      detail.className = "resource-tile-detail";
       detail.textContent = [resource.provider, resource.type, resource.board, resource.levelHint, resource.scopeHint, resource.access].filter(Boolean).join(" · ");
-      item.append(link, detail);
+      link.append(title, detail);
+      item.append(link);
       list.append(item);
     }
     section.append(list);
-    const kinds = new Set(resources.flatMap(resourceKinds));
-    if (kinds.size < 2) {
-      const missing = document.createElement("p");
-      missing.className = "small";
-      missing.textContent = kinds.has("practice")
-        ? "No verified revision notes link yet. You can add your own below."
-        : "No verified practice questions link yet. You can add your own below.";
-      section.append(missing);
-    }
   }
   return section;
 }

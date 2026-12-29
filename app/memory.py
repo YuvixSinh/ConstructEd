@@ -12,7 +12,7 @@ from pathlib import Path
 from . import authored_practice, belief_evidence, curriculum, learner_checks, learning_progress, materials, memory_graph, memory_recall, note_annotations, pilot_checkout, pilot_feedback, pilot_offers, review, revision, storage, study_guides, study_plan, topic_links, topic_practice
 from . import fraction_diagnostics, generated_outcomes, outcome_checks, pilot_trial
 from .memory_api import BotName, profile_bot, router, set_bot
-from .models import Belief, Message, Session
+from .models import Belief, Change, Message, Session
 
 DB_PATH = Path(os.getenv("MEMORY_DB", Path(__file__).resolve().parents[1] / ".local" / "memory.sqlite3"))
 _lock = storage.ReadWriteLock()
@@ -93,23 +93,48 @@ def topic_key(topic: str, subject: str, level: str) -> tuple[str, str, str, str]
 
 
 def _store(bot_id: str, topic: str, subject: str, level: str,
-           notebook: list[Belief], messages: list[Message]) -> None:
+           notebook: list[Belief], messages: list[Message], annotation: tuple[str, str] | None = None) -> None:
     key, topic, subject, level = topic_key(topic, subject, level)
-    # Original drawings remain in the lesson history. Topic memory needs only
-    # their descriptions and references, so avoid copying image data on every
-    # future lesson and every topic snapshot.
-    snapshot = json.dumps({"notebook": [b.model_dump() for b in notebook],
-                           "messages": [m.model_dump(exclude={"drawing_png"}) for m in messages]},
-                          ensure_ascii=False, separators=(",", ":"))
-    if len(snapshot) >= 4096:
-        snapshot = storage.pack_json(snapshot)
     # SQLite keeps a single writer. PostgreSQL can save independent bots in
     # parallel while still excluding global reset/check/update operations.
     with (_lock.shared() if os.getenv("LEARNER_DATABASE_URL") else _lock), \
             closing(connect()) as db, storage.bot_write(db, bot_id):
+        previous_topic = db.execute("SELECT topic, snapshot FROM topics WHERE bot_id=? AND topic_key=?", (bot_id, key)).fetchone()
+        previous = json.loads(storage.unpack_json(previous_topic["snapshot"])) if previous_topic else {"notebook": [], "messages": []}
+        # Inline annotations are explicit teaching. Preserve them if an older open
+        # lesson later saves a notebook that predates the annotation.
+        notebook, messages = list(notebook), list(messages)
+        if annotation:
+            notebook = [Belief.model_validate(b) for b in previous["notebook"]]
+            messages = [Message.model_validate(m) for m in previous["messages"]]
+        ids = {b.id for b in notebook}
+        message_ids = {m.id for m in messages}
+        for b in previous["notebook"]:
+            if b["id"].startswith("annotation-") and b["id"] not in ids:
+                notebook.append(Belief.model_validate(b))
+                ids.add(b["id"])
+        for m in previous["messages"]:
+            if m["id"].startswith("annotation-") and m["id"] not in message_ids:
+                messages.append(Message.model_validate(m))
+                message_ids.add(m["id"])
+        if annotation:
+            aid, text = annotation
+            if aid in ids:
+                existing = next(b for b in notebook if b.id == aid)
+                if existing.text != text:
+                    raise ValueError("This annotation identifier was already used for different text.")
+                return
+            change = Change(message_id=aid, op="add", after=text, evidence_type="reason", quote=text)
+            notebook.append(Belief(id=aid, text=text, origin="taught", source_message_id=aid, history=[change]))
+            messages.append(Message(id=aid, role="teacher", text=text))
+        # Topic snapshots retain drawing descriptions and references, not image data.
+        snapshot = json.dumps({"notebook": [b.model_dump() for b in notebook],
+                               "messages": [m.model_dump(exclude={"drawing_png"}) for m in messages]},
+                              ensure_ascii=False, separators=(",", ":"))
+        if len(snapshot) >= 4096:
+            snapshot = storage.pack_json(snapshot)
         if isinstance(db, storage.PostgresConnection) and isinstance(snapshot, str):
             snapshot = snapshot.encode("utf-8")
-        previous_topic = db.execute("SELECT topic FROM topics WHERE bot_id=? AND topic_key=?", (bot_id, key)).fetchone()
         # Preserve an older polished-only record as the baseline during upgrade.
         legacy = db.execute("""SELECT 1 FROM revision_notes n WHERE n.bot_id=? AND n.topic_key=?
             AND NOT EXISTS (SELECT 1 FROM revision_drafts d WHERE d.bot_id=n.bot_id AND d.topic_key=n.topic_key)""",
@@ -164,6 +189,11 @@ def remember(s: Session) -> None:
     """Persist a lesson's full topic state after a successful teaching turn."""
     topic = s.exam.curriculum.topic if s.exam and s.exam.curriculum else s.topic
     _store(s.bot_id, topic, s.subject, s.level, s.notebook, s.messages)
+
+
+def add_annotation(profile_id: str, topic: str, subject: str, level: str, annotation_id: str, text: str) -> None:
+    bot = ensure_bot(profile_id)
+    _store(bot["bot_id"], topic, subject, level, [], [], annotation=("annotation-" + annotation_id, text))
 
 
 def restore(bot_id: str, topic: str, subject: str, level: str) -> dict | None:
