@@ -34,7 +34,9 @@
 }
 .outcome-content summary { cursor: pointer; font-weight: 600; }
 .outcome-content .check-question { min-width: 0; }
-.outcome-check > .small:empty { display: none; }
+.outcome-check > .small:empty { margin: 0; }
+.outcome-content [data-outcome-heading] { scroll-margin-top: 16px; }
+.outcome-content [aria-disabled="true"] { opacity: .65; cursor: wait; }
 #pilot-trial-banner { margin-bottom: 18px; }
 @media (max-width: 560px) {
   .outcome-content > button { width: 100%; }

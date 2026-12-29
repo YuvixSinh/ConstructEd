@@ -60,15 +60,15 @@ export function focusOutcomeCheck(root = document) {
 export function createOutcomeCheck({ api, profileId, selection }) {
   if (!selection?.topic || !["foundation", "standard", "challenge"].includes(selection.level)) return null;
   const section = node("section", undefined, "revision-section outcome-check");
-  section.hidden = true;
   const content = node("div", undefined, "outcome-content");
-  const status = node("p", "", "small");
+  const status = node("p", "Loading independent checks…", "small");
   status.setAttribute("role", "status");
+  status.setAttribute("aria-atomic", "true");
   section.append(node("h2", "Independent learning check"),
     node("p", "Check your own understanding with three different sets of original questions.", "small"),
     content, status);
   const attempt = createPracticeAttempt();
-  let topic, busy = false;
+  let topic, busy = false, initializing = false;
   const path = () => `/profiles/${encodeURIComponent(profileId)}/outcome-checks/${encodeURIComponent(topic.id)}`;
   const query = () => new URLSearchParams({ topic: selection.topic, subject: selection.subject, level: selection.level });
   const scores = (view) => {
@@ -81,26 +81,35 @@ export function createOutcomeCheck({ api, profileId, selection }) {
     }
     return list;
   };
+  function updateView(view, moveFocus = false) {
+    // Move focus only when an action replaces the control the learner is using.
+    const restoreFocus = moveFocus && content.contains(document.activeElement);
+    render(view);
+    if (restoreFocus) content.querySelector("[data-outcome-heading]")?.focus();
+  }
   async function action(endpoint, body) {
     if (busy) return;
-    busy = true; status.textContent = "Saving…";
+    busy = true; content.setAttribute("aria-busy", "true"); status.textContent = "Saving…";
     try {
       const view = await api(endpoint, body);
-      render(view);
+      updateView(view, true);
       status.textContent = "Your progress is saved.";
     } catch (error) {
       status.textContent = error.message || "Could not save. Please try again.";
-      if (error.status === 409) content.append(button("Refresh check", refresh));
-    } finally { busy = false; }
+      if (error.status === 409) content.append(button("Refresh check", () => refresh(true)));
+    } finally { busy = false; content.removeAttribute("aria-busy"); }
   }
-  async function refresh() {
+  async function refresh(moveFocus = false) {
     status.textContent = "Loading your check…";
     try {
       const view = await api(path(), undefined, "GET");
-      render(view); status.textContent = "";
+      updateView(view, moveFocus); status.textContent = "";
     } catch (error) {
       status.textContent = error.message || "Could not load your check.";
-      content.replaceChildren(button("Try again", refresh));
+      const restoreFocus = moveFocus && content.contains(document.activeElement);
+      const retry = button("Try again", () => refresh(true));
+      content.replaceChildren(retry);
+      if (restoreFocus) retry.focus();
     }
   }
   function render(view) {
@@ -124,6 +133,12 @@ export function createOutcomeCheck({ api, profileId, selection }) {
       steps.append(item);
     });
     content.append(steps);
+    const heading = node("h3", ({ not_started: "Start your check", baseline: stages.baseline,
+      study: "Study this topic", immediate: stages.immediate, waiting: "Follow-up scheduled",
+      delayed: stages.delayed, complete: "Check complete" })[view.phase] || "Learning check");
+    heading.setAttribute("data-outcome-heading", "");
+    heading.tabIndex = -1;
+    content.append(heading);
     if (view.phase === "not_started") {
       content.append(node("p", `Start with ${view.topic.questions_per_form} questions, study as usual, then take a new check. A final set becomes available seven days later.`));
       const label = node("label", "How do you plan to study?");
@@ -149,7 +164,7 @@ export function createOutcomeCheck({ api, profileId, selection }) {
     }
     if (view.phase === "waiting") {
       content.append(node("p", `The follow-up opens ${formatOutcomeDate(view.due_at)}.`),
-        button("Check availability", refresh));
+        button("Check availability", () => refresh(true)));
       return;
     }
     if (view.phase === "complete") {
@@ -171,7 +186,6 @@ export function createOutcomeCheck({ api, profileId, selection }) {
       return;
     }
     if (!view.questions || !stages[view.phase]) return;
-    content.append(node("h3", stages[view.phase]));
     const form = node("form", undefined, "authored-practice-form");
     for (const [index, q] of view.questions.entries()) {
       const field = node("fieldset", undefined, "check-question");
@@ -195,50 +209,75 @@ export function createOutcomeCheck({ api, profileId, selection }) {
       const data = new FormData(form);
       const answers = view.questions.map((q) => answerWithReflection(q.id, data, event.submitter === skip));
       const submission_id = attempt.idFor([topic.id, view.phase], answers);
-      submit.disabled = skip.disabled = true;
-      busy = true; status.textContent = "Marking your answers…";
+      submit.setAttribute("aria-disabled", "true"); skip.setAttribute("aria-disabled", "true");
+      busy = true; content.setAttribute("aria-busy", "true"); status.textContent = "Marking your answers…";
       try {
         const result = await api(`${path()}/submit`, { submission_id, stage: view.phase, answers });
-        attempt.complete(submission_id); render(result); status.textContent = "Your result is saved.";
+        attempt.complete(submission_id); updateView(result, true); status.textContent = "Your result is saved.";
       } catch (error) {
         status.textContent = `${error.message || "Could not save."} You can retry.`;
-        if (error.status === 409) content.append(button("Refresh check", refresh));
-      } finally { busy = false; submit.disabled = skip.disabled = false; }
+        if (error.status === 409) content.append(button("Refresh check", () => refresh(true)));
+      } finally {
+        busy = false; content.removeAttribute("aria-busy");
+        submit.removeAttribute("aria-disabled"); skip.removeAttribute("aria-disabled");
+      }
     });
   }
-  async function resolveGenerated() {
+  async function resolveGenerated(moveFocus = false) {
     const result = await api(`/outcome-checks/resolve?${query()}`, undefined, "GET");
-    if (result.status === "unsupported") return;
+    if (result.status === "unsupported") {
+      if (section.contains(document.activeElement)) {
+        const title = document.getElementById("notes-view-title");
+        if (title) { title.tabIndex = -1; title.focus(); }
+      }
+      section.hidden = true;
+      return;
+    }
     section.hidden = false;
     if (result.status === "ready") {
-      topic = result; await refresh(); return;
+      topic = result; await refresh(moveFocus); return;
     }
+    status.textContent = "";
+    const restoreFocus = moveFocus && content.contains(document.activeElement);
     content.replaceChildren(node("p", "Prepare three curriculum-based question sets. This uses two AI calls the first time a topic is prepared. Results are shared for this topic."));
     const prepare = button("Prepare independent questions", async () => {
       if (busy) return;
-      busy = true; prepare.disabled = true; status.textContent = "Preparing and checking questions. This may take a few minutes…";
+      busy = true; prepare.setAttribute("aria-disabled", "true");
+      status.textContent = "Preparing and checking questions. This may take a few minutes…";
       try {
         const prepared = await api(`/outcome-checks/prepare?${query()}`, {});
         if (prepared.status === "ready") {
-          topic = prepared; await refresh();
+          topic = prepared; await refresh(true);
         } else {
           status.textContent = "Another request is preparing these questions. Check again shortly.";
           prepare.textContent = "Check preparation status";
         }
       } catch (error) {
         status.textContent = error.message || "Questions could not be prepared. Please try again.";
-      } finally { busy = false; prepare.disabled = false; }
+      } finally { busy = false; prepare.removeAttribute("aria-disabled"); }
     });
     content.append(prepare);
+    if (restoreFocus) prepare.focus();
   }
-  loadOutcomeCatalogue(api).then(async (data) => {
-    const matches = data.topics.filter((entry) => matchesOutcome(selection, entry));
-    topic = matches.length === 1 ? matches[0] : null;
-    if (topic) { section.hidden = false; refresh(); }
-    else await resolveGenerated();
-  }).catch(() => {
-    section.hidden = false;
-    status.textContent = "Independent checks could not be loaded. Reopen this page to try again.";
-  });
+  async function initialize(moveFocus = false) {
+    if (initializing) return;
+    initializing = true;
+    status.textContent = "Loading independent checks…";
+    try {
+      const data = await loadOutcomeCatalogue(api);
+      const matches = data.topics.filter((entry) => matchesOutcome(selection, entry));
+      topic = matches.length === 1 ? matches[0] : null;
+      if (topic) { section.hidden = false; await refresh(moveFocus); }
+      else await resolveGenerated(moveFocus);
+    } catch {
+      section.hidden = false;
+      status.textContent = "Independent checks could not be loaded.";
+      const restoreFocus = moveFocus && content.contains(document.activeElement);
+      const retry = button("Try again", () => initialize(true));
+      content.replaceChildren(retry);
+      if (restoreFocus) retry.focus();
+    } finally { initializing = false; }
+  }
+  initialize();
   return section;
 }

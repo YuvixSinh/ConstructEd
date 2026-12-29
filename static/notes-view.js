@@ -24,16 +24,19 @@ function notesNavigation(body, destinations) {
   const nav = element("nav", "", "notes-jumps");
   nav.setAttribute("aria-label", "On this notes page");
   nav.append(element("span", "Jump to", "notes-jumps-label"));
-  const observer = new MutationObserver(() => {
-    for (const { target, button } of buttons) button.hidden = target.hidden;
-  });
-  const buttons = [];
+  const buttons = new Map();
+  const sync = () => {
+    for (const { target, button } of buttons.values()) button.hidden = !target || target.hidden;
+  };
+  const observer = new MutationObserver(sync);
   for (const [label, target] of destinations) {
-    if (!target) continue;
     const button = element("button", label, "secondary");
     button.type = "button";
-    button.hidden = target.hidden;
+    const item = { target, button };
+    buttons.set(label, item);
     button.addEventListener("click", () => {
+      const target = item.target;
+      if (!target) return;
       if (target.hidden) return;
       if (target.tagName === "DETAILS") target.open = true;
       const heading = target.querySelector("h2, summary") || target;
@@ -41,12 +44,33 @@ function notesNavigation(body, destinations) {
       target.scrollIntoView({ block: "start", behavior: "auto" });
       heading.focus({ preventScroll: true });
     });
-    buttons.push({ target, button });
-    observer.observe(target, { attributes: true, attributeFilter: ["hidden"] });
+    if (target) observer.observe(target, { attributes: true, attributeFilter: ["hidden"] });
     nav.append(button);
   }
+  sync();
   navigationObservers.set(body, observer);
-  return nav;
+  return { nav, setTaught(target) {
+    const item = buttons.get("Taught notes");
+    if (item.target === target) return;
+    item.target = target;
+    // Reobserve the current destinations without replacing the navigation controls.
+    observer.disconnect();
+    for (const entry of buttons.values()) {
+      if (entry.target) observer.observe(entry.target, { attributes: true, attributeFilter: ["hidden"] });
+    }
+    sync();
+  } };
+}
+
+// Keep existing controls connected when asynchronous notes arrive. Replacing the
+// whole page would discard keyboard focus while a learner is taking a check.
+export function reconcileChildren(parent, desired) {
+  const keep = new Set(desired);
+  for (const child of [...parent.childNodes]) if (!keep.has(child)) parent.removeChild(child);
+  desired.forEach((child, index) => {
+    const current = parent.childNodes[index] || null;
+    if (current !== child) parent.insertBefore(child, current);
+  });
 }
 
 function resourceSection(selection) {
@@ -120,6 +144,7 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
   context.textContent = `${subjectName(selection.subject)} · ${levelName(selection.level)} · Your bot's topic notes`;
   const loading = element("p", "Loading topic notes…", "small");
   loading.setAttribute("role", "status");
+  loading.tabIndex = -1;
   const annotations = createAnnotationPanel({ api, profileId, selection });
   const download = createNotesExport({ api, profileId, selection });
   const resources = resourceSection(selection);
@@ -134,11 +159,19 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
   const diagnostic = createFractionDiagnostic({ api, profileId, selection });
   const practicePanels = [outcome, authoredPractice, practice, working, challenge, diagnostic].filter(Boolean);
   const personalResources = createPersonalResources({ api, profileId, selection });
+  const navigation = notesNavigation(body, [["Reference", reference || guide], ["Taught notes", null],
+    ["Learning check", outcome], ["Worked practice", authoredPractice], ["Taught practice", practice],
+    ["Typed working", working], ["Force challenge", challenge], ["Fraction diagnostic", diagnostic],
+    ["Resources", resources], ["Annotations", annotations]]);
   const replace = (nodes, taught = null) => {
-    const navigation = notesNavigation(body, [["Reference", reference || guide], ["Taught notes", taught],
-      ["Learning check", outcome], ["Worked practice", authoredPractice], ["Taught practice", practice],
-      ["Force challenge", challenge], ["Fraction diagnostic", diagnostic], ["Resources", resources], ["Annotations", annotations]]);
-    body.replaceChildren(navigation, ...nodes);
+    const restoreFocus = document.activeElement === loading && !nodes.includes(loading);
+    navigation.setTaught(taught);
+    reconcileChildren(body, [navigation.nav, ...nodes]);
+    if (restoreFocus) {
+      const heading = taught?.querySelector("h2, summary") || title;
+      if (heading.tagName !== "SUMMARY") heading.tabIndex = -1;
+      heading.focus();
+    }
   };
   replace([download, ...referencePanels, loading, ...practicePanels, resources, personalResources, annotations]);
   const request = async () => {
@@ -179,8 +212,14 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
       if (!body.contains(loading)) return;
       const retry = element("button", "Try again", "secondary");
       retry.type = "button";
-      retry.addEventListener("click", () => renderNotesView({ selection, api, profileId, subjectName, levelName }));
+      retry.addEventListener("click", () => {
+        replace([download, ...referencePanels, loading, ...practicePanels, resources, personalResources, annotations]);
+        loading.focus();
+        request();
+      });
+      const restoreFocus = document.activeElement === loading;
       replace([download, ...referencePanels, element("p", "Topic notes could not be prepared. Please try again.", "note-empty"), retry, ...practicePanels, resources, personalResources, annotations]);
+      if (restoreFocus) retry.focus();
     }
   };
   request();

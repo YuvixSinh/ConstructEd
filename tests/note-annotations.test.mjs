@@ -5,8 +5,16 @@ import { renderNotesView } from "../static/notes-view.js";
 
 class Element {
   constructor(tag) { this.tag = tag; this.children = []; this.handlers = {}; this.value = ""; }
+  get childNodes() { return this.children; }
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
+  insertBefore(child, before) {
+    const previous = this.children.indexOf(child);
+    if (previous >= 0) this.children.splice(previous, 1);
+    const index = before === null ? this.children.length : this.children.indexOf(before);
+    this.children.splice(index, 0, child);
+  }
+  removeChild(child) { this.children.splice(this.children.indexOf(child), 1); }
   setAttribute(name, value) { this[name] = value; }
   addEventListener(type, handler) { (this.handlers[type] ||= []).push(handler); }
   async fire(type) { await Promise.all((this.handlers[type] || []).map((handler) => handler({ preventDefault() {} }))); }
