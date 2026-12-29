@@ -4,7 +4,18 @@ Get It? is a learning-by-teaching website. Each learner profile has one persiste
 
 ## Run locally
 
-Use Python 3.11 or newer. From the repository root in PowerShell
+Install Python 3.11 or newer, then use the files in the repository root.
+
+1. On Windows, double-click **Start Get It.cmd**. On macOS, double-click **Start Get It.command**.
+2. The first run creates a virtual environment, installs dependencies and copies `.env.example` to `.env` if needed. Add your `GEMINI_API_KEY` to `.env` for live lessons. Get a key from [Google AI Studio](https://aistudio.google.com/apikey).
+3. The browser opens at http://localhost:8000. Enter or accept a suggested bot name on the welcome screen.
+4. Double-click **Stop Get It.cmd** or **Stop Get It.command** to shut down the local server. Keep the start window open while using the app. Restart after changing `.env`.
+
+On macOS, if the launcher is not executable, run `chmod +x "Start Get It.command" "Stop Get It.command"` from Terminal. Linux users can run `python3 tools/local_app.py start` and `python3 tools/local_app.py stop` from the repository root. The start command accepts `--no-browser` if needed.
+
+Keep `.env` private. Without a Gemini key the site can open, but live lessons and revision summaries require one.
+
+### Manual setup
 
 ~~~powershell
 python -m venv .venv
@@ -14,12 +25,12 @@ Copy-Item .env.example .env
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
 ~~~
 
-Open http://localhost:8000. Get a key from [Google AI Studio](https://aistudio.google.com/apikey). Keep the key in `.env`. Restart the server after changing it.
+For manual startup, stop the server with Ctrl+C in its terminal.
 
 ## Using the app
 
 - Name your bot from the global header, then choose a subject, study level, topic and teaching time. The topic picker uses the curriculum catalogue and also accepts custom topics.
-- Teach through text or drawings. The brain visualises stored ideas and their weighted connections. Open a topic to inspect its history.
+- Teach through text or drawings. The brain visualises stored ideas and their weighted connections. Open a topic in the notes browser for compact revision notes and diagrams.
 - The countdown begins when teaching starts. At expiry, finish the knowledge check.
 - Close a lesson to keep its visual history. Later lessons use the same bot and restore knowledge for the selected topic.
 - Gemini generates a fresh, level-appropriate knowledge check for each lesson. The check samples the selected topic's scope and carries 50 marks.
@@ -34,10 +45,18 @@ The catalogue contains 574 topic and level entries across the supported subjects
 ## Tests
 
 ~~~powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest
 ~~~
 
-Tests use local fixtures and mocked provider responses. Live lessons require Gemini access and may incur API charges. The estimated spending limit and model are configurable in `.env`.
+With Node.js installed, run the browser module tests in PowerShell as well.
+
+~~~powershell
+$testFiles = @(Get-ChildItem tests -Filter '*.test.mjs' | ForEach-Object FullName)
+node --test $testFiles
+~~~
+
+Tests use isolated local fixtures and mocked provider responses. Live lessons and revision summaries require Gemini access and may incur API charges. The estimated spending limit and model are configurable in `.env`. An optional live API check is available with `python evals/check_api.py` in the activated environment and may incur a charge.
 
 ## Project map
 
