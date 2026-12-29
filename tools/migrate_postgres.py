@@ -13,7 +13,7 @@ import sqlite3
 from contextlib import closing, ExitStack
 from pathlib import Path
 
-MARKERS = {"progress_migrations", "review_migrations"}
+MARKERS = {"progress_migrations", "review_migrations", "topic_link_migrations"}
 IDENTIFIER = re.compile(r"^[a-z_][a-z_0-9]*$")
 
 

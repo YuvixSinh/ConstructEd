@@ -23,7 +23,21 @@ def initialize(db) -> None:
             version INTEGER NOT NULL, created_at REAL NOT NULL, updated_at REAL NOT NULL
         );
         CREATE INDEX IF NOT EXISTS topic_links_lookup ON topic_links(profile_id, topic_key, created_at, id);
+        CREATE TABLE IF NOT EXISTS topic_link_topics (
+            profile_id TEXT NOT NULL, topic_key TEXT NOT NULL, topic TEXT NOT NULL,
+            subject TEXT NOT NULL, level TEXT NOT NULL, PRIMARY KEY(profile_id, topic_key)
+        );
+        CREATE TABLE IF NOT EXISTS topic_link_migrations (name TEXT PRIMARY KEY);
     """)
+    if not db.execute("SELECT 1 FROM topic_link_migrations WHERE name='topics-v1'").fetchone():
+        rows = db.execute("SELECT DISTINCT profile_id, topic_key FROM topic_links").fetchall()
+        for row in rows:
+            subject, level, label = row["topic_key"].split(":", 2)
+            title = label[:1].upper() + label[1:]
+            db.execute("""INSERT INTO topic_link_topics(profile_id, topic_key, topic, subject, level)
+                VALUES (?, ?, ?, ?, ?) ON CONFLICT(profile_id, topic_key) DO NOTHING""",
+                       (row["profile_id"], row["topic_key"], title, subject, level))
+        db.execute("INSERT INTO topic_link_migrations VALUES ('topics-v1') ON CONFLICT(name) DO NOTHING")
 
 
 class Link(BaseModel):
@@ -65,6 +79,20 @@ def _find(db, profile_id: str, ident: str):
     return row
 
 
+@router.get("/api/profiles/{profile_id}/bot/personal-topics")
+def personal_topics(profile_id: str, subject: Subject, level: Level):
+    """List topics with personal notes or links, including after a bot reset."""
+    from . import memory
+
+    with closing(memory.connect()) as db:
+        rows = db.execute("""SELECT topic, subject, level FROM annotation_topics
+            WHERE profile_id=? AND subject=? AND level=?
+            UNION SELECT topic, subject, level FROM topic_link_topics
+            WHERE profile_id=? AND subject=? AND level=? ORDER BY topic""",
+            (profile_id, subject, level, profile_id, subject, level)).fetchall()
+    return {"topics": [dict(row) for row in rows]}
+
+
 @router.get("/api/profiles/{profile_id}/bot/topic-links")
 def list_links(profile_id: str, topic: str = Query(min_length=3, max_length=80),
                subject: Subject = ..., level: Level = ...):
@@ -82,13 +110,17 @@ def create_link(profile_id: str, body: Link, topic: str = Query(min_length=3, ma
                 subject: Subject = ..., level: Level = ...):
     from . import memory
 
-    key, ident, now = _key(topic, subject, level), str(uuid4()), time.time()
+    key, topic, subject, level = memory.topic_key(topic, subject, level)
+    ident, now = str(uuid4()), time.time()
     with closing(memory.connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         count = db.execute("SELECT COUNT(*) FROM topic_links WHERE profile_id=? AND topic_key=?",
                            (profile_id, key)).fetchone()[0]
         if count >= 50:
             raise HTTPException(409, "This topic already has 50 saved resources.")
+        db.execute("""INSERT INTO topic_link_topics(profile_id, topic_key, topic, subject, level)
+            VALUES (?, ?, ?, ?, ?) ON CONFLICT(profile_id, topic_key) DO NOTHING""",
+                   (profile_id, key, topic, subject, level))
         db.execute("INSERT INTO topic_links VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)",
                    (ident, profile_id, key, body.title, body.kind, str(body.url), now, now))
         return {"link": _public(_find(db, profile_id, ident))}
@@ -118,4 +150,7 @@ def delete_link(profile_id: str, ident: str, version: int = Query(ge=1)):
         if row["version"] != version:
             raise HTTPException(409, "This resource changed. Reload it before deleting.")
         db.execute("DELETE FROM topic_links WHERE profile_id=? AND id=?", (profile_id, ident))
+        if not db.execute("SELECT 1 FROM topic_links WHERE profile_id=? AND topic_key=? LIMIT 1",
+                          (profile_id, row["topic_key"])).fetchone():
+            db.execute("DELETE FROM topic_link_topics WHERE profile_id=? AND topic_key=?", (profile_id, row["topic_key"]))
     return {"ok": True}

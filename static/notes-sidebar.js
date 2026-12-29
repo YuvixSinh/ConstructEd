@@ -122,7 +122,7 @@ export function setupNotesSidebar({ api, profileId, subjectName, levelName, open
           const query = new URLSearchParams({ subject, level });
           const [page, annotations] = await Promise.all([
             fetchPage().catch((error) => { if (error.status === 404) return { topics: [], next: null }; throw error; }),
-            api(`/profiles/${encodeURIComponent(profileId)}/bot/note-annotations/topics?${query}`, undefined, "GET"),
+            api(`/profiles/${encodeURIComponent(profileId)}/bot/personal-topics?${query}`, undefined, "GET"),
           ]);
           saved = page.topics || []; next = page.next; annotated = annotations.topics || [];
         }

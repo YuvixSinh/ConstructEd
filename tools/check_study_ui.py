@@ -127,6 +127,8 @@ def main():
             assert fractions_notes.get_attribute("href").startswith("https://www.savemyexams.com/gcse/maths/")
             assert fractions_notes.get_attribute("target") == "_blank"
             assert resources.get_by_text("Physics & Maths Tutor", exact=False).count() > 0
+            page.locator(".source-notes").wait_for()
+            shot("notes")
             personal_links = page.locator(".personal-resources")
             personal_links.get_by_text("Add your own resource link").click()
             personal_links.locator("#resource-title").fill("Fraction practice")
