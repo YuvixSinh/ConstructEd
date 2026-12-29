@@ -52,6 +52,10 @@ def connect() -> sqlite3.Connection:
             bot_id TEXT NOT NULL, topic_key TEXT NOT NULL, fingerprint TEXT NOT NULL,
             payload TEXT NOT NULL, updated_at REAL NOT NULL, PRIMARY KEY(bot_id, topic_key)
         );
+        CREATE TABLE IF NOT EXISTS revision_drafts (
+            bot_id TEXT NOT NULL, topic_key TEXT NOT NULL, sources TEXT NOT NULL,
+            payload TEXT NOT NULL, PRIMARY KEY(bot_id, topic_key)
+        );
     """)
     memory_recall.initialize(db)
     return db
@@ -67,18 +71,20 @@ def topic_key(topic: str, subject: str, level: str) -> tuple[str, str, str, str]
 def _store(bot_id: str, topic: str, subject: str, level: str,
            notebook: list[Belief], messages: list[Message]) -> None:
     key, topic, subject, level = topic_key(topic, subject, level)
+    # Original drawings remain in the lesson history. Topic memory needs only
+    # their descriptions and references, so avoid copying image data on every
+    # future lesson and every topic snapshot.
     snapshot = json.dumps({"notebook": [b.model_dump() for b in notebook],
-                           "messages": [m.model_dump() for m in messages]})
+                           "messages": [m.model_dump(exclude={"drawing_png"}) for m in messages]},
+                          ensure_ascii=False, separators=(",", ":"))
     with _lock, closing(connect()) as db, db:
+        revision.update_draft(db, bot_id, key, revision.sources({"notebook": notebook, "messages": messages}))
         db.execute("""
             INSERT INTO topics VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(bot_id, topic_key) DO UPDATE SET
                 topic=excluded.topic, snapshot=excluded.snapshot, updated_at=excluded.updated_at
         """, (bot_id, key, topic, subject, level, snapshot, time.time()))
         memory_recall.index_topic(db, bot_id, key, topic)
-        digest = revision.fingerprint(revision.sources({"notebook": notebook, "messages": messages}))
-        db.execute("DELETE FROM revision_notes WHERE bot_id=? AND topic_key=? AND fingerprint<>?",
-                   (bot_id, key, digest))
         existing = {r["id"]: r for r in db.execute(
             "SELECT * FROM nodes WHERE bot_id=? AND topic_key=?", (bot_id, key))}
         taught = [b for b in notebook if b.origin == "taught"]

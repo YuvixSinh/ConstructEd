@@ -75,6 +75,12 @@ def revision_notes(profile_id: str, body: revision.Request):
         raise HTTPException(503, str(exc)) from exc
 
 
+@router.get("/api/profiles/{profile_id}/bot/notes/revision")
+def local_revision_notes(profile_id: str, subject: Subject, level: Level, topic: str = Query(min_length=3, max_length=80)):
+    """Read notes maintained locally as the learner teaches."""
+    return revision.local(profile_id, revision.Request(topic=topic, subject=subject, level=level))
+
+
 @router.post("/api/profiles/{profile_id}/bot")
 def set_bot(profile_id: str, body: BotName):
     from . import memory
@@ -99,6 +105,7 @@ def reset_bot(profile_id: str):
         bot_id = bot["bot_id"]
         with memory._lock, closing(memory.connect()) as db, db:
             db.execute("DELETE FROM revision_notes WHERE bot_id=?", (bot_id,))
+            db.execute("DELETE FROM revision_drafts WHERE bot_id=?", (bot_id,))
             db.execute("DELETE FROM topic_terms WHERE bot_id=?", (bot_id,))
             db.execute("DELETE FROM terms WHERE bot_id=?", (bot_id,))
             db.execute("DELETE FROM edges WHERE bot_id=?", (bot_id,))

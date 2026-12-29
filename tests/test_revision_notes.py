@@ -7,7 +7,7 @@ from threading import Event
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main, memory
+from app import main, memory, revision
 from app.llm import LLMError
 from app.models import Belief, Message, Session
 
@@ -71,8 +71,10 @@ def test_revision_is_cached_until_active_taught_notebook_changes(monkeypatch):
         lesson.notebook[0].text = "A fraction names equal parts. The denominator counts them."
         memory.remember(lesson)
         updated = post(client, profile).json()
-        assert updated["status"] == "ready" and updated["cached"] is False
-        assert len(model.calls) == 2
+        assert updated["status"] == "ready" and updated["cached"] is True
+        assert updated["revision"]["sections"][0]["points"][0]["text"] == lesson.notebook[0].text
+        assert updated["revision"]["diagram"] is None
+        assert len(model.calls) == 1
 
 
 def test_empty_topic_never_calls_provider_or_reuses_another_profiles_revision(monkeypatch):
@@ -125,7 +127,11 @@ def test_doubted_ideas_are_qualified_and_diagrams_use_only_active_ideas(monkeypa
         lesson.notebook[0].text += " Updated."
         memory.remember(lesson)
         model.payload["diagram"]["nodes"][0]["belief_ids"] = ["b4"]
-        assert post(client, profile).status_code == 502
+        assert post(client, profile).status_code == 200
+        assert len(model.calls) == 1
+        with pytest.raises(revision.InvalidRevision):
+            revision.validate(revision.Output.model_validate(model.payload),
+                              revision.sources({"notebook": lesson.notebook, "messages": lesson.messages}))
 
 
 def test_same_topic_revisions_are_cached_per_profile(monkeypatch):
@@ -186,7 +192,6 @@ def test_reset_clears_cached_notes_and_rejects_in_flight_generation(monkeypatch)
     model = RevisionModel()
     monkeypatch.setattr(main, "llm", model)
     with TestClient(main.app) as client:
-        assert post(client, profile).status_code == 200
         lesson.notebook[0].text += " An additional example."
         memory.remember(lesson)
         started, release = Event(), Event()
@@ -210,3 +215,4 @@ def test_reset_clears_cached_notes_and_rejects_in_flight_generation(monkeypatch)
         assert post(client, profile).json()["status"] == "empty"
     with closing(memory.connect()) as db:
         assert db.execute("SELECT COUNT(*) FROM revision_notes").fetchone()[0] == 0
+        assert db.execute("SELECT COUNT(*) FROM revision_drafts").fetchone()[0] == 0

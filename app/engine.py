@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from . import curriculum, guards, prompts
+from . import curriculum, guards, memory_graph, prompts
 from .exam_history import signature as exam_signature
 from .llm import LLMError
 from .models import (Belief, ChatOut, CompareOut, Exam, ExaminerOut, Level, Mark, MarkerOut, Message, Question, RewriteOut,
@@ -36,7 +36,7 @@ def complete_answers(items, questions) -> bool:
 
 
 def block(tag: str, data) -> str:
-    body = data if isinstance(data, str) else json.dumps(data, ensure_ascii=False, indent=1)
+    body = data if isinstance(data, str) else json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     return f"<{tag}>\n{body.replace('</', '< /')}\n</{tag}>"
 
 
@@ -44,6 +44,37 @@ def notebook_view(notebook: list[Belief]) -> list[dict]:
     """What the bot may see of its own notebook. No truth flags, and no replaced beliefs."""
     return [{"id": b.id, "belief": b.text, "confidence": b.confidence, "status": b.status}
             for b in notebook if b.status != "replaced"]
+
+
+def teaching_notebook(notebook: list[Belief], query: str, changed_ids: set[str] | None = None) -> list[dict]:
+    """Select a bounded, relevant working set for a teaching turn.
+
+    Exams still receive the complete notebook. Changes are prioritised so the
+    reply can refer to the latest explanation, and older related ideas are
+    retrieved by word overlap. Output retains notebook order for consistency.
+    """
+    active = [(i, b) for i, b in enumerate(notebook) if b.status != "replaced"]
+    if len(active) <= 24 and sum(len(b.text) for _, b in active) <= 10000:
+        return notebook_view([b for _, b in active])
+    terms = memory_graph._terms(query)
+    changed_ids = changed_ids or set()
+
+    def priority(item):
+        i, belief = item
+        words = memory_graph._terms(belief.text)
+        overlap = len(terms & words) / max(1, len(terms))
+        return (belief.id in changed_ids, overlap, i)
+
+    selected = []
+    size = 0
+    for i, belief in sorted(active, key=priority, reverse=True):
+        if len(selected) >= 24:
+            break
+        if size + len(belief.text) > 10000 and selected:
+            continue
+        selected.append((i, belief))
+        size += len(belief.text)
+    return notebook_view([b for _, b in sorted(selected, key=lambda pair: pair[0])])
 
 
 # ---------- exam setup ----------
@@ -175,8 +206,9 @@ def teach(llm, s: Session, text: str, image: str | None = None, recalled: list[d
     """One teaching turn: update the notebook, then let Pip reply."""
     mid = f"m{len(s.messages) + 1}"
     last = next((m.text for m in reversed(s.messages) if m.role == "pip"), "")
+    query = f"{text} {last}"
     out = llm.call("updater", prompts.UPDATER, "\n".join([
-        block("notebook", notebook_view(s.notebook)), block("pips_last_message", last),
+        block("notebook", teaching_notebook(s.notebook, query)), block("pips_last_message", last),
         block("recalled_context", recalled or []),
         block("teacher_message", text or "(no text, only a drawing)"),
     ]), UpdaterOut, image=image)
@@ -186,11 +218,12 @@ def teach(llm, s: Session, text: str, image: str | None = None, recalled: list[d
     msg = Message(id=mid, lesson_id=s.brain_id, role="teacher", text=text, has_drawing=bool(image),
                   drawing_png=image, drawing_description=out.drawing_description if image else None)
     draft.messages.append(msg)
+    changed_ids = {b.id for b in draft.notebook if any(h.message_id == mid for h in b.history)}
     reply = llm.call("chat", prompts.CHAT.replace("Pip", s.bot_name), "\n".join([
         block("topic", s.topic), block("focus", s.exam.focus if s.exam and s.exam.focus else s.topic),
         block("subject", s.subject), block("study_level", LEVEL_GUIDANCE[s.level]),
         block("recalled_context", recalled or []),
-        block("notebook", notebook_view(draft.notebook)),
+        block("notebook", teaching_notebook(draft.notebook, query, changed_ids)),
         block("just_changed", [{"change": c.op, "before": c.before, "after": c.after} for c in changes] or "nothing"),
         block("conversation", [{"from": m.role, "text": m.text, **({"drawing_shows": m.drawing_description} if m.has_drawing else {})}
                                for m in draft.messages[-12:]]),

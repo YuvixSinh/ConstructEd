@@ -87,6 +87,92 @@ def fingerprint(ideas: list[dict]) -> str:
     return hashlib.sha256(data.encode()).hexdigest()
 
 
+def _signatures(ideas: list[dict]) -> dict[str, str]:
+    """Track note-relevant changes without storing another copy of the notebook."""
+    return {idea["id"]: fingerprint([{k: idea[k] for k in ("text", "status", "drawing_descriptions")}])
+            for idea in ideas}
+
+
+def _merge(payload: dict, previous: dict[str, str], ideas: list[dict]) -> dict:
+    """Keep unaffected notes and replace only points whose source changed."""
+    current = _signatures(ideas)
+    changed = {key for key in previous.keys() | current.keys() if previous.get(key) != current.get(key)}
+    if not changed:
+        return payload
+    sections = []
+    covered = set()
+    needs_review = set(changed)
+    for section in payload.get("sections", []):
+        points = []
+        for point in section["points"]:
+            refs = set(point["belief_ids"])
+            if refs & changed:
+                needs_review.update(refs)
+            else:
+                points.append(point)
+                covered.update(refs)
+        if points:
+            sections.append({**section, "points": points})
+
+    for status, heading in (("active", "Taught ideas"), ("doubted", "Ideas to revisit")):
+        points = [{"text": idea["text"], "belief_ids": [idea["id"]], "uncertain": status == "doubted"}
+                  for idea in ideas if idea["status"] == status and idea["id"] in needs_review - covered]
+        if points:
+            section = next((s for s in sections if s["heading"] == heading), None)
+            if section:
+                section["points"].extend(points)
+            else:
+                sections.append({"heading": heading, "points": points})
+
+    diagram = payload.get("diagram")
+    if diagram:
+        nodes = [node for node in diagram["nodes"] if not set(node["belief_ids"]) & changed]
+        ids = {node["id"] for node in nodes}
+        edges = [edge for edge in diagram["edges"] if edge["source"] in ids and edge["target"] in ids]
+        diagram = {"nodes": nodes, "edges": edges} if nodes else None
+    return {"sections": sections, "diagram": diagram}
+
+
+def update_draft(db, bot_id: str, key: str, ideas: list[dict]) -> None:
+    """Maintain notes during a teaching save, entirely locally and incrementally.
+
+    Existing AI-polished notes remain useful. New or changed ideas are appended
+    verbatim with their source IDs; no provider request is needed on a turn.
+    """
+    draft = db.execute("SELECT sources, payload FROM revision_drafts WHERE bot_id=? AND topic_key=?",
+                       (bot_id, key)).fetchone()
+    cached = db.execute("SELECT fingerprint, payload FROM revision_notes WHERE bot_id=? AND topic_key=?",
+                        (bot_id, key)).fetchone()
+    if not ideas:
+        db.execute("DELETE FROM revision_drafts WHERE bot_id=? AND topic_key=?", (bot_id, key))
+        db.execute("DELETE FROM revision_notes WHERE bot_id=? AND topic_key=?", (bot_id, key))
+        return
+    previous = {}
+    payload = {"sections": [], "diagram": None}
+    if draft:
+        previous = json.loads(draft["sources"])
+        payload = json.loads(draft["payload"])
+    elif cached:
+        # Upgrade existing stores using the previous topic snapshot as a baseline.
+        old = db.execute("SELECT snapshot FROM topics WHERE bot_id=? AND topic_key=?", (bot_id, key)).fetchone()
+        if old:
+            from .models import Belief, Message
+            data = json.loads(old["snapshot"])
+            old_ideas = sources({"notebook": [Belief.model_validate(b) for b in data["notebook"]],
+                                "messages": [Message.model_validate(m) for m in data["messages"]]})
+            if fingerprint(old_ideas) == cached["fingerprint"]:
+                previous = _signatures(old_ideas)
+                payload = json.loads(cached["payload"])
+    merged = _merge(payload, previous, ideas)
+    db.execute("""INSERT OR REPLACE INTO revision_drafts VALUES (?, ?, ?, ?)""",
+               (bot_id, key, json.dumps(_signatures(ideas)), json.dumps(merged, ensure_ascii=False)))
+    if cached:
+        polished = _merge(json.loads(cached["payload"]), previous, ideas) if previous else merged
+        db.execute("""UPDATE revision_notes SET fingerprint=?, payload=?, updated_at=?
+                      WHERE bot_id=? AND topic_key=?""",
+                   (fingerprint(ideas), json.dumps(polished, ensure_ascii=False), time.time(), bot_id, key))
+
+
 def validate(output: Output, ideas: list[dict]) -> dict:
     statuses = {idea["id"]: idea["status"] for idea in ideas}
 
@@ -125,6 +211,34 @@ def validate(output: Output, ideas: list[dict]) -> dict:
 def _snapshot(bot_id, topic, subject, level):
     from . import memory
     return sources(memory.restore(bot_id, topic, subject, level))
+
+
+def local(profile_id: str, request: Request) -> dict:
+    """Read the incrementally maintained notes without calling a model."""
+    from . import memory
+
+    key, topic, subject, level = memory.topic_key(request.topic, request.subject, request.level)
+    base = {"topic": topic, "subject": subject, "level": level}
+    with memory._lock:
+        with closing(memory.connect()) as db, db:
+            bot = db.execute("SELECT bot_id FROM bots WHERE profile_id=?", (profile_id,)).fetchone()
+            if not bot:
+                return {**base, "status": "empty", "cached": True, "revision": None}
+            bot_id = bot["bot_id"]
+            polished = db.execute("SELECT payload FROM revision_notes WHERE bot_id=? AND topic_key=?",
+                                  (bot_id, key)).fetchone()
+            draft = db.execute("SELECT payload FROM revision_drafts WHERE bot_id=? AND topic_key=?",
+                               (bot_id, key)).fetchone()
+            if not draft and not polished:
+                ideas = _snapshot(bot_id, topic, subject, level)
+                if ideas:
+                    update_draft(db, bot_id, key, ideas)
+                    draft = db.execute("SELECT payload FROM revision_drafts WHERE bot_id=? AND topic_key=?",
+                                       (bot_id, key)).fetchone()
+            row = polished or draft
+            if not row:
+                return {**base, "status": "empty", "cached": True, "revision": None}
+            return {**base, "status": "ready", "cached": True, "revision": json.loads(row["payload"])}
 
 
 def generate(profile_id: str, request: Request, llm) -> dict:
