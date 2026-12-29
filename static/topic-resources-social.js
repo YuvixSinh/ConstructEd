@@ -23,22 +23,22 @@ const papers = {
 };
 const rows = [
   ["business","foundation","Needs and wants","https://www.savemyexams.com/gcse/business/aqa/17/revision-notes/marketing/identifying-and-understanding-customers/customer-needs-and-wants/",null],
-  ["business","foundation","Enterprise ideas","https://www.savemyexams.com/gcse/business/ocr/17/revision-notes/business-activity/business-enterprise-and-entrepreneurship/the-nature-of-enterprise/",null],
-  ["business","foundation","Household budgeting","https://www.savemyexams.com/gcse/business/ocr/17/revision-notes/finance/cash-and-cash-flow/cash-flow-forecasting/",null],
-  ["business","foundation","Advertising basics","https://www.savemyexams.com/gcse/business/ocr/17/revision-notes/marketing/the-marketing-mix/promotion-advertising/",null],
+  ["business","foundation","Enterprise ideas","https://www.savemyexams.com/gcse/business/ocr/17/revision-notes/business-activity/business-enterprise-and-entrepreneurship/the-nature-of-enterprise/","https://www.savemyexams.com/gcse/business/ocr/17/topic-questions/business-activity/business-enterprise-and-entrepreneurship/exam-questions/"],
+  ["business","foundation","Household budgeting","https://www.savemyexams.com/gcse/business/ocr/17/revision-notes/finance/cash-and-cash-flow/cash-flow-forecasting/","https://www.savemyexams.com/gcse/business/ocr/17/topic-questions/business-activity/business-planning/exam-questions/"],
+  ["business","foundation","Advertising basics","https://www.savemyexams.com/gcse/business/ocr/17/revision-notes/marketing/the-marketing-mix/promotion-advertising/","https://www.savemyexams.com/gcse/business/ocr/17/topic-questions/marketing/the-role-of-marketing/exam-questions/"],
   ["economics","foundation","Scarcity and choices","https://www.savemyexams.com/igcse/economics/edexcel/17/revision-notes/the-market-system/the-economic-problem/the-nature-of-the-economic-problem/",null],
   ["economics","foundation","Money and spending","https://www.savemyexams.com/igcse/economics/cie/20/revision-notes/3-microeconomic-decision-makers/3-1-money-and-banking/3-1-1-understanding-money/",null],
   ["economics","foundation","Prices and markets","https://www.savemyexams.com/igcse/economics/cie/20/revision-notes/2-the-allocation-of-resources/2-6-price-changes/2-6-1-changing-market-conditions/",null],
-  ["economics","foundation","Public spending basics","https://www.savemyexams.com/igcse/economics/cie/20/revision-notes/4-government-and-the-macroeconomy/4-3-fiscal-policy/4-3-1-the-government-budget/",null],
-  ["psychology","foundation","Memory basics","https://www.savemyexams.com/gcse/psychology/ocr/17/revision-notes/memory/theories-of-memory/the-multi-store-model-of-memory/",null],
-  ["psychology","foundation","Attention and perception","https://www.savemyexams.com/gcse/psychology/aqa/19/revision-notes/perception/factors-affecting-perception/the-effect-of-expectation-on-perception/",null],
+  ["economics","foundation","Public spending basics","https://www.savemyexams.com/igcse/economics/cie/20/revision-notes/4-government-and-the-macroeconomy/4-3-fiscal-policy/4-3-1-the-government-budget/","https://www.savemyexams.com/igcse/economics/edexcel/17/topic-questions/government-and-the-economy/government-policies/exam-questions/"],
+  ["psychology","foundation","Memory basics","https://www.savemyexams.com/gcse/psychology/ocr/17/revision-notes/memory/theories-of-memory/the-multi-store-model-of-memory/","https://www.savemyexams.com/gcse/psychology/aqa/19/topic-questions/memory/structures-of-memory/exam-questions/"],
+  ["psychology","foundation","Attention and perception","https://www.savemyexams.com/gcse/psychology/aqa/19/revision-notes/perception/factors-affecting-perception/the-effect-of-expectation-on-perception/","https://www.savemyexams.com/gcse/psychology/aqa/19/topic-questions/perception/factors-affecting-perception/exam-questions/"],
   ["psychology","foundation","Observing behaviour","https://www.savemyexams.com/gcse/psychology/ocr/17/revision-notes/research-methods/designing-research-methods/observations/",null],
-  ["psychology","foundation","Research ethics basics","https://www.savemyexams.com/gcse/psychology/ocr/17/revision-notes/research-methods/sampling-ethics-reliability-and-validity/ethical-considerations/",null],
+  ["psychology","foundation","Research ethics basics","https://www.savemyexams.com/gcse/psychology/ocr/17/revision-notes/research-methods/sampling-ethics-reliability-and-validity/ethical-considerations/","https://www.savemyexams.com/gcse/psychology/ocr/17/topic-questions/research-methods/sampling-ethics-reliability-and-validity/exam-questions/"],
   ["sociology","foundation","Social groups","https://www.savemyexams.com/gcse/sociology/wjec-eduqas/17/revision-notes/key-concepts-and-processes-of-cultural-transmission/key-sociological-concepts/key-sociological-concepts/",null],
-  ["sociology","foundation","Social rules and norms","https://www.savemyexams.com/gcse/sociology/wjec-eduqas/17/revision-notes/key-concepts-and-processes-of-cultural-transmission/social-control/socialisation-and-social-control/",null],
-  ["sociology","foundation","Identity and society","https://www.savemyexams.com/gcse/sociology/wjec-eduqas/17/revision-notes/key-concepts-and-processes-of-cultural-transmission/key-sociological-concepts/key-sociological-concepts/",null],
-  ["sociology","foundation","Public institutions","https://www.savemyexams.com/gcse/sociology/aqa/17/revision-notes/the-sociological-approaches-and-research-methods/introduction-to-sociology/what-are-social-structures-processes-and-issues/",null],
-  ["religious-studies","foundation","Religious beliefs and practices","https://www.savemyexams.com/gcse/religious-studies/aqa/a/18/revision-notes/1-christianity/1-4-christianity-key-practices-worship-and-festivals/1-4-2-the-sacraments/",null],
+  ["sociology","foundation","Social rules and norms","https://www.savemyexams.com/gcse/sociology/wjec-eduqas/17/revision-notes/key-concepts-and-processes-of-cultural-transmission/social-control/socialisation-and-social-control/","https://www.savemyexams.com/gcse/sociology/wjec-eduqas/17/topic-questions/key-concepts-and-processes-of-cultural-transmission/social-control/exam-questions/"],
+  ["sociology","foundation","Identity and society","https://www.savemyexams.com/gcse/sociology/wjec-eduqas/17/revision-notes/key-concepts-and-processes-of-cultural-transmission/key-sociological-concepts/key-sociological-concepts/","https://www.savemyexams.com/gcse/sociology/wjec-eduqas/17/topic-questions/key-concepts-and-processes-of-cultural-transmission/key-sociological-concepts/exam-questions/"],
+  ["sociology","foundation","Public institutions","https://www.savemyexams.com/gcse/sociology/aqa/17/revision-notes/the-sociological-approaches-and-research-methods/introduction-to-sociology/what-are-social-structures-processes-and-issues/","https://www.savemyexams.com/gcse/sociology/wjec-eduqas/17/topic-questions/education/the-structure-of-britains-education-system/exam-questions/"],
+  ["religious-studies","foundation","Religious beliefs and practices","https://www.savemyexams.com/gcse/religious-studies/aqa/a/18/revision-notes/1-christianity/1-4-christianity-key-practices-worship-and-festivals/1-4-2-the-sacraments/","https://www.savemyexams.com/gcse/religious-studies/aqa/a/18/topic-questions/2-islam/2-3-islam-key-beliefs-authority/exam-questions/"],
   ["religious-studies","foundation","Moral reasoning","https://www.savemyexams.com/gcse/religious-studies/wjec-eduqas/16/revision-notes/issues-of-good-and-evil/beliefs-about-good-and-evil/the-nature-of-good-and-evil/",null],
   ["religious-studies","foundation","Sacred texts and interpretation","https://www.savemyexams.com/gcse/religious-studies/aqa/a/18/revision-notes/4-judaism/4-5-judaism-key-practices-worship/4-5-4-the-tenakh-and-the-talmud/",null],
   ["religious-studies","foundation","Worldviews","https://www.savemyexams.com/gcse/religious-studies/edexcel/b/16/revision-notes/islam-philosophy-and-social-justice/islam-philosophy-of-religion/islam-and-visions/",null],
@@ -106,13 +106,17 @@ function noteTitle(url, topic) {
   }
   return `Revision notes · ${topic}`;
 }
+function questionTitle(url) {
+  const slug = url.split("/").at(-3).replace(/^\d+(?:-\d+)*-/, "").replace(/-/g, " ");
+  return `Topic questions · ${slug}`;
+}
 export const SOCIAL_SUBJECT_RESOURCES = rows.map(([subject, level, topic, notes, questions]) => {
   const foundation = level === "foundation";
   const hint = foundation ? "GCSE extension" : undefined;
   const paper = papers[subject][level === "challenge" ? 1 : 0];
   const resources = [];
-  if (notes) resources.push(resource(notes, "Revision notes", noteTitle(notes, topic), hint, "Related subtopic"));
-  if (questions) resources.push(resource(questions, "Practice questions", "Topic questions", hint, "Related subtopic"));
+  if (notes) resources.push(resource(notes, "Revision notes", noteTitle(notes, topic), hint, "Related topic"));
+  if (questions) resources.push(resource(questions, "Practice questions", questionTitle(questions), hint, "Related topic"));
   else resources.push(resource(paper, "Practice questions", "Full question paper", hint, "Whole paper · check the questions for this topic"));
   return { subject: subject.replace("-", "_"), level, topic, resources };
 });
