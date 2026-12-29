@@ -50,6 +50,36 @@
 .note-evidence { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 6px; }
 .note-evidence blockquote { border-left: 2px solid var(--accent); margin: 5px 0; padding-left: 8px; }
 .leaderboard-filter { margin: 12px 0; }
+
+.notes-topic-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: calc(100% - 16px); margin: 3px 8px 3px 16px; padding: 7px 10px; min-height: 40px; border-radius: 9px; background: transparent; text-align: left; color: var(--ink); font-size: .87rem; overflow-wrap: anywhere; }
+.notes-topic-link:hover:not(:disabled) { background: var(--accent-wash); color: var(--accent-dark); }
+.notes-topic-link .note-count { flex: none; }
+.notes-page { max-width: 920px; padding-top: clamp(8px, 3vw, 32px); }
+.notes-back { margin-bottom: 22px; }
+.notes-page-heading { padding: clamp(20px, 4vw, 36px); margin-bottom: 18px; border-radius: var(--round); background: linear-gradient(135deg, #eae7ff, #f7f5ff 75%); border: 1px solid #dedbf9; overflow-wrap: anywhere; }
+.notes-page-heading h1 { font-size: clamp(1.9rem, 4.5vw, 3rem); }
+.notes-page-heading .session-context { margin-bottom: 0; }
+.revision-section, .note-empty { background: var(--card); border: 1px solid var(--line); border-radius: var(--round); padding: clamp(18px, 3vw, 28px); margin: 0 0 14px; box-shadow: 0 5px 20px #211c5009; overflow-wrap: anywhere; }
+.revision-section h2 { color: var(--accent-dark); }
+.revision-points { margin: 0; padding-left: 1.35em; }
+.revision-points li { padding: .35em 0; }
+.uncertain-tag { display: inline-block; margin-left: .5em; padding: .12em .6em; border-radius: 999px; background: #fff0d2; color: #674300; font-size: .75rem; font-weight: 650; }
+.source-notes > summary { color: var(--accent-dark); font-weight: 650; cursor: pointer; }
+.diagram-layout { display: grid; grid-template-columns: minmax(160px, .8fr) minmax(0, 1fr); gap: 20px; align-items: center; }
+.diagram-layout svg { width: 100%; max-width: 350px; margin: auto; }
+.diagram-layout line { stroke: #8178dc; stroke-width: 1.8; }
+.diagram-layout marker path { fill: #8178dc; }
+.diagram-layout circle { fill: var(--accent-wash); stroke: var(--accent); stroke-width: 2; }
+.diagram-layout text { fill: var(--accent-dark); font-size: 13px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.diagram-key, .diagram-links { padding-left: 1.4em; margin: .5em 0; }
+.diagram-links { color: var(--soft); font-size: .9rem; }
+.active-lesson { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid #dedbf9; }
+.active-lesson p { margin: 0; }
+@media (max-width: 600px) {
+  .diagram-layout { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .active-lesson { align-items: stretch; flex-direction: column; }
+  .notes-back { margin-bottom: 14px; }
+}
 .leaderboard-filter label { font-size: .85rem; }
 .leaderboard-filter select { width: 100%; }
 main { container: app / inline-size; }

@@ -3,6 +3,8 @@ import { Pad } from "./canvas.js";
 import { setupProfileControls } from "./profile-controls.js";
 import { setupTopicSearch } from "./topic-search.js";
 import { setupNotesSidebar } from "./notes-sidebar.js";
+import { buildNotesHash, parseNotesHash } from "./notes-route.js";
+import { renderNotesView } from "./notes-view.js";
 import { prepareGraph, graphSummary } from "./graph-data.js";
 import { renderTopicBests, renderLeaderboard, renderProgress, questionMark, renderRubric } from "./score-display.js";
 
@@ -28,6 +30,7 @@ let historySnapshot = null;
 let profileReady = false, profileName = null, profileGraph = null, profileTopics = [];
 let notesSidebar = null, leaderboardRun = 0;
 let profileFetchRun = 0, profileLoad = null, lastProfileRefresh = "";
+let currentScreen = "start", notesActive = false, notesPrevious = "start";
 function browserProfileId() {
   let id;
   try { id = localStorage.getItem("gotit-profile"); } catch { /* Storage is optional. */ }
@@ -324,13 +327,46 @@ function showError(message, label, action) {
   if (message) $("error").scrollIntoView({ block: "nearest" });
 }
 function show(name) {
+  if (notesActive && name !== "notes") { notesPrevious = name; return; }
+  currentScreen = name;
   if (session) updateNames();
   for (const s of document.querySelectorAll(".screen")) s.hidden = s.id !== "screen-" + name;
   window.scrollTo(0, 0);
   $("log").scrollTop = $("log").scrollHeight;
   const h = [...$("screen-" + name).querySelectorAll("h1")].find((x) => x.offsetParent);
   h?.focus({ preventScroll: true });
-  if (name === "start") { loadSavedBrains(); loadLeaderboard(); }
+  if (name === "start") {
+    $("active-lesson").hidden = !session;
+    if (session) $("active-lesson-topic").textContent = session.focus || session.topic;
+    loadSavedBrains(); loadLeaderboard();
+  }
+}
+
+function syncNotesRoute() {
+  const selection = parseNotesHash(location.hash);
+  if (selection) {
+    if (!notesActive) notesPrevious = currentScreen;
+    notesActive = true;
+    show("notes");
+    renderNotesView({ selection, api, profileId, subjectName, levelName });
+  } else if (notesActive) {
+    notesActive = false;
+    show(notesPrevious);
+  }
+}
+function openTopic(topic) {
+  history.pushState({ notesNavigation: true }, "", buildNotesHash(topic));
+  syncNotesRoute();
+}
+function goHome() {
+  if (busy) return;
+  if (notesActive) {
+    history.pushState(null, "", location.pathname + location.search);
+    notesActive = false;
+  }
+  historySnapshot = null;
+  show("start");
+  showHeroBrain();
 }
 const remember = (id) => { try { id ? sessionStorage.setItem("gotit", id) : sessionStorage.removeItem("gotit"); } catch { /* storage is optional */ } };
 
@@ -339,6 +375,11 @@ async function begin(body) {
   if (busy) return;
   const options = lessonOptions();
   if (!options) return;
+  if (session) {
+    if (!window.confirm("Starting a new lesson will close your current lesson. Continue?")) return;
+    await closeLesson();
+    if (session) return;
+  }
   busy = true;
   showError();
   try {
@@ -437,9 +478,11 @@ async function startTeaching() {
     $("begin").disabled = false;
   }
 }
-function openLesson() {
-  pad.reset();
-  $("text").value = $("caption").value = "";
+function openLesson(keepDraft = false) {
+  if (!keepDraft) {
+    pad.reset();
+    $("text").value = $("caption").value = "";
+  }
   drawLesson();
   show("teach");
   startClock();
@@ -697,7 +740,7 @@ async function restoreSessionView() {
       const stop = waiting(botName() + " is sitting the exam", ["The answers are being marked."]);
       try { await finishExam(); } finally { stop(); }
     } else if (session.teaching_started_at != null || session.messages.length) {
-      openLesson();
+      openLesson(true);
       if (session.state === "error") showError(session.error, "Try the exam again", sitExam);
     } else await waitForLesson();
 }
@@ -728,7 +771,7 @@ $("topic-form").addEventListener("submit", (e) => {
   begin({ topic });
 });
 setupTopicSearch(api);
-notesSidebar = setupNotesSidebar({ api, profileId, subjectName, levelName });
+notesSidebar = setupNotesSidebar({ api, subjectName, levelName, openTopic });
 notesSidebar.update(profileTopics);
 $("leaderboard-level").addEventListener("change", loadLeaderboard);
 $("begin").addEventListener("click", startTeaching);
@@ -748,7 +791,24 @@ $("ready").addEventListener("click", sitExam);
 $("again").addEventListener("click", leave);
 $("close-lesson").addEventListener("click", closeLesson);
 $("history-back").addEventListener("click", leave);
-$("home").addEventListener("click", () => session?.brain_id ? closeLesson() : leave());
+$("home").addEventListener("click", goHome);
+document.querySelector(".skip").addEventListener("click", (event) => {
+  event.preventDefault();
+  $("main").focus();
+});
+$("notes-back").addEventListener("click", () => {
+  if (history.state?.notesNavigation) history.back();
+  else { history.replaceState(null, "", location.pathname + location.search); syncNotesRoute(); }
+});
+$("resume-lesson").addEventListener("click", async () => {
+  if (busy || !session) return;
+  busy = true;
+  try { await restoreSessionView(); }
+  catch (e) { showError(e.message); }
+  finally { busy = false; }
+});
+window.addEventListener("hashchange", syncNotesRoute);
+syncNotesRoute();
 api("/health").then((h) => {
   if (h.live) return;
   $("live-off").hidden = false;

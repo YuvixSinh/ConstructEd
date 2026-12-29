@@ -14,7 +14,7 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
-  <button class="brand" id="home" type="button"><span class="brand-mark" aria-hidden="true">?</span> Get It?</button>
+  <button class="brand" id="home" type="button" aria-label="Get It? home"><span class="brand-mark" aria-hidden="true">?</span> Get It?</button>
   <span class="top-note">AI teaching studio</span>
   <button type="button" class="secondary" id="notes-toggle" aria-controls="notes-sidebar" aria-expanded="false">Browse notes</button>
   <div class="global-bot" aria-label="Your persistent bot">
@@ -34,12 +34,25 @@
   <nav id="notes-tree" aria-label="Subjects and topics"></nav>
 </aside>
 
-<main id="main">
+<main id="main" tabindex="-1">
+  <section class="screen notes-page" id="screen-notes" hidden>
+    <button type="button" class="secondary notes-back" id="notes-back">← Back to previous view</button>
+    <div class="notes-page-heading">
+      <p class="notes-kicker">Learning library</p>
+      <h1 tabindex="-1" id="notes-view-title">Topic notes</h1>
+      <p class="session-context" id="notes-view-context"></p>
+    </div>
+    <div id="notes-view-body" aria-live="polite"></div>
+  </section>
   <noscript><p class="banner">Get It? needs JavaScript to run.</p></noscript>
   <div class="banner" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" class="link" id="error-action" hidden></button></div>
 
   <!-- Start -->
   <section class="screen landing" id="screen-start">
+    <div class="card active-lesson" id="active-lesson" hidden>
+      <div><strong>Lesson in progress</strong><p class="small" id="active-lesson-topic"></p></div>
+      <button type="button" class="secondary" id="resume-lesson">Return to lesson</button>
+    </div>
     <div class="hero">
       <div class="hero-copy">
         <p class="eyebrow"><span class="eyebrow-dot"></span> Interactive learning lab</p>

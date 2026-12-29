@@ -29,25 +29,7 @@ export function selectCatalogueTopics(catalogue, subject) {
   return catalogue.filter((entry) => entry.subject === subject);
 }
 
-function noteCard(note) {
-  const card = node("article", "", "note-card");
-  card.append(node("p", note.text), node("p", `${note.status} · ${note.confidence} confidence`, "small"));
-  if (note.history?.length) {
-    const history = node("details", "", "note-history");
-    history.append(node("summary", "Teaching evidence"));
-    for (const change of note.history) {
-      const entry = node("div", "", "note-evidence");
-      entry.append(node("p", `${change.op} · ${change.evidence_type}${change.from_drawing ? " · Drawing" : ""}`, "small"));
-      if (change.before && change.after) entry.append(node("p", `${change.before} → ${change.after}`));
-      if (change.quote) entry.append(node("blockquote", change.quote));
-      history.append(entry);
-    }
-    card.append(history);
-  }
-  return card;
-}
-
-export function setupNotesSidebar({ api, profileId, subjectName, levelName }) {
+export function setupNotesSidebar({ api, subjectName, levelName, openTopic }) {
   const sidebar = $("notes-sidebar"), toggle = $("notes-toggle"), close = $("notes-close");
   const backdrop = $("notes-backdrop"), tree = $("notes-tree");
   const compact = matchMedia("(max-width: 999px)");
@@ -101,48 +83,13 @@ export function setupNotesSidebar({ api, profileId, subjectName, levelName }) {
   });
 
   function addTopic(parent, topic) {
-    const detail = branch(topic.topic, JSON.stringify([topic.subject, topic.level, topic.topic]));
-    if (topic.node_count) {
-      detail.querySelector("summary").append(node("span", ` · ${topic.node_count} ideas`, "note-count"));
-    }
-    const content = node("div", "", "note-content");
-    detail.append(content);
-    let loaded = false;
-    detail.addEventListener("toggle", async () => {
-      if (!detail.open || loaded) return;
-      loaded = true;
-      const scope = node("div", "", "note-scope");
-      if (topic.focus) scope.append(node("p", `Curriculum scope · ${topic.focus}`, "small"));
-      if (topic.objectives?.length) {
-        const objectives = node("ul", "", "scope-objectives");
-        topic.objectives.forEach((objective) => objectives.append(node("li", objective)));
-        scope.append(objectives);
-      }
-      if (topic.source) {
-        const source = node("a", "View curriculum source", "small");
-        source.href = topic.source; source.target = "_blank"; source.rel = "noopener noreferrer";
-        scope.append(source);
-      }
-      if (!topic.node_count) {
-        content.replaceChildren(scope, node("p", "No taught ideas for this topic yet.", "small"));
-        return;
-      }
-      content.replaceChildren(scope, node("p", "Loading notes…", "small"));
-      try {
-        const query = new URLSearchParams({ subject: topic.subject, level: topic.level, topic: topic.topic });
-        const data = await api(`/profiles/${encodeURIComponent(profileId)}/bot/notes?${query}`);
-        const notes = Array.isArray(data.notes) ? data.notes : [];
-        content.replaceChildren(scope, ...(notes.length ? notes.map(noteCard) : [node("p", "No saved ideas for this topic.", "small")]));
-      } catch {
-        loaded = false;
-        const retry = node("button", "Try again", "secondary");
-        retry.type = "button";
-        retry.addEventListener("click", () => { detail.open = false; detail.open = true; });
-        content.replaceChildren(node("p", "Notes could not be loaded.", "small"), retry);
-      }
-    });
-    parent.append(detail);
-    if (expandedKeys.has(detail.dataset.key)) detail.open = true;
+    const link = node("button", "", "notes-topic-link");
+    link.type = "button";
+    link.setAttribute("aria-label", `View notes for ${topic.topic}`);
+    link.append(node("span", topic.topic));
+    if (topic.node_count) link.append(node("span", `${topic.node_count} ideas`, "note-count"));
+    link.addEventListener("click", () => { setOpen(false); openTopic(topic); });
+    parent.append(link);
   }
 
   function addLevel(parent, subject, level) {
