@@ -50,6 +50,8 @@ For manual startup, stop the server with Ctrl+C in its terminal.
 
 The browser stores a local learner profile identifier. History is associated with that browser and is not a sign-in account. The server stores topic memory, references, reviews, lesson snapshots and the seeded curriculum catalogue under `.local/` by default. Use the [backup and deployment instructions](docs/launch-readiness.md) to preserve data.
 
+An optional PostgreSQL backend stores learner memory and lesson history. Install `requirements-postgres.txt` and set `LEARNER_DATABASE_URL` to enable it. The curriculum remains local. See the [PostgreSQL migration guide](docs/postgres.md) before moving existing data. The application still runs with one worker.
+
 Notes update automatically when teaching is saved. Opening notes reads the locally maintained record and makes no Gemini request. The ideas reflect what was taught and may need checking against course materials. Quick recall uses one combined Gemini request per teaching turn. Full checks use separate notebook and reply requests.
 
 ## Curriculum

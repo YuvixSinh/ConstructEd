@@ -14,17 +14,19 @@ Use the persistent blueprint as the Render blueprint file, or configure the equi
 
 `/api/ready` checks the data stores and initializes the catalogue. `/api/health` reports whether live teaching is available. Availability also depends on the configured spending limit. The default $2.50 limit is cumulative and stops new model calls when exhausted. An operator must choose an appropriate budget and reconcile the ledger with provider billing. This estimate is not a provider-enforced spending cap.
 
-SQLite uses WAL for the learner stores and serializes writes. The persistent disk is attached to one instance. Horizontal scaling, shared session coordination and a managed relational database remain future work. The current architecture should be load tested with the intended traffic before admitting a large cohort.
+SQLite uses WAL for the learner stores and serializes writes. The persistent disk is attached to one instance. An optional [PostgreSQL backend](postgres.md) provides managed learner storage and bounded connection pools. Writes remain serialized per store. Horizontal scaling and shared session coordination remain future work. The current architecture should be load tested with the intended traffic before admitting a large cohort.
 
 ## Data operations
 
-Create a backup to a new directory with the app's configured paths:
+For SQLite, create a backup to a new directory with the app's configured paths:
 
 ```powershell
 .\.venv\Scripts\python.exe -m tools.backup_data --output backups/pilot-2026-12-29
 ```
 
 The tool uses SQLite's online backup API for each database, checks each copy and includes the spending ledger when present. Each database is consistent individually. The set is not an atomic cross-database snapshot. Store backups outside the service disk and exercise a restore into a separate environment. For a coordinated restore, stop the app, restore the copies to the configured paths in the new environment and start a single worker. Keep the original data until the restored history has been checked.
+
+For PostgreSQL, use the database provider's backup and restore facilities. The SQLite tool does not include the PostgreSQL schemas.
 
 Browser-local profile identifiers are not cross-device accounts. Clearing browser storage can remove access to a profile. A reset clears topic memory, reviews and leaderboard points, while preserving lesson history and separately saved course references. These retention behaviours matter when designing a pilot.
 
