@@ -1,4 +1,5 @@
 import { matchesAuthoredPractice, createPracticeAttempt } from "./authored-practice.js";
+import { answerWithReflection, reflectionFields } from "./practice-reflection.js";
 
 const catalogues = new WeakMap();
 const stages = { baseline: "Before studying", immediate: "After studying", delayed: "Seven-day follow-up" };
@@ -139,6 +140,8 @@ export function createOutcomeCheck({ api, profileId, selection }) {
           item.append(node("h3", `${index + 1}. ${q.prompt}`),
             node("p", `Your answer · ${q.options[q.selected_index]}`),
             node("p", `Correct answer · ${q.options[q.correct_index]}`), node("p", q.explanation));
+          if (q.confidence) item.append(node("p", `Your confidence · ${q.confidence}`));
+          if (q.reason) item.append(node("p", `Your reasoning · ${q.reason}`));
           details.append(item);
         }
         content.append(details);
@@ -157,17 +160,20 @@ export function createOutcomeCheck({ api, profileId, selection }) {
         input.type = "radio"; input.name = q.id; input.value = String(choice); input.required = true;
         label.append(input, node("span", text)); field.append(label);
       }
+      field.append(reflectionFields(q.id, node));
       form.append(field);
     }
     const submit = node("button", "Submit check", "primary"); submit.type = "submit";
-    form.append(submit); content.append(form);
+    const skip = node("button", "Submit without reflections", "secondary"); skip.type = "submit";
+    form.append(node("p", "Confidence and reasoning are optional. They are saved with your answers and do not affect the score.", "small"), submit, skip);
+    content.append(form);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (busy) return;
       const data = new FormData(form);
-      const answers = view.questions.map((q) => ({ question_id: q.id, option_index: Number(data.get(q.id)) }));
+      const answers = view.questions.map((q) => answerWithReflection(q.id, data, event.submitter === skip));
       const submission_id = attempt.idFor([topic.id, view.phase], answers);
-      submit.disabled = true;
+      submit.disabled = skip.disabled = true;
       busy = true; status.textContent = "Marking your answers…";
       try {
         const result = await api(`${path()}/submit`, { submission_id, stage: view.phase, answers });
@@ -175,7 +181,7 @@ export function createOutcomeCheck({ api, profileId, selection }) {
       } catch (error) {
         status.textContent = `${error.message || "Could not save."} You can retry.`;
         if (error.status === 409) content.append(button("Refresh check", refresh));
-      } finally { busy = false; submit.disabled = false; }
+      } finally { busy = false; submit.disabled = skip.disabled = false; }
     });
   }
   async function resolveGenerated() {

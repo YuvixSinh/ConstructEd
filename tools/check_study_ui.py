@@ -22,6 +22,29 @@ def main():
     args = parser.parse_args()
     from playwright.sync_api import sync_playwright
     from tests.ui_preview import app
+    from app import main as app_main, teaching_help
+
+    # Keep the shared preview model unchanged. Help has its own response schema.
+    help_calls = []
+    preview_call = app_main.llm.call
+
+    def preview_with_help(role, instructions, content, schema, *args, **kwargs):
+        if role == "belief_repair":
+            return schema(prompt="What does the denominator tell you in 3/8?",
+                          expected_answer="The whole is divided into eight equal parts.",
+                          criteria=["Identifies eight parts", "States that the parts are equal"])
+        if role == "belief_repair_mark":
+            return schema(classification="supported", explanation="Your answer identifies eight equal parts.",
+                          next_step="Try the same reasoning with 5/12.")
+        if schema is teaching_help.HelpOutput:
+            context = json.loads(content)
+            help_calls.append(context)
+            return schema(text={"question": "What does the denominator count?",
+                                "analogy": "Think of slices of a cake.",
+                                "explanation": "A denominator counts equal parts."}[context["kind"]])
+        return preview_call(role, instructions, content, schema, *args, **kwargs)
+
+    app_main.llm.call = preview_with_help
 
     listener = socket.socket()
     listener.bind(("127.0.0.1", 0))
@@ -99,6 +122,20 @@ def main():
             page.locator("#topic-form button[type=submit]").click()
             page.locator("#begin").click()
             page.locator("#text").fill("A denominator names equal parts.")
+            help_menu = page.locator(".teaching-help")
+            help_menu.locator("summary").focus()
+            page.keyboard.press("Enter")
+            help_menu.get_by_role("button", name="Ask me a question").click()
+            help_menu.get_by_text("What does the denominator count?").wait_for()
+            assert help_calls[-1]["draft"] == ""
+            help_menu.get_by_role("checkbox").check()
+            help_menu.get_by_role("button", name="Give an analogy").click()
+            help_menu.get_by_text("Think of slices of a cake.").wait_for()
+            assert help_calls[-1]["draft"] == "A denominator names equal parts."
+            help_menu.get_by_role("button", name="Explain directly").click()
+            help_menu.get_by_text("A denominator counts equal parts.").wait_for()
+            assert [c["kind"] for c in help_calls[-3:]] == ["question", "analogy", "explanation"]
+            help_menu.locator("summary").click()
             turn_ids = []
             def simulate_lost_turn_response(route):
                 turn_ids.append(route.request.post_data_json.get("turn_id"))
@@ -154,12 +191,16 @@ def main():
             outcome.get_by_role("heading", name="Before studying").wait_for()
             for field in outcome.locator("fieldset").all():
                 field.locator("input").first.check()
+            first_reflection = outcome.locator("fieldset .practice-reflection").first
+            first_reflection.locator("summary").click()
+            first_reflection.get_by_label("How confident are you?").select_option("low")
+            first_reflection.get_by_label("Why did you choose this answer?").fill("I compared equal parts.")
             outcome.get_by_role("button", name="Submit check").click()
             outcome.get_by_role("button", name="Start after-study check").click()
             outcome.get_by_role("heading", name="After studying").wait_for()
             for field in outcome.locator("fieldset").all():
                 field.locator("input").first.check()
-            outcome.get_by_role("button", name="Submit check").click()
+            outcome.get_by_role("button", name="Submit without reflections").click()
             outcome.get_by_role("button", name="Check availability").wait_for()
             # Advance only this isolated preview database to exercise the follow-up.
             from app import memory, outcome_checks
@@ -173,6 +214,9 @@ def main():
                 field.locator("input").first.check()
             outcome.get_by_role("button", name="Submit check").click()
             outcome.get_by_text("Seven-day follow-up · answer review").wait_for()
+            outcome.get_by_text("Before studying · answer review").click()
+            outcome.get_by_text("Your confidence · low").wait_for()
+            outcome.get_by_text("Your reasoning · I compared equal parts.").wait_for()
             generated = context.new_page()
             generated.goto(f"http://127.0.0.1:{port}/#notes/biology/standard/Photosynthesis", wait_until="networkidle")
             generated_check = generated.locator(".outcome-check")
@@ -187,6 +231,24 @@ def main():
             assert fractions_notes.get_attribute("target") == "_blank"
             assert resources.get_by_text("Physics & Maths Tutor", exact=False).count() > 0
             page.locator(".source-notes").wait_for()
+            sources = page.locator(".source-notes")
+            sources.locator(":scope > summary").click()
+            belief = sources.locator(".note-card").filter(has_text="A denominator names equal parts.").first
+            belief.get_by_text("Inspect teaching evidence").click()
+            original = belief.get_by_role("link", name="Open original saved turn").first
+            original.wait_for()
+            with page.expect_popup() as turn_event:
+                original.click()
+            turn_page = turn_event.value
+            turn_page.get_by_role("heading", name="Original teaching turn").wait_for()
+            turn_page.locator("#turn").get_by_text("A denominator names equal parts.").wait_for()
+            turn_page.close()
+            belief.get_by_role("button", name="Repair this idea").click()
+            belief.get_by_role("button", name="Create a focused check").click()
+            belief.get_by_label("What does the denominator tell you in 3/8?").fill("Eight equal parts.")
+            belief.get_by_role("button", name="Send answer for feedback").click()
+            belief.get_by_text("Supported by your answer").wait_for()
+            belief.get_by_text("Your answer · Eight equal parts.").wait_for()
             practice = page.locator(".topic-practice")
             practice.get_by_text("Open topic practice").click()
             consent = practice.locator(".topic-practice-consent input")
@@ -251,6 +313,22 @@ def main():
             progress.get_by_text("Progress updated.").wait_for()
             progress.get_by_text("Your practice · 5/5", exact=False).wait_for()
             shot("progress")
+            page.locator("#linear-working-open").click()
+            working = page.locator(".linear-working")
+            working.get_by_text("Starting equation: 3x + 5 = 17").wait_for()
+            working.get_by_role("textbox", name="Line 1", exact=True).fill("3x = 12")
+            working.get_by_role("button", name="Add a line").click()
+            working.get_by_role("textbox", name="Line 2", exact=True).fill("x = 5")
+            working.get_by_role("button", name="Check steps").click()
+            working.get_by_text("First questionable step: line 2.").wait_for()
+            working.get_by_role("button", name="Show a question hint").click()
+            working.get_by_role("button", name="Explain this step").click()
+            working.get_by_text("Equivalent equations must have the same solution set.", exact=False).wait_for()
+            working.get_by_role("textbox", name="Line 2", exact=True).fill("x = 4")
+            working.get_by_role("button", name="Check steps").click()
+            working.get_by_text("All entered lines are equivalent.", exact=False).wait_for()
+            page.locator("#linear-working-back").click()
+            page.locator("#screen-learning-progress").wait_for()
             progress.get_by_role("button", name="Open practice").click()
             page.locator(".topic-practice-form fieldset").first.wait_for()
             page.locator("#notes-back").click()
@@ -390,6 +468,24 @@ def main():
             if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
                 raise AssertionError("Mobile drawing has horizontal overflow.")
             shot("mobile-drawing")
+            # Ambiguous drawing labels require a learner confirmation before teaching.
+            page.mouse.move(bounds["x"] + bounds["width"] * .25, bounds["y"] + bounds["height"] * .5)
+            page.mouse.down()
+            page.mouse.move(bounds["x"] + bounds["width"] * .75, bounds["y"] + bounds["height"] * .5, steps=8)
+            page.mouse.up()
+            page.locator("#send-drawing").click()
+            confirmation = page.locator("#drawing-confirmation")
+            confirmation.get_by_role("heading", name="Confirm your drawing").wait_for()
+            confirmation.get_by_role("button", name="Cancel drawing").click()
+            confirmation.wait_for(state="hidden")
+            page.locator("#send-drawing").click()
+            confirmation.get_by_label("What does the unclear part mean?").fill("The label is 3.")
+            with page.expect_request(lambda req: req.method == "POST" and
+                    "/messages" in req.url and req.post_data_json.get("drawing_action") == "confirm") as confirmed:
+                confirmation.get_by_role("button", name="Confirm and send").click()
+            assert confirmed.value.post_data_json["drawing_description"] == "The label is 3."
+            confirmation.wait_for(state="hidden")
+            page.locator('#log img[alt="Your drawing"]').wait_for()
             page.locator("#tab-chat").click()
             if errors:
                 raise AssertionError(f"Browser errors: {errors}")

@@ -6,6 +6,7 @@ import { createAuthoredPractice } from "./authored-practice.js";
 import { createReferenceNotes } from "./reference-notes.js";
 import { createStudyGuide } from "./study-guide.js";
 import { createOutcomeCheck } from "./outcome-checks.js";
+import { createBeliefEvidence, createLinearWorkingAction } from "./belief-evidence.js";
 
 const element = (tag, text = "", className = "") => {
   const el = document.createElement(tag);
@@ -25,24 +26,6 @@ function resourceSection(selection) {
       element("p", "Resources could not be loaded. Reopen this page to try again.", "small"));
   });
   return section;
-}
-
-function evidenceCard(note) {
-  const card = element("article", "", "note-card");
-  card.append(element("p", note.text), element("p", `${note.status} · ${note.confidence} confidence`, "small"));
-  if (note.history?.length) {
-    const evidence = element("details", "", "note-history");
-    evidence.append(element("summary", "Teaching evidence"));
-    for (const change of note.history) {
-      const entry = element("div", "", "note-evidence");
-      entry.append(element("p", `${change.op} · ${change.evidence_type}${change.from_drawing ? " · Drawing" : ""}`, "small"));
-      if (change.before && change.after) entry.append(element("p", `${change.before} → ${change.after}`));
-      if (change.quote) entry.append(element("blockquote", change.quote));
-      evidence.append(entry);
-    }
-    card.append(evidence);
-  }
-  return card;
 }
 
 function diagramView(diagram) {
@@ -112,7 +95,8 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
   const practice = createTopicPractice({ api, profileId, selection });
   const authoredPractice = createAuthoredPractice({ api, profileId, selection });
   const outcome = createOutcomeCheck({ api, profileId, selection });
-  const practicePanels = [outcome, authoredPractice, practice].filter(Boolean);
+  const working = createLinearWorkingAction(selection);
+  const practicePanels = [outcome, authoredPractice, practice, working].filter(Boolean);
   const personalResources = createPersonalResources({ api, profileId, selection });
   body.replaceChildren(download, ...referencePanels, loading, ...practicePanels, resources, personalResources, annotations);
   const request = async () => {
@@ -126,7 +110,7 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
       }
       const sources = element("details", "", "revision-section source-notes");
       sources.append(element("summary", `Original taught ideas (${notes.notes.length})`));
-      notes.notes.forEach((note) => sources.append(evidenceCard(note)));
+      notes.notes.forEach((note) => sources.append(createBeliefEvidence({ note, api, profileId, selection })));
       const revision = await api(`${path}/revision?${new URLSearchParams(selection)}`, undefined, "GET");
       if (!body.contains(loading)) return;
       if (revision.status === "empty" || !revision.revision) {

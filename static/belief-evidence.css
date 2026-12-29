@@ -1,0 +1,4 @@
+.saved-turn { max-width: 760px; padding-top: 32px; }
+.saved-turn img { max-width: 100%; height: auto; }
+.belief-comparison { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: .7rem; }
+.belief-comparison p { padding: .7rem; border: 1px solid var(--line); border-radius: 10px; }

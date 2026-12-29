@@ -1,0 +1,15 @@
+.teaching-help {
+  border: 1px solid var(--border, #b9c1cc);
+  border-radius: .75rem;
+  padding: .8rem;
+  margin: .75rem 0;
+}
+.teaching-help summary { cursor: pointer; font-weight: 650; }
+.teaching-help-consent { display: flex; align-items: center; gap: .5rem; margin: .65rem 0; }
+.teaching-help-consent input { width: auto; margin: 0; }
+.teaching-help-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.teaching-help-response { white-space: pre-wrap; overflow-wrap: anywhere; }
+.teaching-help-response[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .teaching-help *, .teaching-help { animation: none !important; transition: none !important; }
+}

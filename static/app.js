@@ -16,6 +16,9 @@ import { setupPilotFeedback } from "./pilot-feedback.js";
 import { setupPilotCheckout } from "./pilot-checkout.js";
 import { setupPilotTrial } from "./pilot-trial.js";
 import { setupLearningProgress } from "./learning-progress.js";
+import { setupTeachingHelp } from "./teaching-help.js";
+import { setupDrawingConfirmation } from "./drawing-confirmation.js";
+import { createLinearWorking } from "./linear-working.js";
 import { prepareGraph, graphSummary } from "./graph-data.js";
 import { renderTopicBests, renderLeaderboard, renderProgress, questionMark, renderRubric } from "./score-display.js";
 
@@ -571,6 +574,7 @@ function bubble(role, text, picture) {
   return b;
 }
 function drawLesson() {
+  drawingConfirmation.render();
   $("teach-outline-label").textContent = session.practice_mode === "quick" ? "Learning objectives" : "What's on the exam?";
   $("teach-covers").replaceChildren(...session.covers.map((c) => el("li", "", c)));
   placeBrain();
@@ -589,10 +593,10 @@ function drawLesson() {
 }
 function setBusy(on) {
   const expired = timeExpired();
-  const done = expired || session?.turns_left <= 0;
+  const done = expired || session?.turns_left <= 0 || !!session?.pending_drawing;
   $("send").disabled = on || done;
   $("send-drawing").disabled = on || done;
-  $("ready").disabled = on;
+  $("ready").disabled = on || (!!session?.pending_drawing && !expired);
   $("ready").textContent = session?.practice_mode === "quick" ? "Start quick recall" : expired ? "Start knowledge check" : "Ready for the exam";
   for (const id of ["pen", "eraser", "undo", "clear"]) $(id).disabled = on || expired;
   $("work").setAttribute("aria-busy", on);
@@ -614,8 +618,8 @@ async function send(text, picture, after) {
     turnDraft.complete(turnId);
     if (mine !== run) return;
     acceptSession(next);
-    if (picture) drawings[session.messages.at(-2).id] = picture;
-    after();
+    if (picture && !next.pending_drawing) drawings[session.messages.at(-2).id] = picture;
+    if (!next.pending_drawing) after();
     drawLesson();
   } catch (e) {
     if (mine !== run) return;
@@ -906,6 +910,61 @@ $("topic-form").addEventListener("submit", (e) => {
   begin({ topic });
 });
 setupTopicSearch(api);
+$("hero-lesson-setup").addEventListener("click", () => {
+  $("topic-form").scrollIntoView({ block: "start", behavior: "auto" });
+  $("topic").focus({ preventScroll: true });
+});
+const drawingConfirmation = setupDrawingConfirmation({ api, getSession: () => session, onError: failed,
+  onComplete: (next, pending, action) => {
+    acceptSession(next);
+    if (action === "confirm") {
+      const teacher = session.messages.at(-2);
+      if (teacher) drawings[teacher.id] = pending.image;
+      $("caption").value = ""; pad.reset();
+    } else {
+      $("caption").value = pending.text || "";
+      const image = new Image();
+      image.onload = () => pad.show(image);
+      image.src = pending.image;
+      tab("draw");
+    }
+    drawLesson();
+  } });
+setupTeachingHelp({ api, getSession: () => session });
+let linearCleanup = null, linearReturn = "learning-progress", linearNotesHash = "", linearNotesPrevious = "start";
+function renderLinearWorking() {
+  linearCleanup?.();
+  linearCleanup = createLinearWorking($("linear-working-host"), $("linear-working-example").value);
+}
+function openLinearWorking() {
+  linearReturn = currentScreen === "linear-working" ? linearReturn : currentScreen;
+  linearNotesHash = notesActive ? location.hash : "";
+  if (notesActive) linearNotesPrevious = notesPrevious;
+  if (notesActive) {
+    history.pushState(null, "", location.pathname + location.search);
+    notesActive = false;
+  }
+  renderLinearWorking(); show("linear-working");
+}
+$("linear-working-open").addEventListener("click", openLinearWorking);
+$("linear-working-example").addEventListener("change", renderLinearWorking);
+$("linear-working-back").addEventListener("click", () => {
+  if (linearNotesHash) {
+    history.pushState(null, "", linearNotesHash);
+    notesPrevious = linearNotesPrevious; syncNotesRoute();
+  } else show(linearReturn);
+});
+window.addEventListener("linear-working", openLinearWorking);
+window.addEventListener("teach-correction", (event) => {
+  const selection = event.detail;
+  if (busy || !selection?.topic) return;
+  goHome();
+  for (const key of ["subject", "level"]) {
+    if ([...$(key).options].some((option) => option.value === selection[key])) $(key).value = selection[key];
+  }
+  $("topic").value = String(selection.topic).slice(0, 80);
+  $("topic").focus();
+});
 notesSidebar = setupNotesSidebar({ api, profileId, subjectName, levelName, openTopic });
 materialsUI = setupMaterials({ api, profileId, show, goHome, showError,
   openCheck: (item) => learnerCheck.open(item, () => show("materials")), getLesson: () => session && ({

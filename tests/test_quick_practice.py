@@ -12,7 +12,7 @@ class QuickModel(FakeLLM):
         if role == "teaching_turn":
             self.seen.append((role, content))
             update = self.replies.get("updater") or UpdaterOut(drawing_description=None, changes=[])
-            return TeachingTurnOut(**update.model_dump(), reply="Could you give an example?")
+            return TeachingTurnOut(**update.model_dump(), reply="Could you give an example?", drawing_needs_confirmation=False)
         return super().call(role, instructions, content, schema, **kwargs)
 
 

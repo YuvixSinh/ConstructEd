@@ -10,7 +10,7 @@ from uuid import uuid4
 from . import curriculum, guards, prompts
 from .exam_history import question_hash, signature as exam_signature
 from .llm import LLMError
-from .models import (Belief, CompareOut, Exam, ExaminerOut, Level, Mark, MarkerOut, Message, Question, RewriteOut,
+from .models import (Belief, CompareOut, Exam, ExaminerOut, Level, Mark, MarkerOut, Message, PendingDrawing, Question, RewriteOut,
                      Session, Sitting, SolverOut, Subject, TakerOut, TeachingTurnOut)
 
 LEVEL_GUIDANCE = {
@@ -302,7 +302,8 @@ def prepare(llm, s: Session, previous: dict | None = None) -> None:
     s.state = "teaching"
 
 
-def teach(llm, s: Session, text: str, image: str | None = None, recalled: list[dict] | None = None) -> Message:
+def teach(llm, s: Session, text: str, image: str | None = None, recalled: list[dict] | None = None,
+          confirmed_description: str | None = None) -> Message | None:
     """One teaching turn: update the notebook, then let Pip reply."""
     mid = f"m{len(s.messages) + 1}"
     last = next((m.text[:500] for m in reversed(s.messages) if m.role == "pip"), "")
@@ -312,12 +313,19 @@ def teach(llm, s: Session, text: str, image: str | None = None, recalled: list[d
                    block("recalled_context", _recall_context(recalled, working)),
                    block("teacher_message", text or "(no text, only a drawing)")]
     previous = s.messages[:-1] if s.messages and s.messages[-1].role == "pip" else s.messages
+    confirmed = [block("confirmed_drawing_description", confirmed_description)] if confirmed_description else []
     out = llm.call("teaching_turn", prompts.TEACHING_TURN.replace("Pip", s.bot_name), "\n".join([
         *input_parts, block("topic", s.topic),
         block("focus", (s.exam.focus if s.exam and s.exam.focus else s.topic)[:160]),
         block("subject", s.subject), block("study_level", LEVEL_GUIDANCE[s.level]),
         block("conversation", _history_context(previous, max_chars=1000, max_messages=3)),
-    ]), TeachingTurnOut, image=image)
+        *confirmed,
+    ]), TeachingTurnOut, image=None if confirmed_description else image)
+
+    if image and out.drawing_needs_confirmation and not confirmed_description:
+        s.pending_drawing = PendingDrawing(text=text, image=image,
+            description=(out.drawing_description or "Please describe the unclear labels or relationships.")[:600])
+        return None
 
     draft = s.model_copy(deep=True)  # commit only if Pip's reply also succeeds
     # A replacement based on an excerpt could discard unseen parts of a belief.
@@ -328,7 +336,7 @@ def teach(llm, s: Session, text: str, image: str | None = None, recalled: list[d
         out = out.model_copy(update={"changes": [change for change in out.changes if change not in unsafe]})
     changes = guards.apply_changes(draft, out, mid, text, bool(image))
     msg = Message(id=mid, lesson_id=s.brain_id, role="teacher", text=text, has_drawing=bool(image),
-                  drawing_png=image, drawing_description=out.drawing_description if image else None)
+                  drawing_png=image, drawing_description=(confirmed_description or out.drawing_description) if image else None)
     draft.messages.append(msg)
     # A proposed reply may rely on a change rejected by the notebook rules.
     reply_text = ("Could you explain that idea another way?" if len(draft.rejected_changes) > len(s.rejected_changes)
@@ -337,6 +345,7 @@ def teach(llm, s: Session, text: str, image: str | None = None, recalled: list[d
                   face=guards.face_for(changes))
     s.notebook, s.rejected_changes = draft.notebook, draft.rejected_changes
     s.messages = draft.messages + [pip]
+    s.pending_drawing = None
     return pip
 
 

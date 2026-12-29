@@ -1,0 +1,44 @@
+# Focused learning tools
+
+## Independent checks and reflection
+
+Independent checks use separate question forms before study, immediately after
+study and after seven days. Optional confidence and reasoning reflections are
+saved alongside the response and remain separate from the score. Learners can
+submit without reflections. Confidence alone does not establish a knowledge
+gap. See [independent checks](learning-checks.md) for coverage and limitations.
+
+## Evidence and repair
+
+Open a taught idea in the notes library and inspect its teaching evidence.
+Recorded changes show earlier and revised wording and link to the original
+saved turn when it can be resolved. Old records without a reliable source are
+labelled as unavailable. The repair check generates a new question only after
+the learner agrees to send the idea to the AI service. Its result is tied to
+the idea's version. If the idea changes, reload its evidence before continuing.
+One answer can support a suggestion for further review and cannot establish
+mastery or diagnose a misconception. Repair checks do not change the bot's
+notebook or award points.
+
+## Typed linear equations
+
+Open **Practise working** from GCSE linear equations notes or from Learning
+progress. Choose a starting equation, enter one equation per line and check the
+steps. The first questionable step can reveal a question hint and then an
+explanation. Lines remain editable. The checker uses exact rational arithmetic
+in the browser for supported one-variable linear equations. Unsupported input
+is marked uncertain. This tool does not interpret handwriting or award marks.
+See [supported notation](linear-working.md) for details.
+
+## Teaching help and drawings
+
+The teaching help menu offers a question, an analogy or a direct explanation.
+The learner chooses whether to include the current chat draft. A help request
+uses the AI service and does not change the bot's notebook.
+
+When the model flags a meaning-changing detail in a drawing as unclear, the
+drawing is held for confirmation. The learner can edit the interpretation or
+cancel and revise the drawing. No proposed belief changes are applied before
+confirmation. Confirmation uses a second model request with the learner's
+description. The model can miss ambiguities, so drawings should still be
+reviewed against the saved notes.

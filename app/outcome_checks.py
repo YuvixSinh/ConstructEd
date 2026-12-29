@@ -106,6 +106,8 @@ class Answer(BaseModel):
     model_config = ConfigDict(extra="forbid")
     question_id: str = Field(min_length=1, max_length=12)
     option_index: StrictInt
+    confidence: Literal["low", "medium", "high"] | None = None
+    reason: str | None = Field(default=None, max_length=500)
 
 
 class Submission(BaseModel):
@@ -155,8 +157,10 @@ def _view(db, profile_id, topic_id, timestamp):
             row = db.execute("""SELECT answers FROM outcome_submissions
                 WHERE profile_id=? AND topic_id=? AND stage=?""", (profile_id, topic_id, stage)).fetchone()
             answers = json.loads(row["answers"])
-            selected = {a["question_id"]: a["option_index"] for a in answers}
-            review[stage] = [{**q, "selected_index": selected[q["id"]]}
+            selected = {a["question_id"]: a for a in answers}
+            review[stage] = [{**q, "selected_index": selected[q["id"]]["option_index"],
+                              **{key: selected[q["id"]][key] for key in ("confidence", "reason")
+                                 if selected[q["id"]].get(key)}}
                              for q in _questions(db, topic_id, form, study["bank_version"])]
         view["review"] = review
     return view
@@ -214,7 +218,17 @@ def begin_immediate(profile_id: str, topic_id: str):
 @router.post("/api/profiles/{profile_id}/outcome-checks/{topic_id}/submit")
 def submit(profile_id: str, topic_id: str, body: Submission):
     metadata(topic_id)
-    answers = sorted((a.model_dump() for a in body.answers), key=lambda a: a["question_id"])
+    # Keep legacy submission payloads identical when reflections are skipped.
+    # Reflections are stored with the attempt and never enter the scoring rule.
+    answers = []
+    for answer in body.answers:
+        item = {"question_id": answer.question_id, "option_index": answer.option_index}
+        if answer.confidence:
+            item["confidence"] = answer.confidence
+        if answer.reason and answer.reason.strip():
+            item["reason"] = answer.reason.strip()
+        answers.append(item)
+    answers.sort(key=lambda a: a["question_id"])
     payload = json.dumps(answers, sort_keys=True, separators=(",", ":"))
     submission_id = str(body.submission_id)
     with closing(memory.connect()) as db, db:

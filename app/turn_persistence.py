@@ -21,8 +21,12 @@ log = logging.getLogger("gotit")
 _wake = threading.Event()
 
 
-def fingerprint(text: str, image: str | None) -> str:
-    value = json.dumps([text.strip(), image or None], ensure_ascii=False, separators=(",", ":"))
+def fingerprint(text: str, image: str | None, drawing_action: str | None = None,
+                drawing_description: str | None = None) -> str:
+    parts = [text.strip(), image or None]
+    if drawing_action:
+        parts.extend([drawing_action, (drawing_description or "").strip()])
+    value = json.dumps(parts, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 

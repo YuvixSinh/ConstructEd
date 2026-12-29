@@ -132,6 +132,12 @@ class Progression(BaseModel):
     total: int = 50
 
 
+class PendingDrawing(BaseModel):
+    text: str = ""
+    image: str
+    description: str
+
+
 class Session(BaseModel):
     id: str = Field(default_factory=lambda: uuid.uuid4().hex)
     brain_id: str = Field(default_factory=lambda: uuid.uuid4().hex)
@@ -157,6 +163,7 @@ class Session(BaseModel):
     reflection: str | None = None
     notebook: list[Belief] = Field(default_factory=list)
     messages: list[Message] = Field(default_factory=list)
+    pending_drawing: PendingDrawing | None = None
     before: Sitting | None = None
     after: Sitting | None = None
     progression: Progression | None = None
@@ -228,6 +235,7 @@ class ChatOut(BaseModel):
 
 class TeachingTurnOut(UpdaterOut):
     reply: str
+    drawing_needs_confirmation: bool
 
 
 class TakenAnswer(BaseModel):

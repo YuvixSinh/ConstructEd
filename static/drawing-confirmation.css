@@ -1,0 +1,5 @@
+.drawing-confirmation { margin: 14px 0; padding: clamp(16px, 3vw, 24px); border-color: #b9b5ed; }
+.drawing-confirmation img { display: block; max-width: min(100%, 420px); max-height: 250px; object-fit: contain; border: 1px solid #d6d5df; border-radius: 10px; background: white; margin: 12px 0; }
+.drawing-confirmation textarea { width: 100%; }
+.drawing-confirmation-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.working-banner { margin: 16px 0; }

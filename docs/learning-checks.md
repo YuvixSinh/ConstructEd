@@ -7,11 +7,11 @@ follow-up. Progress shows started checks and when a follow-up opens. The
 questions assess the learner directly and never use the bot's taught notebook.
 Answer explanations appear after the follow-up is submitted.
 
-The ready-to-use catalogue contains 26 topic and level combinations. It
+The ready-to-use catalogue contains 32 topic and level combinations. It
 includes maths, biology, chemistry, physics, computing, English, history and
 geography at KS3, GCSE and A-level. The Science selector can use the relevant
 biology, chemistry or physics topic. The Other selector can use an unambiguous
-catalogue match. The original banks contain 279 questions in total.
+catalogue match. The original banks contain 333 questions in total.
 
 Other recognised curriculum topics can be prepared from their catalogue scope.
 The first request uses two AI calls. A second pass answers without seeing the

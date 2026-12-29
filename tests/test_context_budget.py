@@ -42,7 +42,7 @@ def test_current_correction_is_visible_to_reply_without_repeating_full_belief():
             return TeachingTurnOut(drawing_description=None, changes=[
                     ProposedChange(op="replace", belief_id="b1", new_text="A denominator counts equal parts.",
                                    evidence_type="reason", quote="It counts equal parts")],
-                                   reply="Why must the parts be equal?")
+                                   reply="Why must the parts be equal?", drawing_needs_confirmation=False)
 
     s = Session(topic="Fractions", notebook=[Belief(id="b1", text="A denominator counts all parts.", origin="taught")])
     model = Model()
@@ -65,7 +65,7 @@ def test_partial_belief_cannot_be_replaced_with_an_incomplete_version():
             return TeachingTurnOut(drawing_description=None, changes=[
                     ProposedChange(op="replace", belief_id="b1", new_text="A shorter rule.",
                                    evidence_type="reason", quote="A shorter rule.")],
-                                   reply="Could you explain the whole rule?")
+                                   reply="Could you explain the whole rule?", drawing_needs_confirmation=False)
 
     text = "A detailed rule with conditions. " * 100
     s = Session(topic="Fractions", notebook=[Belief(id="b1", text=text, origin="taught")])

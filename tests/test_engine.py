@@ -29,7 +29,7 @@ class FakeLLM:
         if role == "teaching_turn":
             update = self.replies.get("updater") or UpdaterOut(drawing_description=None, changes=[])
             reply = self.replies.get("chat") or ChatOut(reply="Oh! Why?")
-            return TeachingTurnOut(**update.model_dump(), reply=reply.reply)
+            return TeachingTurnOut(**update.model_dump(), reply=reply.reply, drawing_needs_confirmation=False)
         r = self.replies.get(role)
         if isinstance(r, list):
             r = r.pop(0)

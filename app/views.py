@@ -37,6 +37,7 @@ def public(s: Session) -> dict:
         "before": {"score": s.before.score, "total": s.before.total} if s.before else None,
         "covers": s.exam.covers if s.before else scope.objectives if scope and s.practice_mode == "quick" else [],
         "brain": brain(s),
+        "pending_drawing": s.pending_drawing.model_dump() if s.pending_drawing else None,
         "messages": [{"id": m.id, "role": m.role, "text": m.text.replace("Pip", s.bot_name) if m.role == "pip" else m.text, "has_drawing": m.has_drawing, "face": m.face}
                      for m in current],
         "turns_left": MAX_TURNS - turns,

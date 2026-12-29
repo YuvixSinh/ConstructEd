@@ -1,5 +1,24 @@
 # Launch readiness
 
+## Pilot decision and remaining evidence
+
+The initial audience is KS3, GCSE and A-level learners. The pilot offers three
+free 15-minute teaching sessions when `PILOT_TRIAL_ENABLED=true`. Two paid tiers
+are planned and their prices and entitlements remain undecided. The browser
+profile is not a cross-device account. See [the market update](market-update-2026-12-29.md)
+and [independent checks](learning-checks.md).
+
+The current product supports independent learner checks, traceable teaching
+evidence, focused repair questions, typed linear-equation feedback, optional
+teaching help and confirmation of flagged drawing interpretations. See
+[focused learning tools](focused-learning-tools.md). These features have not
+been validated by a representative teacher or learner study. Before a broad
+launch, review subject accuracy and accessibility with learners and teachers,
+run a consented pilot, measure delayed follow-up and voluntary return, and test
+target-host capacity and actual provider costs. Establish durable accounts,
+support and paid fulfilment before selling recurring access. The current
+synthetic load results are recorded in [performance](performance-2026-12-29.md).
+
 ## Current scope
 
 The app supports a controlled pilot with persistent SQLite storage or a PostgreSQL deployment with coordinated workers. It has a teaching loop, local incremental notes, personal annotations, topic-scoped references, self-rated scheduled recall, a dated revision planner, saved lesson history and optional scored bot checks. References can be pasted or extracted from PDF, DOCX and TXT files in the browser. The learner's own recall and ratings do not generate leaderboard points. References are available as local excerpts and never enter a model prompt automatically.

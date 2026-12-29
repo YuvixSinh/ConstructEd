@@ -67,7 +67,7 @@ class Capture:
     def call(self, role, instructions, content, schema, **kwargs):
         self.prompts.append(instructions + content)
         if role == "teaching_turn":
-            return TeachingTurnOut(drawing_description=None, changes=[], reply="Why?")
+            return TeachingTurnOut(drawing_description=None, changes=[], reply="Why?", drawing_needs_confirmation=False)
         if role == "updater":
             return UpdaterOut(drawing_description=None, changes=[])
         return ChatOut(reply="Why?")

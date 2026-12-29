@@ -29,7 +29,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import authored_practice, brains, curriculum, engine, learner_checks, learning_progress, materials, memory, note_annotations, pilot_checkout, pilot_feedback, profile_data, review, revision, session_runtime, study_guides, study_plan, topic_links, topic_practice, turn_persistence, views
-from . import outcome_checks, pilot_trial
+from . import outcome_checks, pilot_trial, teaching_help
+from . import belief_evidence
 from .llm import LLM, LLMError, Spend
 from .models import CurriculumMatch, Level, Session, Subject, TeachingMinutes
 from .spend_storage import PostgresLedger
@@ -63,6 +64,7 @@ app = FastAPI(title="Get It?", docs_url=None, redoc_url=None, openapi_url=None, 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.include_router(curriculum.router)
 app.include_router(brains.router)
+app.include_router(teaching_help.router)
 app.include_router(memory.router)
 app.include_router(review.router)
 app.include_router(materials.router)
@@ -77,6 +79,7 @@ app.include_router(profile_data.router)
 app.include_router(authored_practice.router)
 app.include_router(pilot_checkout.router)
 app.include_router(study_guides.router)
+app.include_router(belief_evidence.router)
 app.include_router(outcome_checks.router)
 app.include_router(pilot_trial.router)
 llm = LLM(Spend("live", float(os.getenv("LIVE_BUDGET_USD", "2.50")),
@@ -101,6 +104,8 @@ class NewSession(BaseModel):
 class NewMessage(BaseModel):
     text: str = Field("", max_length=600)
     drawing_png: str | None = Field(None, max_length=600_000)
+    drawing_action: Literal["confirm", "cancel"] | None = None
+    drawing_description: str | None = Field(None, max_length=600)
     turn_id: UUID | None = None
 
 
@@ -487,7 +492,7 @@ def message(sid: str, body: NewMessage, request: Request):
     s, lock = find(sid)
     limit(request, "message", MESSAGES_PER_10_MIN, 600, "That's a lot of messages. Please wait a few minutes.")
     turn_id = str(body.turn_id) if body.turn_id else None
-    payload_hash = turn_persistence.fingerprint(body.text, body.drawing_png) if turn_id else None
+    payload_hash = turn_persistence.fingerprint(body.text, body.drawing_png, body.drawing_action, body.drawing_description) if turn_id else None
     if turn_id:
         saved = turn_persistence.receipt(sid, turn_id, payload_hash)
         if saved:
@@ -505,20 +510,38 @@ def message(sid: str, body: NewMessage, request: Request):
             raise HTTPException(409, "Pip isn't in a lesson right now.")
         if s.teaching_deadline is None:
             raise HTTPException(409, "Start teaching before sending a message.")
-        if time.time() >= s.teaching_deadline:
+        if time.time() >= s.teaching_deadline and body.drawing_action != "cancel":
             raise HTTPException(409, "Teaching time has ended. You can now start the exam.")
-        if views.public(s)["turns_left"] <= 0:
+        if views.public(s)["turns_left"] <= 0 and body.drawing_action != "cancel":
             raise HTTPException(409, "That's the last message for this lesson. Time for the exam!")
-        text = body.text.strip()
-        image = read_png(body.drawing_png) if body.drawing_png else None
-        if not text and not image:
-            raise HTTPException(400, "Type something or draw a picture first.")
-        topic = s.exam.curriculum.topic if s.exam and s.exam.curriculum else s.topic
-        recalled = memory.recall(s.bot_id, topic, s.subject, s.level)
         draft = s.model_copy(deep=True)
-        engine.teach(llm, draft, text, image, recalled=recalled)
+        if body.drawing_action:
+            pending = draft.pending_drawing
+            if not pending:
+                raise HTTPException(409, "There is no drawing waiting for confirmation.")
+            if body.drawing_action == "cancel":
+                draft.pending_drawing = None
+            else:
+                description = (body.drawing_description or "").strip()
+                if not description:
+                    raise HTTPException(400, "Describe the drawing before confirming it.")
+                topic = s.exam.curriculum.topic if s.exam and s.exam.curriculum else s.topic
+                recalled = memory.recall(s.bot_id, topic, s.subject, s.level)
+                engine.teach(llm, draft, pending.text, pending.image, recalled=recalled,
+                             confirmed_description=description)
+        else:
+            if draft.pending_drawing:
+                raise HTTPException(409, "Confirm or cancel the drawing first.")
+            text = body.text.strip()
+            image = read_png(body.drawing_png) if body.drawing_png else None
+            if not text and not image:
+                raise HTTPException(400, "Type something or draw a picture first.")
+            topic = s.exam.curriculum.topic if s.exam and s.exam.curriculum else s.topic
+            recalled = memory.recall(s.bot_id, topic, s.subject, s.level)
+            engine.teach(llm, draft, text, image, recalled=recalled)
+        changed = len(draft.messages) > len(s.messages)
         try:
-            brains.save(draft, queue_memory=True,
+            brains.save(draft, queue_memory=changed,
                         receipt=(turn_id, payload_hash, s.created + SESSION_LIFE) if turn_id else None)
         except Exception:
             # A connection can fail after COMMIT reached the database. Check the
@@ -533,7 +556,8 @@ def message(sid: str, body: NewMessage, request: Request):
         # Publish to the in-process SQLite session only after the durable commit.
         for name in type(draft).model_fields:
             setattr(s, name, getattr(draft, name))
-        turn_persistence.wake_worker()
+        if changed:
+            turn_persistence.wake_worker()
         return views.public(s)
     except LLMError as e:
         raise HTTPException(503, str(e)) from e
@@ -556,6 +580,9 @@ def exam(sid: str, tasks: BackgroundTasks):
             raise HTTPException(409, "Pip can't sit the exam right now.")
         if s.teaching_deadline is None:
             raise HTTPException(409, "Start teaching before starting the exam.")
+        if s.pending_drawing and time.time() < s.teaching_deadline:
+            raise HTTPException(409, "Confirm or cancel the drawing first.")
+        s.pending_drawing = None
         s.state, s.error = "examining", None
         tasks.add_task(run_step, s, "examining", engine.finish)
         brains.save(s)
@@ -576,6 +603,9 @@ def quick_check(sid: str):
             raise HTTPException(409, "This lesson is not ready for quick recall.")
         if not any(m.role == "teacher" for m in s.messages[s.round_start_messages:]):
             raise HTTPException(409, "Teach at least one idea before starting recall.")
+        if s.pending_drawing and s.teaching_deadline and time.time() < s.teaching_deadline:
+            raise HTTPException(409, "Confirm or cancel the drawing first.")
+        s.pending_drawing = None
         s.state = "reflecting"
         brains.save(s)
         return views.public(s)

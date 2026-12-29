@@ -104,5 +104,6 @@ Run `python -m tools.usage_report` for locally recorded token and cost estimates
 - [Demand research](docs/market-demand.md) and [competitor research](docs/market-competition.md)
 - [Latest market findings and launch decisions](docs/market-update-2026-12-29.md)
 - [Independent checks and pilot reporting](docs/learning-checks.md)
+- [Focused learning tools and drawing confirmation](docs/focused-learning-tools.md)
 - [Launch readiness and storage measurements](docs/launch-readiness.md)
 - [Latest synthetic performance measurements](docs/performance-2026-12-29.md)

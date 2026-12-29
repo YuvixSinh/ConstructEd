@@ -210,3 +210,63 @@ Why can woodland alter a catchment's response to rain?|Interception and infiltra
 What does river discharge measure?|Volume of water passing a point per unit time|Distance from source only|Sediment mass alone|Discharge is commonly expressed in cubic metres per second.
 If channel area is 4 m² and mean velocity is 2 m/s, what is discharge?|8 m³/s|2 m³/s|6 m³/s|Discharge equals cross-sectional area times mean velocity.
 Why is one storm insufficient to infer a catchment's typical response?|Antecedent conditions and rainfall vary|Discharge never changes|Every storm has identical rainfall|Several events help distinguish variable conditions from persistent patterns.
+@maths|foundation|Percentages
+What is 25% as a decimal?|0.25|2.5|0.025|Divide the percentage by 100.
+What is 60% as a decimal?|0.6|6|0.06|Sixty hundredths equals 0.6.
+What is 8% as a decimal?|0.08|0.8|8|Eight hundredths equals 0.08.
+Find 20% of 50.|10|20|5|Multiply 50 by 0.2.
+Find 30% of 80.|24|30|8|Multiply 80 by 0.3.
+Find 15% of 60.|9|15|6|Ten percent is 6 and five percent is 3.
+A £40 bag is reduced by 25%. What is the sale price?|£30|£10|£35|Subtract £10 from £40.
+A £60 coat is reduced by 10%. What is the sale price?|£54|£6|£50|Subtract £6 from £60.
+A £50 book rises in price by 20%. What is the new price?|£60|£10|£70|Add 20% of £50 to £50.
+@maths|standard|Ratio and proportion
+Share £35 in the ratio 2:3. How much is the smaller share?|£14|£21|£7|There are five parts worth £7 each.
+Share 48 sweets in the ratio 3:5. How many are in the larger share?|30|18|16|Each of the eight parts contains six sweets.
+Share £54 in the ratio 4:5. How much is the larger share?|£30|£24|£6|Each of nine parts is worth £6.
+Three identical pens cost £6. How much do five cost?|£10|£8|£15|Each pen costs £2.
+Four identical notebooks cost £12. How much do seven cost?|£21|£15|£28|Each notebook costs £3.
+Six identical tickets cost £24. How much do nine cost?|£36|£27|£48|Each ticket costs £4.
+At a constant work rate, 4 workers take 12 days. How long would 6 workers take?|8 days|18 days|10 days|The task takes 48 worker-days, assuming equal rates.
+At a constant work rate, 3 workers take 15 days. How long would 5 workers take?|9 days|25 days|12 days|The task takes 45 worker-days, assuming equal rates.
+At a constant work rate, 8 workers take 9 days. How long would 12 workers take?|6 days|13.5 days|5 days|The task takes 72 worker-days, assuming equal rates.
+@maths|standard|Quadratic equations
+Solve x² − 9 = 0.|x = −3 or 3|x = 3 only|x = −9 or 9|Both 3 and −3 square to 9.
+Solve x² − 16 = 0.|x = −4 or 4|x = 4 only|x = −16 or 16|Both roots square to 16.
+Solve x² − 25 = 0.|x = −5 or 5|x = 5 only|x = −25 or 25|Both roots square to 25.
+Which factorisation equals x² + 5x + 6?|(x + 2)(x + 3)|(x − 2)(x − 3)|(x + 1)(x + 6)|The constants multiply to 6 and add to 5.
+Which factorisation equals x² + 7x + 12?|(x + 3)(x + 4)|(x − 3)(x − 4)|(x + 2)(x + 6)|The constants multiply to 12 and add to 7.
+Which factorisation equals x² − x − 6?|(x − 3)(x + 2)|(x + 3)(x − 2)|(x − 6)(x + 1)|The constants multiply to −6 and add to −1.
+One root of x² − 7x + 10 = 0 is 2. What is the other?|5|−5|10|The factors are (x − 2)(x − 5).
+One root of x² − 9x + 20 = 0 is 4. What is the other?|5|−5|20|The factors are (x − 4)(x − 5).
+One root of x² + x − 12 = 0 is 3. What is the other?|−4|4|−3|The factors are (x − 3)(x + 4).
+@maths|standard|Probability
+A fair die is rolled once. What is P(rolling a 6)?|1/6|1/3|1/2|One of six equally likely outcomes is 6.
+A fair coin is tossed once. What is P(heads)?|1/2|1/4|1|There are two equally likely outcomes.
+A bag has 3 red and 2 blue balls. What is P(red) on one draw?|3/5|2/5|3/2|Three of the five balls are red.
+A fair coin is tossed twice. What is P(two heads)?|1/4|1/2|3/4|Multiply the independent probabilities 1/2 and 1/2.
+A fair die is rolled twice. What is P(two sixes)?|1/36|1/6|1/12|Multiply 1/6 by 1/6.
+Two fair coins are tossed. What is P(two tails)?|1/4|1/2|1/8|Each independent coin has probability 1/2 of tails.
+Rain occurred on 12 of 30 observed days. What is the relative frequency?|0.4|0.6|0.12|Divide 12 by 30.
+A spinner landed on green 18 times in 60 spins. What is the relative frequency?|0.3|0.18|0.7|Divide 18 by 60.
+A player scored 21 goals from 70 shots. What is the observed scoring frequency?|0.3|0.21|0.7|Divide 21 by 70.
+@maths|challenge|Integration
+What is ∫ x² dx?|x³/3 + C|2x + C|x³ + C|Increase the power by one and divide by the new power.
+What is ∫ x³ dx?|x⁴/4 + C|3x² + C|x⁴ + C|Apply the power rule with new power 4.
+What is ∫ x⁴ dx?|x⁵/5 + C|4x³ + C|x⁵ + C|Apply the power rule with new power 5.
+Evaluate ∫₀¹ 2x dx.|1|2|1/2|The antiderivative is x², giving 1 minus 0.
+Evaluate ∫₀² 3x² dx.|8|4|12|The antiderivative is x³, giving 8 minus 0.
+Evaluate ∫₁² 2x dx.|3|4|1|The antiderivative x² gives 4 minus 1.
+If f'(x) = 2x and f(0) = 3, what is f(x)?|x² + 3|2x + 3|x²|Integrate 2x and use f(0) to find C.
+If f'(x) = 6x² and f(0) = 1, what is f(x)?|2x³ + 1|6x³ + 1|2x³|Integrate and use the initial value for C.
+If f'(x) = 4x + 2 and f(0) = 5, what is f(x)?|2x² + 2x + 5|4x² + 2x + 5|2x² + 5|Integrate each term and use f(0) = 5.
+@maths|challenge|Trigonometry
+What is sin 30°?|1/2|√3/2|1|The exact sine of 30 degrees is one half.
+What is cos 60°?|1/2|√3/2|0|The exact cosine of 60 degrees is one half.
+What is tan 45°?|1|0|√3|The sine and cosine of 45 degrees are equal.
+Which identity holds for all real θ?|sin²θ + cos²θ = 1|sin θ + cos θ = 1|sin²θ − cos²θ = 1|This follows from the unit circle.
+Which expression equals tan θ where cos θ is nonzero?|sin θ / cos θ|cos θ / sin θ|sin θ × cos θ|Tangent is sine divided by cosine.
+Which expression equals 1 − sin²θ?|cos²θ|tan²θ|sin²θ|Rearrange sin²θ + cos²θ = 1.
+For 0° ≤ θ ≤ 180°, solve sin θ = 0.5.|30° and 150°|30° only|60° and 120°|Sine is positive in the first and second quadrants.
+For 0° ≤ θ ≤ 180°, solve cos θ = 0.5.|60°|60° and 120°|30°|Cosine decreases from 1 to −1 on this interval.
+For 0° ≤ θ ≤ 360°, solve cos θ = 0.|90° and 270°|0° and 180°|90° only|Cosine is the horizontal coordinate on the unit circle.

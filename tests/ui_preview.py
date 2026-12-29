@@ -26,6 +26,15 @@ class PreviewModel:
         self.exam_model = FakeLLM()
 
     def call(self, role, instructions, content, schema, image=None):
+        if role == "teaching_turn" and image:
+            return TeachingTurnOut(reply="Could you explain the label?", drawing_description="The label may be 3 or 8.",
+                                   drawing_needs_confirmation=True, changes=[])
+        confirmed = re.search(r"<confirmed_drawing_description>\n(.*?)\n</confirmed_drawing_description>", content, re.S)
+        if role == "teaching_turn" and confirmed:
+            text = confirmed.group(1)
+            return TeachingTurnOut(reply="Could you give me an example?", drawing_description=None, drawing_needs_confirmation=False,
+                                   changes=[ProposedChange(op="add", belief_id=None, new_text=text,
+                                                           evidence_type="reason", quote=text)])
         if role == "outcome_draft":
             return schema(questions=[{"prompt": f"Original curriculum question {i + 1}?",
                                       "options": ["Correct", "Other", "Another"],
@@ -56,7 +65,7 @@ class PreviewModel:
                 ProposedChange(op="add", belief_id=None, new_text=text, evidence_type="reason", quote=text)])
         if role != "teaching_turn":
             return self.exam_model.call(role, instructions, content, schema, image)
-        return TeachingTurnOut(reply="Could you give me an example?", drawing_description=None,
+        return TeachingTurnOut(reply="Could you give me an example?", drawing_description=None, drawing_needs_confirmation=False,
                                changes=[ProposedChange(op="add", belief_id=None, new_text=text,
                                                        evidence_type="reason", quote=text)])
 
