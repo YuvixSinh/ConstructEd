@@ -11,6 +11,7 @@ import { setupWelcome } from "./welcome.js";
 import { setupReview } from "./review.js";
 import { setupMaterials } from "./materials.js";
 import { setupStudyPlan } from "./study-plan.js";
+import { focusOutcomeCheck } from "./outcome-checks.js";
 import { setupLearnerCheck } from "./learner-check.js";
 import { setupPilotFeedback } from "./pilot-feedback.js";
 import { setupPilotCheckout } from "./pilot-checkout.js";
@@ -984,6 +985,7 @@ progressUI = setupLearningProgress({ api, profileId, container: "learning-progre
 $("progress-open").addEventListener("click", () => show("learning-progress"));
 $("progress-back").addEventListener("click", goHome);
 setupStudyPlan({ api, profileId, show, goHome, openTopic, subjectName, levelName,
+  openOutcome: (item) => { openTopic(item); focusOutcomeCheck(); },
   openReview: (key, onReturn) => reviewUI.openTopic(key, onReturn) });
 setupPilotFeedback({ api, profileId, show, goHome });
 setupPilotCheckout({ api, profileId });

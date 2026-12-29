@@ -9,7 +9,7 @@ export function displayDay(value, locale) {
   return new Date(year, month - 1, day).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
 }
 
-export function setupStudyPlan({ api, profileId, show, goHome, openTopic, openReview, subjectName, levelName }) {
+export function setupStudyPlan({ api, profileId, show, goHome, openTopic, openReview, openOutcome, subjectName, levelName }) {
   const $ = (id) => document.getElementById(id);
   const base = `/profiles/${encodeURIComponent(profileId)}/bot/study-plan`;
   const form = $("plan-form"), exam = $("plan-exam-date"), minutes = $("plan-minutes");
@@ -43,9 +43,14 @@ export function setupStudyPlan({ api, profileId, show, goHome, openTopic, openRe
         const row = node("div", undefined, "plan-item");
         const text = node("div", undefined, "plan-item-copy");
         const reason = { overdue: "Overdue", due: "Due today", upcoming: "Upcoming review" }[item.reason] || "Review";
-        text.append(node("strong", item.topic), node("p", `${subjectName(item.subject)} · ${levelName(item.level)} · ${item.minutes} min · ${reason}`, "small"));
+        const activity = item.kind === "outcome" ? "Independent follow-up · " : "";
+        text.append(node("strong", item.topic), node("p", `${activity}${subjectName(item.subject)} · ${levelName(item.level)} · ${item.minutes} min · ${reason}`, "small"));
         const actions = node("div", undefined, "plan-actions");
-        actions.append(button("Review", () => openReview(item.topic_key, open)), button("Notes", () => openTopic(item), "link"));
+        if (item.kind === "outcome") {
+          actions.append(button("Open follow-up", () => openOutcome(item)), button("Notes", () => openTopic(item), "link"));
+        } else {
+          actions.append(button("Review", () => openReview(item.topic_key, open)), button("Notes", () => openTopic(item), "link"));
+        }
         row.append(text, actions);
         card.append(row);
       }
@@ -68,13 +73,13 @@ export function setupStudyPlan({ api, profileId, show, goHome, openTopic, openRe
       host.append(node("p", "Choose an exam date and daily time to create your plan.", "card plan-empty"));
       status.textContent = "";
     } else if (!days.length) {
-      host.append(node("p", "No saved reviews are scheduled before this exam. Teach a topic or adjust the date to add suggestions.", "card plan-empty"));
-      status.textContent = data.unscheduled_count ? `${data.unscheduled_count} reviews do not fit your daily time.` : "";
+      host.append(node("p", "No saved reviews or follow-ups are scheduled before this exam. Teach a topic or adjust the date to add suggestions.", "card plan-empty"));
+      status.textContent = data.unscheduled_count ? `${data.unscheduled_count} activities do not fit your daily time.` : "";
     } else {
       appendDays();
       status.textContent = data.unscheduled_count
-        ? `${data.unscheduled_count} ${data.unscheduled_count === 1 ? "review does" : "reviews do"} not fit before the exam. Increase daily time or adjust the date.`
-        : "Your suggested reviews fit within your daily time.";
+        ? `${data.unscheduled_count} ${data.unscheduled_count === 1 ? "activity does" : "activities do"} not fit before the exam. Increase daily time or adjust the date.`
+        : "Your suggested activities fit within your daily time.";
     }
   }
 

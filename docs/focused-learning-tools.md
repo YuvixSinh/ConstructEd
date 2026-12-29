@@ -20,6 +20,17 @@ One answer can support a suggestion for further review and cannot establish
 mastery or diagnose a misconception. Repair checks do not change the bot's
 notebook or award points.
 
+## Revision planning
+
+The revision plan includes saved reviews and independent checks awaiting their
+seven-day follow-up. Both use the daily time budget and the selected subject
+filter. Follow-ups appear no earlier than their due date and are omitted once
+completed or when due on or after the exam date. The plan opens the existing
+check on the topic's notes page. A follow-up becomes available at its exact
+due time, which is shown on that page if it is still waiting. Durations are
+planning estimates. Activities that cannot fit before the exam are counted
+in the plan status.
+
 Original reference notes and worked examples are available for the 32 authored
 independent-check scopes. Other recognised topics offer a shared study guide
 on request. Taught notes continue to update locally in the background.

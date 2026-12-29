@@ -208,6 +208,15 @@ def main():
             with closing(memory.connect()) as db, db:
                 db.execute("UPDATE outcome_studies SET immediate_at=? WHERE topic_id=?",
                            (time.time() - outcome_checks.DELAY_SECONDS - 1, "gcse-fractions"))
+            plan_page = context.new_page()
+            plan_page.goto(f"http://127.0.0.1:{port}/", wait_until="networkidle")
+            plan_page.locator("#plan-open").click()
+            plan_page.locator("#plan-exam-date").fill((date.today() + timedelta(days=14)).isoformat())
+            plan_page.locator("#plan-save").click()
+            plan_page.get_by_role("button", name="Open follow-up").click()
+            plan_page.locator(".outcome-check").get_by_role("heading", name="Seven-day follow-up").wait_for()
+            assert plan_page.locator(".outcome-check").evaluate("element => document.activeElement === element")
+            plan_page.close()
             outcome.get_by_role("button", name="Check availability").click()
             outcome.get_by_role("heading", name="Seven-day follow-up").wait_for()
             for field in outcome.locator("fieldset").all():

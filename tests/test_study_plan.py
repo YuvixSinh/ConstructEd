@@ -1,11 +1,12 @@
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from random import Random
+import json
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from app import main, memory, study_plan
+from app import main, memory, outcome_checks, study_plan
 
 
 def timestamp(day):
@@ -104,3 +105,37 @@ def test_large_mixed_schedule_matches_first_available_day():
             expected[row["topic_key"]] = day.isoformat()
     actual = study_plan.schedule(settings, today, rows)
     assert {item["topic_key"]: day["date"] for day in actual["days"] for item in day["items"]} == expected
+
+
+def test_followups_share_budget_and_respect_profile_subject_and_exam_date():
+    profile, other = str(uuid4()), str(uuid4())
+    save_review(profile, "fractions", "2030-01-08", repetitions=1)
+    immediate = timestamp("2030-01-01")
+    generated = "generated-test-plan"
+    with closing(memory.connect()) as db, db:
+        db.execute("INSERT INTO outcome_generated_banks (id, scope, payload, updated_at) VALUES (?, ?, ?, ?)",
+                   (generated, json.dumps({"topic": "Rates", "subject": "chemistry", "level": "standard"}), "{}", immediate))
+        for owner, ident, phase, at in [
+            (profile, "ks3-fractions", "waiting", immediate),
+            (profile, generated, "waiting", immediate),
+            (profile, "maths-gcse-fractions", "complete", immediate),
+            (profile, "maths-gcse-linear-equations", "waiting", immediate + 2 * 86400),
+            (other, "maths-gcse-fractions", "waiting", immediate),
+        ]:
+            db.execute("""INSERT INTO outcome_studies
+                (profile_id, topic_id, bank_version, method, form_order, phase, started_at, immediate_at)
+                VALUES (?, ?, 'v1', 'get_it', '[]', ?, ?, ?)""", (owner, ident, phase, at, at))
+    url = f"/api/profiles/{profile}/bot/study-plan?today=2030-01-08"
+    with TestClient(main.app) as client:
+        plan = client.put(url, json={"exam_date": "2030-01-10", "daily_minutes": 10}).json()
+        items = [item for day in plan["days"] for item in day["items"]]
+        assert {item.get("topic_id") for item in items if item.get("kind") == "outcome"} == {"ks3-fractions", generated}
+        assert all(sum(item["minutes"] for item in day["items"]) <= 10 for day in plan["days"])
+        assert plan["unscheduled_count"] == 0
+        limited = client.put(url, json={"exam_date": "2030-01-10", "daily_minutes": 5}).json()
+        assert limited["unscheduled_count"] == 1
+        focused = client.put(url, json={"exam_date": "2030-01-10", "daily_minutes": 10, "subject": "maths"}).json()
+        assert all(item["subject"] == "maths" for day in focused["days"] for item in day["items"])
+        assert any(item.get("kind") == "outcome" for day in focused["days"] for item in day["items"])
+        assert all(item["due_at"] == immediate + outcome_checks.DELAY_SECONDS for day in focused["days"]
+                   for item in day["items"] if item.get("kind") == "outcome")

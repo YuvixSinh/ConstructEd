@@ -35,6 +35,23 @@ const button = (label, action) => {
 export const formatOutcomeDate = (stamp) => new Date(stamp * 1000).toLocaleString(undefined,
   { dateStyle: "medium", timeStyle: "short" });
 
+// The notes page resolves available checks asynchronously after navigation.
+export function focusOutcomeCheck(root = document) {
+  const section = root.querySelector(".outcome-check");
+  if (!section) return;
+  const focus = () => {
+    if (!section.isConnected || section.hidden) return false;
+    section.tabIndex = -1;
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({ block: "start" });
+    return true;
+  };
+  if (focus()) return;
+  const observer = new MutationObserver(() => { if (focus() || !section.isConnected) observer.disconnect(); });
+  observer.observe(section, { attributes: true, attributeFilter: ["hidden"] });
+  setTimeout(() => observer.disconnect(), 15000);
+}
+
 export function createOutcomeCheck({ api, profileId, selection }) {
   if (!selection?.topic || !["foundation", "standard", "challenge"].includes(selection.level)) return null;
   const section = node("section", undefined, "revision-section outcome-check");
