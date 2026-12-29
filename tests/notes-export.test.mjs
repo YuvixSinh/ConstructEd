@@ -20,6 +20,10 @@ test("export includes current notes, connections and separately labelled annotat
       history: [{ op: "add", quote: "A whole has equal parts" }] }] },
     annotations: { annotations: [{ kind: "correction", text: "Check [example]\nagain" }] },
     resources: { links: [{ title: "Questions", kind: "practice_questions", url: "https://example.org/fractions.pdf" }] },
+    curatedResources: [
+      { title: "Fraction notes", provider: "Example", type: "Revision notes", board: "GCSE", url: "https://example.org/notes" },
+      { title: "Invalid", url: "javascript:alert(1)" },
+    ],
   });
   assert.match(text, /# Fractions/);
   assert.match(text, /Use a denominator \(needs review\)/);
@@ -29,6 +33,8 @@ test("export includes current notes, connections and separately labelled annotat
   assert.match(text, /## Personal annotations/);
   assert.ok(text.includes("Correction — Check \\[example\\] again"));
   assert.ok(text.includes("[Questions](<https://example.org/fractions.pdf>)"));
+  assert.ok(text.includes("[Fraction notes](<https://example.org/notes>)"));
+  assert.ok(!text.includes("javascript:"));
 });
 
 test("falls back to taught ideas when no revision draft is available", () => {

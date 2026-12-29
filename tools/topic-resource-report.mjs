@@ -23,7 +23,7 @@ const subjects = {};
 const missing = [];
 for (const topic of topics.values()) {
   const links = topicResources(topic);
-  const practice = links.some((link) => /^(practice|worksheet)/i.test(link.type));
+  const practice = links.some((link) => /^(practice|worksheet|lesson and practice)/i.test(link.type));
   const study = links.some((link) => !/^(practice|worksheet)/i.test(link.type));
   const selected = links.some((link) => !link.levelHint);
   const category = study && practice ? "bothTypes" : study ? "studyOnly" : practice ? "practiceOnly" : "noLinks";

@@ -151,6 +151,7 @@ def main():
             markdown = Path(download.path()).read_text(encoding="utf-8")
             assert "## Personal annotations" in markdown and "Use the same denominator." in markdown
             assert "https://example.org/fractions/questions.pdf" in markdown
+            assert "## External revision resources" in markdown and "savemyexams.com/gcse/maths/" in markdown
             page.reload(wait_until="networkidle")
             try:
                 page.get_by_text("Use the same denominator.").first.wait_for(timeout=10000)

@@ -7,7 +7,7 @@ export function notesFilename(topic) {
   return `${slug || "topic"}-notes.md`;
 }
 
-export function formatNotesMarkdown({ selection, notes = {}, revision = {}, annotations = {}, resources = {} }) {
+export function formatNotesMarkdown({ selection, notes = {}, revision = {}, annotations = {}, resources = {}, curatedResources = [] }) {
   const output = [`# ${line(selection.topic)}`, "", `${line(selection.subject)} · ${line(selection.level)}`, ""];
   const sections = revision.revision?.sections || [];
   if (sections.length) {
@@ -48,6 +48,16 @@ export function formatNotesMarkdown({ selection, notes = {}, revision = {}, anno
     for (const item of annotations.annotations) output.push(`- ${item.kind === "correction" ? "Correction" : "Personal explanation"} — ${line(item.text)}`);
     output.push("");
   }
+  const curated = curatedResources.filter((item) => {
+    try { return new URL(item.url).protocol === "https:"; } catch { return false; }
+  });
+  if (curated.length) {
+    output.push("## External revision resources", "");
+    for (const item of curated) {
+      output.push(`- [${line(item.title || item.type)}](<${new URL(item.url).href}>) · ${[item.provider, item.type, item.board, item.levelHint].filter(Boolean).map(line).join(" · ")}`);
+    }
+    output.push("");
+  }
   if (resources.links?.length) {
     const links = resources.links.filter((item) => {
       try { return new URL(item.url).protocol === "https:"; } catch { return false; }
@@ -76,13 +86,15 @@ export function createNotesExport({ api, profileId, selection }) {
     try {
       const base = `/profiles/${encodeURIComponent(profileId)}/bot`;
       const query = new URLSearchParams(selection);
-      const [notes, revision, annotations, resources] = await Promise.all([
+      const [notes, revision, annotations, resources, catalogue] = await Promise.all([
         api(`${base}/notes?${query}`, undefined, "GET"),
         api(`${base}/notes/revision?${query}`, undefined, "GET"),
         api(`${base}/note-annotations?${query}`, undefined, "GET"),
         api(`${base}/topic-links?${query}`, undefined, "GET"),
+        import("./topic-resources.js"),
       ]);
-      const url = URL.createObjectURL(new Blob([formatNotesMarkdown({ selection, notes, revision, annotations, resources })], { type: "text/markdown;charset=utf-8" }));
+      const curatedResources = catalogue.topicResources(selection);
+      const url = URL.createObjectURL(new Blob([formatNotesMarkdown({ selection, notes, revision, annotations, resources, curatedResources })], { type: "text/markdown;charset=utf-8" }));
       const link = document.createElement("a");
       link.href = url; link.download = notesFilename(selection.topic);
       document.body.append(link); link.click(); link.remove();

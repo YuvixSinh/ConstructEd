@@ -1,3 +1,8 @@
+import { HISTORY_PRACTICE_TOPIC_RESOURCES } from "./topic-resources-history-practice.js";
+import { LITERARY_ANALYSIS_RESOURCES } from "./topic-resources-literary-analysis.js";
+import { SCIENCE_PRACTICE_RESOURCES } from "./topic-resources-science-practice.js";
+import { HISTORY_EXTENDED_TOPIC_RESOURCES } from "./topic-resources-history-extended.js";
+import { LANGUAGE_COVERAGE_RESOURCES } from "./topic-resources-language-coverage.js";
 import { HUMANITIES_GAP_TOPIC_RESOURCES } from "./topic-resources-humanities-gaps.js";
 import { LANGUAGE_PAIR_RESOURCES } from "./topic-resources-language-pairs.js";
 import { SCIENCE_GAP_RESOURCES } from "./topic-resources-science-gaps.js";
@@ -11,12 +16,14 @@ import { EXTRA_TOPIC_RESOURCES } from "./topic-resources-extra.js";
 const normalize = (value) => String(value || "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
 const key = ({ subject, level, topic }) => [subject, level, topic].map(normalize).join("\u0000");
 const entries = new Map();
-for (const entry of [...SCIENCE_TOPIC_RESOURCES, ...GCSE_TOPIC_RESOURCES, ...EXTRA_TOPIC_RESOURCES, ...LANGUAGE_GAP_RESOURCES, ...SCIENCE_GAP_RESOURCES, ...LANGUAGE_PAIR_RESOURCES, ...HUMANITIES_GAP_TOPIC_RESOURCES]) {
+for (const entry of [...SCIENCE_TOPIC_RESOURCES, ...GCSE_TOPIC_RESOURCES, ...EXTRA_TOPIC_RESOURCES, ...LANGUAGE_GAP_RESOURCES, ...SCIENCE_GAP_RESOURCES, ...LANGUAGE_PAIR_RESOURCES, ...HUMANITIES_GAP_TOPIC_RESOURCES, ...LANGUAGE_COVERAGE_RESOURCES, ...HISTORY_EXTENDED_TOPIC_RESOURCES, ...SCIENCE_PRACTICE_RESOURCES, ...HISTORY_PRACTICE_TOPIC_RESOURCES, ...LITERARY_ANALYSIS_RESOURCES]) {
   const id = key(entry);
   entries.set(id, [...(entries.get(id) || []), ...entry.resources]);
 }
 
-const resourceKind = (resource) => /^(practice|worksheet)/i.test(resource.type) ? "practice" : "notes";
+const resourceKinds = (resource) => /^lesson and practice/i.test(resource.type) ? ["notes", "practice"]
+  : /^(practice|worksheet)/i.test(resource.type) ? ["practice"] : ["notes"];
+const resourceKind = (resource) => resourceKinds(resource).length === 1 && resourceKinds(resource)[0] === "practice" ? "practice" : "notes";
 
 function relatedLevelHint(resource, target, fallback) {
   const board = resource.board || "";
@@ -36,19 +43,19 @@ export function topicResources(selection) {
   };
   const result = [...(entries.get(key(selection)) || [])];
   const urls = new Set(result.map((resource) => resource.url));
-  const kinds = new Set(result.map(resourceKind));
+  const kinds = new Set(result.flatMap(resourceKinds));
   for (const [level, levelHint] of alternatives[normalize(selection.level)] || []) {
     if (kinds.size >= 2) break;
     const related = entries.get(key({ ...selection, level })) || [];
-    const missing = new Set(related.map(resourceKind).filter((kind) => !kinds.has(kind)));
+    const missing = new Set(related.flatMap(resourceKinds).filter((kind) => !kinds.has(kind)));
     for (const resource of related) {
-      if (!missing.has(resourceKind(resource)) || urls.has(resource.url)) continue;
+      if (!resourceKinds(resource).some((kind) => missing.has(kind)) || urls.has(resource.url)) continue;
       const hint = relatedLevelHint(resource, normalize(selection.level), levelHint);
       const { levelHint: previousHint, ...base } = resource;
       result.push(hint ? { ...base, levelHint: hint } : base);
       urls.add(resource.url);
     }
-    for (const resource of result) kinds.add(resourceKind(resource));
+    for (const resource of result) for (const kind of resourceKinds(resource)) kinds.add(kind);
   }
   return result.filter((resource, index) => result.findIndex((other) => other.url === resource.url) === index)
     .sort((a, b) => Number(resourceKind(a) === "practice") - Number(resourceKind(b) === "practice"));
@@ -84,7 +91,7 @@ export function createTopicResources(selection) {
       list.append(item);
     }
     section.append(list);
-    const kinds = new Set(resources.map(resourceKind));
+    const kinds = new Set(resources.flatMap(resourceKinds));
     if (kinds.size < 2) {
       const missing = document.createElement("p");
       missing.className = "small";
