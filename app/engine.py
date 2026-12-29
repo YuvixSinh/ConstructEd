@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import json
+import math
+import re
+from collections import Counter
 
-from . import curriculum, guards, memory_graph, prompts
+from . import curriculum, guards, prompts
 from .exam_history import signature as exam_signature
 from .llm import LLMError
 from .models import (Belief, ChatOut, CompareOut, Exam, ExaminerOut, Level, Mark, MarkerOut, Message, Question, RewriteOut,
@@ -46,7 +49,29 @@ def notebook_view(notebook: list[Belief]) -> list[dict]:
             for b in notebook if b.status != "replaced"]
 
 
-def teaching_notebook(notebook: list[Belief], query: str, changed_ids: set[str] | None = None) -> list[dict]:
+_CONTEXT_STOP = set("a an and are as at be by for from in is it of on or that the this to was with".split())
+
+
+def _context_terms(text: str) -> set[str]:
+    # Keep numbers and mathematical operators, including single-letter variables.
+    return set(re.findall(r"[^\W_]+|[=+*/×÷−-]", text.casefold())) - _CONTEXT_STOP
+
+
+def _excerpt(text: str, terms: set[str], limit: int = 1400) -> tuple[str, bool]:
+    if len(text) <= limit:
+        return text, False
+    starts = [0, max(0, len(text) - limit)]
+    for match in re.finditer(r"[^\W_]+|[=+*/×÷−-]", text.casefold()):
+        if match.group() in terms:
+            starts.append(max(0, min(len(text) - limit, match.start() - limit // 3)))
+            if len(starts) >= 32:
+                break
+    start = max(starts, key=lambda i: (len(_context_terms(text[i:i + limit]) & terms), -i))
+    return text[start:start + limit], True
+
+
+def teaching_notebook(notebook: list[Belief], query: str, changed_ids: set[str] | None = None,
+                      max_items: int = 24, max_chars: int = 10000) -> list[dict]:
     """Select a bounded, relevant working set for a teaching turn.
 
     Exams still receive the complete notebook. Changes are prioritised so the
@@ -54,27 +79,99 @@ def teaching_notebook(notebook: list[Belief], query: str, changed_ids: set[str] 
     retrieved by word overlap. Output retains notebook order for consistency.
     """
     active = [(i, b) for i, b in enumerate(notebook) if b.status != "replaced"]
-    if len(active) <= 24 and sum(len(b.text) for _, b in active) <= 10000:
+    if len(active) <= max_items and sum(len(b.text) for _, b in active) <= min(max_chars, 1400):
         return notebook_view([b for _, b in active])
-    terms = memory_graph._terms(query)
+    terms = _context_terms(query)
     changed_ids = changed_ids or set()
+    words = {i: _context_terms(b.text) for i, b in active}
+    frequency = Counter(word for group in words.values() for word in group if word in terms)
+    weights = {word: math.log1p((len(active) + 1) / (frequency[word] + 1)) for word in terms}
 
     def priority(item):
-        i, belief = item
-        words = memory_graph._terms(belief.text)
-        overlap = len(terms & words) / max(1, len(terms))
-        return (belief.id in changed_ids, overlap, i)
+        i, _ = item
+        return (sum(weights[w] for w in words[i] & terms), i)
 
-    selected = []
-    size = 0
-    for i, belief in sorted(active, key=priority, reverse=True):
-        if len(selected) >= 24:
-            break
-        if size + len(belief.text) > 10000 and selected:
+    def correction_order(item):
+        i, b = item
+        last = b.history[-1].message_id if b.history else ""
+        return (int(last[1:]) if last.startswith("m") and last[1:].isdigit() else i, i)
+
+    corrections = [(i, b) for i, b in active if b.status == "doubted" or
+                   (b.history and b.history[-1].op in ("replace", "doubt"))]
+    # Reserve space for the current turn, recent corrections and recent ideas.
+    order = ([item for item in active if item[1].id in changed_ids] +
+             sorted(corrections, key=correction_order, reverse=True)[:3] +
+             active[-3:][::-1] + sorted(active, key=priority, reverse=True))
+    selected, seen, size = [], set(), 2
+    for i, belief in order:
+        if i in seen:
             continue
-        selected.append((i, belief))
-        size += len(belief.text)
-    return notebook_view([b for _, b in sorted(selected, key=lambda pair: pair[0])])
+        seen.add(i)
+        if len(selected) >= max_items:
+            break
+        text, partial = _excerpt(belief.text, terms)
+        entry = {"id": belief.id, "belief": text, "confidence": belief.confidence, "status": belief.status}
+        if partial:
+            entry["partial"] = True
+        cost = len(json.dumps(entry, ensure_ascii=False, separators=(",", ":"))) + 1
+        if size + cost > max_chars:
+            continue
+        selected.append((i, entry))
+        size += cost
+    return [entry for _, entry in sorted(selected, key=lambda pair: pair[0])]
+
+
+def _history_context(messages: list[Message], max_chars: int = 1600, max_messages: int = 5,
+                     preserve_last: bool = False) -> list[dict]:
+    """Keep a bounded recent conversation, including short drawing descriptions."""
+    selected, size = [], 2
+    for index, message in enumerate(reversed(messages[-max_messages:])):
+        limit = 600 if preserve_last and index == 0 else 500
+        entry = {"from": message.role, "text": message.text[:limit]}
+        if message.has_drawing and message.drawing_description:
+            entry["drawing_shows"] = message.drawing_description[:250]
+        cost = len(json.dumps(entry, ensure_ascii=False, separators=(",", ":"))) + 1
+        if size + cost > max_chars:
+            continue
+        selected.append(entry)
+        size += cost
+    return selected[::-1]
+
+
+def _recall_context(recalled: list[dict] | None, notebook: list[dict]) -> list[dict]:
+    """Avoid repeating notebook text and bound supplementary cross-topic recall."""
+    known = {" ".join(b["belief"].casefold().split()) for b in notebook if not b.get("partial")}
+    result = []
+    for item in recalled or []:
+        text = item.get("text", "")
+        normalized = " ".join(text.casefold().split())
+        if not normalized or normalized in known:
+            continue
+        known.add(normalized)
+        result.append({"text": text[:400], "topic": item.get("topic", "")[:80]})
+        if len(result) == 4:
+            break
+    return result
+
+
+def _change_context(changes, notebook: list[dict]) -> list[dict] | str:
+    """Refer to current beliefs by ID and include short prior text for corrections."""
+    if not changes:
+        return "nothing"
+    by_text = {b["belief"]: b["id"] for b in notebook if not b.get("partial")}
+    result = []
+    for change in changes[-6:]:
+        entry = {"change": change.op}
+        if change.after in by_text:
+            entry["belief_id"] = by_text[change.after]
+        elif change.op == "doubt" and change.before in by_text:
+            entry["belief_id"] = by_text[change.before]
+        if change.op in ("replace", "doubt") and change.before:
+            entry["before"] = change.before[:250]
+        if change.after and change.after not in by_text:
+            entry["after"] = change.after[:250]
+        result.append(entry)
+    return result
 
 
 # ---------- exam setup ----------
@@ -205,39 +302,47 @@ def prepare(llm, s: Session, previous: dict | None = None) -> None:
 def teach(llm, s: Session, text: str, image: str | None = None, recalled: list[dict] | None = None) -> Message:
     """One teaching turn: update the notebook, then let Pip reply."""
     mid = f"m{len(s.messages) + 1}"
-    last = next((m.text for m in reversed(s.messages) if m.role == "pip"), "")
+    last = next((m.text[:500] for m in reversed(s.messages) if m.role == "pip"), "")
     query = f"{text} {last}"
-    input_parts = [block("notebook", teaching_notebook(s.notebook, query)), block("pips_last_message", last),
-                   block("recalled_context", recalled or []),
+    working = teaching_notebook(s.notebook, query, max_items=16, max_chars=5600)
+    input_parts = [block("notebook", working), block("pips_last_message", last),
+                   block("recalled_context", _recall_context(recalled, working)),
                    block("teacher_message", text or "(no text, only a drawing)")]
     if s.practice_mode == "quick":
+        previous = s.messages[:-1] if s.messages and s.messages[-1].role == "pip" else s.messages
         out = llm.call("teaching_turn", prompts.TEACHING_TURN.replace("Pip", s.bot_name), "\n".join([
             *input_parts, block("topic", s.topic), block("subject", s.subject),
             block("study_level", LEVEL_GUIDANCE[s.level]),
-            block("conversation", [{"from": m.role, "text": m.text} for m in s.messages[-12:]]),
+            block("conversation", _history_context(previous, max_chars=1000, max_messages=3)),
         ]), TeachingTurnOut, image=image)
     else:
         out = llm.call("updater", prompts.UPDATER, "\n".join(input_parts), UpdaterOut, image=image)
 
     draft = s.model_copy(deep=True)  # commit only if Pip's reply also succeeds
+    # A replacement based on an excerpt could discard unseen parts of a belief.
+    partial_ids = {entry["id"] for entry in working if entry.get("partial")}
+    unsafe = [change for change in out.changes if change.op == "replace" and change.belief_id in partial_ids]
+    if unsafe:
+        draft.rejected_changes.append(f"{mid}: cannot replace a partial belief")
+        out = out.model_copy(update={"changes": [change for change in out.changes if change not in unsafe]})
     changes = guards.apply_changes(draft, out, mid, text, bool(image))
     msg = Message(id=mid, lesson_id=s.brain_id, role="teacher", text=text, has_drawing=bool(image),
                   drawing_png=image, drawing_description=out.drawing_description if image else None)
     draft.messages.append(msg)
-    changed_ids = {b.id for b in draft.notebook if any(h.message_id == mid for h in b.history)}
+    changed_ids = {b.id for b in draft.notebook if b.history and b.history[-1].message_id == mid}
     if s.practice_mode == "quick":
         # A proposed reply may rely on a change rejected by the notebook rules.
         reply_text = ("Could you explain that idea another way?" if len(draft.rejected_changes) > len(s.rejected_changes)
                       else out.reply.strip()[:600] or "What would be a good example?")
     else:
+        working = teaching_notebook(draft.notebook, query, changed_ids, max_items=16, max_chars=5600)
         reply = llm.call("chat", prompts.CHAT.replace("Pip", s.bot_name), "\n".join([
-            block("topic", s.topic), block("focus", s.exam.focus if s.exam and s.exam.focus else s.topic),
+            block("topic", s.topic), block("focus", (s.exam.focus if s.exam and s.exam.focus else s.topic)[:160]),
             block("subject", s.subject), block("study_level", LEVEL_GUIDANCE[s.level]),
-            block("recalled_context", recalled or []),
-            block("notebook", teaching_notebook(draft.notebook, query, changed_ids)),
-            block("just_changed", [{"change": c.op, "before": c.before, "after": c.after} for c in changes] or "nothing"),
-            block("conversation", [{"from": m.role, "text": m.text, **({"drawing_shows": m.drawing_description} if m.has_drawing else {})}
-                                   for m in draft.messages[-12:]]),
+            block("recalled_context", _recall_context(recalled, working)),
+            block("notebook", working),
+            block("just_changed", _change_context(changes, working)),
+            block("conversation", _history_context(draft.messages, preserve_last=True)),
         ]), ChatOut)
         reply_text = reply.reply
     pip = Message(id=f"m{len(draft.messages) + 1}", lesson_id=s.brain_id, role="pip", text=reply_text,
