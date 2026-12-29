@@ -1,0 +1,56 @@
+# Launch readiness
+
+## Current scope
+
+The app supports a controlled single-instance pilot with persistent local storage. It has a teaching loop, local incremental notes, topic-scoped pasted references, self-rated scheduled recall, saved lesson history and optional scored bot checks. The learner's own recall and ratings do not generate leaderboard points. References are available as local excerpts and never enter a model prompt automatically.
+
+The product has not been demonstrated to improve independent learning outcomes or convert paying users. The [market research](market-competition.md) and [demand analysis](market-demand.md) define an initial paid-pilot experiment. A broad commercial launch remains unvalidated.
+
+## Deployment
+
+The root `render.yaml` is a free preview. Its filesystem is ephemeral. The optional [persistent blueprint](../deploy/render-persistent.yaml) uses a paid Render instance and disk. Applying it can incur hosting charges. Review the plan, disk size and current [Render disk documentation](https://render.com/docs/disks) before provisioning. No infrastructure was provisioned as part of this work.
+
+Use the persistent blueprint as the Render blueprint file, or configure the equivalent service settings. It mounts `/var/data` and places all three databases and the spending ledger there. Supply the Gemini key in the deployment environment. The service runs one Uvicorn worker. The app maintains active lesson locks, background tasks and session capacity in one process. A restart can recover saved open lessons within their two-hour lifetime. Interrupted background steps are reported for retry.
+
+`/api/ready` checks the data stores and initializes the catalogue. `/api/health` reports whether live teaching is available. Availability also depends on the configured spending limit. The default $2.50 limit is cumulative and stops new model calls when exhausted. An operator must choose an appropriate budget and reconcile the ledger with provider billing. This estimate is not a provider-enforced spending cap.
+
+SQLite uses WAL for the learner stores and serializes writes. The persistent disk is attached to one instance. Horizontal scaling, shared session coordination and a managed relational database remain future work. The current architecture should be load tested with the intended traffic before admitting a large cohort.
+
+## Data operations
+
+Create a backup to a new directory with the app's configured paths:
+
+```powershell
+.\.venv\Scripts\python.exe -m tools.backup_data --output backups/pilot-2026-12-29
+```
+
+The tool uses SQLite's online backup API for each database, checks each copy and includes the spending ledger when present. Each database is consistent individually. The set is not an atomic cross-database snapshot. Store backups outside the service disk and exercise a restore into a separate environment. For a coordinated restore, stop the app, restore the copies to the configured paths in the new environment and start a single worker. Keep the original data until the restored history has been checked.
+
+Browser-local profile identifiers are not cross-device accounts. Clearing browser storage can remove access to a profile. A reset clears topic memory, reviews and leaderboard points, while preserving lesson history and separately saved course references. These retention behaviours matter when designing a pilot.
+
+The aggregate pilot report reads existing lesson records without printing profile identifiers:
+
+```powershell
+.\.venv\Scripts\python.exe -m tools.pilot_report
+```
+
+It reports lesson completion and week-two returns only for profiles with a full 14-day observation window after their first completion. Payment and refund data are not recorded by the app and must be measured separately. Browser-local profiles can undercount or split a person across devices.
+
+## Measured local workload
+
+The benchmark creates temporary synthetic SQLite databases. It measures direct graph preview, indexed recall and a small review write, with concurrent workers. It does not measure HTTP, model latency, full teaching writes, real traffic or hosting capacity.
+
+```powershell
+.\.venv\Scripts\python.exe -m tools.benchmark_storage --profiles 20 --topics 100 --ideas 10 --requests 120 --workers 8
+```
+
+On the development machine, 20,000 ideas across 20 profiles produced approximately 16.5 MB of database files. One run recorded graph p95 21 ms, recall p95 34 ms and write p95 84 ms, with about 160 mixed iterations per second. Results varied between runs, particularly writes. A separate 10,000-idea single-profile run recorded graph p95 22 ms, recall p95 98 ms and write p95 18 ms. Re-run after changes and on the target host.
+
+## Verification and remaining launch decisions
+
+- Run the Python and JavaScript tests described in the [README](../README.md).
+- The optional [browser smoke test](../tools/check_study_ui.py) exercises desktop and mobile flows with an isolated fake model. Install `requirements-ui.txt` and run `python -m tools.check_study_ui` with Edge installed. Use `--channel bundled` with a Playwright-managed Chromium installation.
+- Run a small, explicitly budgeted live-provider trial. The automated checks use a fake provider and do not establish real answer quality or cost.
+- Have subject specialists review the pilot topics and compare independently scored delayed recall against an equal-time alternative.
+- Measure paid conversion, repeat use, refunds and actual model cost. No checkout, subscription billing or cross-device account recovery is implemented.
+- Establish hosting capacity, backup ownership, support and data-retention expectations before opening a public paid service.

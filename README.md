@@ -41,12 +41,14 @@ For manual startup, stop the server with Ctrl+C in its terminal.
 - Name your bot from the global header, then choose a subject, study level, topic and teaching time. The topic picker uses the curriculum catalogue and also accepts custom topics.
 - Teach through text or drawings. The brain visualises stored ideas and their weighted connections. Open a topic in the notes browser for compact revision notes and diagrams.
 - Choose **Quick recall** for a short lesson without an initial exam. After teaching, write what you remember and compare it with the recorded ideas. Quick recall has no verified score or leaderboard points.
+- Add pasted course references to a topic from **Manage course material**. References can be read during teaching and consulted alongside recall. They stay separate from the bot's taught ideas and do not enter AI prompts automatically.
+- Use **Your review queue** after teaching. Recall a missing term from a saved idea, reveal the notes and rate the attempt. The next review is scheduled locally.
 - Choose **Full bot knowledge check** to generate a 50-mark exam. The countdown begins when teaching starts. At expiry, finish the selected check.
 - Close a lesson to keep its visual history. Later lessons use the same bot and restore knowledge for the selected topic.
 - In full-check mode, Gemini generates a fresh, level-appropriate knowledge check for each lesson. The check samples the selected topic's scope and carries 50 marks.
 - Each topic's best completed 50-mark result contributes to the bot's leaderboard points. Improving that result adds points, and learning another topic can add more.
 
-The browser stores a local learner profile identifier. History is associated with that browser and is not a sign-in account. The server stores topic memory, lesson snapshots and the seeded curriculum catalogue under `.local/`. Back up this directory to preserve the data.
+The browser stores a local learner profile identifier. History is associated with that browser and is not a sign-in account. The server stores topic memory, references, reviews, lesson snapshots and the seeded curriculum catalogue under `.local/` by default. Use the [backup and deployment instructions](docs/launch-readiness.md) to preserve data.
 
 Notes update automatically when teaching is saved. Opening notes reads the locally maintained record and makes no Gemini request. The ideas reflect what was taught and may need checking against course materials. Quick recall uses one combined Gemini request per teaching turn. Full checks use separate notebook and reply requests.
 
@@ -70,6 +72,8 @@ node --test $testFiles
 
 Tests use isolated local fixtures and mocked provider responses. Live lessons and revision summaries require Gemini access and may incur API charges. The estimated spending limit and model are configurable in `.env`. An optional live API check is available with `python evals/check_api.py` in the activated environment and may incur a charge.
 
+The optional browser smoke test uses an isolated fake model. Install `requirements-ui.txt` and run `python -m tools.check_study_ui` with Edge installed. The [launch guide](docs/launch-readiness.md) also covers storage benchmarks and the persistent deployment template.
+
 ## Project map
 
 - [Original TeachBack plan](Project_Plan_v1.md)
@@ -78,3 +82,4 @@ Tests use isolated local fixtures and mocked provider responses. Live lessons an
 - [Task board](docs/tasks.md)
 - [Product review and paid-pilot plan](docs/product-review.md)
 - [Demand research](docs/market-demand.md) and [competitor research](docs/market-competition.md)
+- [Launch readiness and storage measurements](docs/launch-readiness.md)

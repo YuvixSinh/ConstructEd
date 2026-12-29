@@ -27,7 +27,7 @@ The initial hypothesis is that learners revising for a specific GCSE or A-level 
 | Efficiency | Quick recall makes one combined model request per teaching turn. Full checks retain separate notebook and reply calls. Notes are read locally with no model request. Large teaching notebooks use a bounded relevant working set. Stored topic messages omit duplicate image data, while lesson history retains drawings. |
 | Curriculum | The catalogue supports UK KS3, GCSE and A-level topics. It provides broad objectives, not a guarantee of exam-board alignment. Ask subject specialists to review priority topics before selling curriculum accuracy. |
 | Identity and history | A browser-local profile preserves one bot. Clearing browser storage can lose access to that profile. Cross-device accounts and recovery are absent. Test whether this blocks repeat use before investing in accounts. |
-| Operations | The FastAPI deployment keeps active sessions in one process and uses local SQLite files. Durable storage and multi-instance coordination need a deployment plan before a public paid service. The repository’s existing Render configuration specifies one worker. |
+| Operations | The FastAPI deployment uses local SQLite and one worker. A persistent-disk blueprint and backup tool support a controlled pilot. Multi-instance coordination remains unimplemented. See [launch readiness](launch-readiness.md). |
 | Accessibility | Text and drawing input, keyboard controls, reduced motion and graph text alternatives exist. Test with learners using assistive technology and on small screens. Automated tests cannot establish usability. |
 | Distribution | No acquisition channel or customer interviews were supplied. Start with tutor-led recruitment and direct learner interviews. School purchasing and classroom workflows would require separate validation. |
 
@@ -50,6 +50,6 @@ Measure actual per-lesson usage, latency and completion rates during the pilot. 
 ## Priorities after the pilot
 
 - Compare the workflow with TeachBack and a free general-purpose study assistant on the same topic. Test whether saved evidence and quick recall provide a reason to return.
-- If learners repeatedly request it, add a way to bring their own course material into a lesson and link feedback to that material. This is not implemented here.
+- Pasted course references and local excerpts are available. Test whether learners use them and whether they improve independent recall.
 - If tutors are the buyer, test a tutor review workflow and explicit sharing with learner consent before building classroom management.
 - Review cost and latency from actual usage before adding more model calls or paid tiers. Validate any learning claims with an appropriately designed study.

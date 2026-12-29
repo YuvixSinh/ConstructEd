@@ -18,6 +18,9 @@ The root start and stop files run `tools/local_app.py`. The launcher prepares th
 | `app/memory_graph.py` | Build weighted links and retrieve related ideas |
 | `app/memory_api.py` | Expose bot identity, topic history and graph endpoints |
 | `app/revision.py` | Maintain incremental topic notes and optionally generate polished summaries |
+| `app/review.py` | Schedule self-rated topic reviews and produce local recall prompts |
+| `app/materials.py` | Store and index topic-scoped references for local excerpts |
+| `app/storage.py` | Initialize SQLite stores and compress lesson snapshots |
 | `app/llm.py` | Gemini requests, structured responses and estimated spending |
 | `app/views.py` | Browser-facing session and result representations |
 | `static/` | Landing page, teaching interface, history and brain visualisation |
@@ -51,12 +54,18 @@ The topic browser opens a dedicated, addressable revision view. Notes update loc
 
 Quick recall saves the learner's own written explanation for comparison with recorded ideas. It does not assign marks or publish leaderboard points. Full checks retain the scored bot exam.
 
+The review queue schedules topics using self-ratings. A local cloze prompt rotates through active saved ideas as successful reviews accumulate. Saved reference text is indexed by topic and terms. Recall can show up to four matching excerpts without a model request. References remain separate from the taught notebook.
+
+Teaching queues a local note update in the same transaction as the topic save. A background worker coalesces pending updates per topic and retries after a restart. Reading notes processes any pending update for that topic before returning. No model request is required for these updates.
+
 ## Identity and history
 
-The profile identifier lives in browser storage and identifies one persistent bot. New profiles choose a bot name on the welcome screen. It is not a sign-in account. Clearing browser storage can remove UI access to the profile. Lesson history records the bot's notebook, messages, evidence and completed results. An active session can be resumed by refreshing while the server retains it. Saved history remains available for viewing after a server restart.
+The profile identifier lives in browser storage and identifies one persistent bot. New profiles choose a bot name on the welcome screen. It is not a sign-in account. Clearing browser storage can remove UI access to the profile. Lesson history records the bot's notebook, messages, evidence and completed results. Open sessions can be recovered from saved snapshots after a process restart within their two-hour lifetime. Interrupted background steps are reported for retry.
 
 Renaming changes the bot's display name while retaining its identity and memory. The current leaderboard entry uses the new name. A full reset retires active lessons, deletes the bot's topic memory and graph, and removes its leaderboard entry. The bot identity and name remain. Historical lesson snapshots and results remain available for read-only viewing and do not restore the cleared memory.
 
 ## Storage
 
-The SQLite databases under `.local/` hold curriculum references, bot identities, topic memory, graph links and lesson history. Topic memory stores drawing descriptions without duplicating image data. Lesson snapshots retain the original drawings. The curriculum is rebuilt when its seed changes. Learner history and leaderboard results come from actual sessions. The app has no cross-device sign-in or shared account recovery.
+The SQLite databases under `.local/` by default hold curriculum references, bot identities, topic memory, graph links, course material, reviews and lesson history. Topic memory stores drawing descriptions without duplicating image data. Lesson snapshots retain the original drawings. Compressed snapshot parts are shared across lessons, and unused parts are removed when a snapshot changes. Older inline snapshots remain readable. Indexed summaries, paginated histories and bounded graph previews limit response sizes. Materialized leaderboard totals avoid repeated whole-table aggregation. The curriculum is rebuilt when its seed changes.
+
+Learner stores use WAL. SQLite serializes writes and requires a persistent local disk. Session locks, background tasks and spending coordination are process-local. The supported deployment uses one worker. See [launch readiness](launch-readiness.md) for deployment, backup and workload details.

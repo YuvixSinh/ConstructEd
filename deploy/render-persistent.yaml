@@ -1,0 +1,26 @@
+# Optional paid, single-instance Render blueprint. Review costs before applying.
+services:
+  - type: web
+    name: got-it
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /api/ready
+    disk:
+      name: got-it-data
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: MEMORY_DB
+        value: /var/data/memory.sqlite3
+      - key: BRAINS_DB
+        value: /var/data/brains.sqlite3
+      - key: CURRICULUM_DB
+        value: /var/data/curriculum.sqlite3
+      - key: SPEND_PATH
+        value: /var/data/spend.json
+      - key: LIVE_BUDGET_USD
+        value: "2.50"
