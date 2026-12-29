@@ -13,13 +13,14 @@ import { EXTRA_TOPIC_RESOURCES } from "./topic-resources-extra.js";
 import { EXTRA_CHEMISTRY_PHYSICS_RESOURCES } from "./resources-extra-chemistry-physics.js";
 import { EXTRA_HISTORY_GEOGRAPHY_RESOURCES } from "./resources-extra-history-geography.js";
 import { EXTRA_MATHS_BIOLOGY_RESOURCES } from "./resources-extra-maths-biology.js";
+import { MATHS_LEVEL_RESOURCES } from "./topic-resources-maths-levels.js";
 
 // Match only the catalogue topic, subject and level. A loose keyword match
 // could send a learner to a different subject or qualification.
 const normalize = (value) => String(value || "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
 const key = ({ subject, level, topic }) => [subject, level, topic].map(normalize).join("\u0000");
 const entries = new Map();
-for (const entry of [...SCIENCE_TOPIC_RESOURCES, ...GCSE_TOPIC_RESOURCES, ...EXTRA_TOPIC_RESOURCES, ...LANGUAGE_GAP_RESOURCES, ...SCIENCE_GAP_RESOURCES, ...LANGUAGE_PAIR_RESOURCES, ...HUMANITIES_GAP_TOPIC_RESOURCES, ...LANGUAGE_COVERAGE_RESOURCES, ...HISTORY_EXTENDED_TOPIC_RESOURCES, ...SCIENCE_PRACTICE_RESOURCES, ...HISTORY_PRACTICE_TOPIC_RESOURCES, ...LITERARY_ANALYSIS_RESOURCES, ...EXTRA_CHEMISTRY_PHYSICS_RESOURCES, ...EXTRA_HISTORY_GEOGRAPHY_RESOURCES, ...EXTRA_MATHS_BIOLOGY_RESOURCES]) {
+for (const entry of [...SCIENCE_TOPIC_RESOURCES, ...GCSE_TOPIC_RESOURCES, ...EXTRA_TOPIC_RESOURCES, ...LANGUAGE_GAP_RESOURCES, ...SCIENCE_GAP_RESOURCES, ...LANGUAGE_PAIR_RESOURCES, ...HUMANITIES_GAP_TOPIC_RESOURCES, ...LANGUAGE_COVERAGE_RESOURCES, ...HISTORY_EXTENDED_TOPIC_RESOURCES, ...SCIENCE_PRACTICE_RESOURCES, ...HISTORY_PRACTICE_TOPIC_RESOURCES, ...LITERARY_ANALYSIS_RESOURCES, ...EXTRA_CHEMISTRY_PHYSICS_RESOURCES, ...EXTRA_HISTORY_GEOGRAPHY_RESOURCES, ...EXTRA_MATHS_BIOLOGY_RESOURCES, ...MATHS_LEVEL_RESOURCES]) {
   const id = key(entry);
   entries.set(id, [...(entries.get(id) || []), ...entry.resources]);
 }
