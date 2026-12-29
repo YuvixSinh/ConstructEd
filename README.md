@@ -94,5 +94,6 @@ Run `python -m tools.usage_report` for locally recorded token and cost estimates
 - [Task board](docs/tasks.md)
 - [Product review and paid-pilot plan](docs/product-review.md)
 - [Operator pilot dashboard](docs/pilot-dashboard.md)
+- [Competitive priorities and validation](docs/competitive-roadmap.md)
 - [Demand research](docs/market-demand.md) and [competitor research](docs/market-competition.md)
 - [Launch readiness and storage measurements](docs/launch-readiness.md)
