@@ -14,3 +14,12 @@
 .fraction-diagnostic-form label { margin: 0; }
 .fraction-diagnostic-form input { margin-top: 5px; }
 .fraction-diagnostic [role="status"]:not(:empty) { margin-top: 12px; }
+.fraction-diagnostic-history { margin-top: 16px; }
+.fraction-diagnostic-history summary { cursor: pointer; }
+.fraction-diagnostic-history-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

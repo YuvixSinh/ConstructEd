@@ -86,3 +86,6 @@ The first response, follow-up and assisted response are stored separately.
 New diagnostics select a different first question from a finite local pool
 where possible. The pool can eventually repeat. No model request is needed.
 Diagnostic records are included in profile export and deletion.
+Open **Earlier diagnostics** to revisit saved attempts across browser sessions.
+The list loads in pages of ten, ordered newest first. Opening a saved attempt
+does not generate a new question or change its answers.

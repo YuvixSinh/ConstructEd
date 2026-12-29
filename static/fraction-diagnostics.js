@@ -38,17 +38,60 @@ export function createFractionDiagnostic({ api, profileId, selection }) {
   const content = node("div", undefined, "fraction-diagnostic-content");
   const status = node("p", "", "small");
   status.setAttribute("role", "status");
+  const history = node("details", undefined, "fraction-diagnostic-history");
+  const historyList = node("div");
+  const historyStatus = node("p", "", "small");
+  historyStatus.setAttribute("role", "status");
+  const older = button("Load older diagnostics", () => loadHistory(true));
+  older.hidden = true;
+  history.append(node("summary", "Earlier diagnostics"), historyList, historyStatus, older);
   section.append(node("h2", "Fraction addition diagnostic"),
     node("p", "Try an unaided question and a follow-up. Feedback is tentative and your first answer stays saved.", "small"),
-    content, status);
+    content, status, history);
   const storageKey = "getit-fraction-diagnostic:" + profileId;
   let id = null, state = null, busy = false;
+  let historyCursor = null, historyRequest = 0;
   try { id = sessionStorage.getItem(storageKey); } catch { /* Storage is optional. */ }
   const remember = () => {
     try { if (id) sessionStorage.setItem(storageKey, id); else sessionStorage.removeItem(storageKey); } catch { /* Storage is optional. */ }
   };
   const base = () => "/profiles/" + encodeURIComponent(profileId) + "/fraction-diagnostics";
   const item = () => base() + "/" + encodeURIComponent(id);
+
+  async function loadHistory(append = false) {
+    const request = ++historyRequest;
+    const cursor = append ? historyCursor : null;
+    historyStatus.textContent = "Loading earlier diagnostics…";
+    older.disabled = true;
+    try {
+      const page = await api(base() + "?limit=10" + (cursor ? "&before=" + encodeURIComponent(cursor) : ""), undefined, "GET");
+      if (request !== historyRequest) return;
+      if (!append) historyList.replaceChildren();
+      for (const entry of page.items) {
+        const row = node("p", undefined, "fraction-diagnostic-history-row");
+        const date = new Date(entry.created_at * 1000).toLocaleDateString("en-GB", { dateStyle: "medium" });
+        const stage = { first: "First answer", followup: "Follow-up", complete: "Complete" }[entry.status] || "Saved";
+        row.append(node("span", date + " · " + formatFractionQuestion(entry.first_question) + " · " + stage),
+          button("Open diagnostic", () => {
+            if (busy) return;
+            id = entry.id; remember(); start();
+          }));
+        historyList.append(row);
+      }
+      historyCursor = page.next_before;
+      older.hidden = !historyCursor;
+      historyStatus.textContent = !historyList.childElementCount ? "No saved diagnostics yet." : "";
+    } catch (error) {
+      if (request !== historyRequest) return;
+      historyStatus.textContent = error.message || "Could not load earlier diagnostics. Please retry.";
+      const retry = button("Retry history", () => { retry.remove(); loadHistory(append); });
+      historyList.append(retry);
+    } finally {
+      if (request === historyRequest) older.disabled = false;
+    }
+  }
+  history.addEventListener("toggle", () => { if (history.open) loadHistory(); });
+  const refreshHistory = () => { if (history.open) loadHistory(); };
 
   function focusHeading() {
     const heading = content.querySelector("h3");
@@ -71,6 +114,7 @@ export function createFractionDiagnostic({ api, profileId, selection }) {
         next = await api(base(), { attempt_id: id });
       }
       state = next; render(true); status.textContent = "";
+      if (create) refreshHistory();
     } catch (error) {
       status.textContent = error.message || "Could not load the diagnostic. Please retry.";
       renderEntry();
@@ -99,12 +143,13 @@ export function createFractionDiagnostic({ api, profileId, selection }) {
       try {
         state = await api(item() + "/answer", { stage, answer });
         render(true); status.textContent = "Answer saved.";
+        refreshHistory();
       } catch (error) {
         // A response can be lost after the server saves the answer. Reconcile before retrying.
         try {
           const latest = await api(item(), undefined, "GET");
           const advanced = stage === "assisted" ? Boolean(latest.assisted_result) : latest.status !== stage;
-          if (advanced) { state = latest; render(true); status.textContent = "Your answer was saved."; return; }
+          if (advanced) { state = latest; render(true); status.textContent = "Your answer was saved."; refreshHistory(); return; }
         } catch { /* Keep the typed answer for retry. */ }
         status.textContent = error.message || "Could not save your answer. Please retry.";
       } finally { setBusy(false); }

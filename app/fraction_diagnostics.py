@@ -14,7 +14,7 @@ import time
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 router = APIRouter()
@@ -76,6 +76,8 @@ def initialize(db):
             PRIMARY KEY(profile_id, attempt_id)
         );
         CREATE INDEX IF NOT EXISTS fraction_diagnostic_recent ON fraction_diagnostics(profile_id, created_at DESC);
+        CREATE INDEX IF NOT EXISTS fraction_diagnostic_history
+            ON fraction_diagnostics(profile_id, created_at DESC, attempt_id DESC);
     """)
 
 
@@ -192,6 +194,26 @@ def create(profile_id: str, body: Create):
             VALUES (?, ?, ?, ?, ?) ON CONFLICT(profile_id, attempt_id) DO NOTHING""",
                    (profile_id, str(body.attempt_id), VERSION, _json(_question(pair)), time.time()))
         return _public(db, _row(db, profile_id, body.attempt_id))
+
+
+@router.get("/api/profiles/{profile_id}/fraction-diagnostics")
+def history(profile_id: str, limit: int = Query(10, ge=1, le=50), before: UUID | None = None):
+    from . import memory
+    with closing(memory.connect()) as db:
+        args = [profile_id]
+        boundary = ""
+        if before:
+            cursor = _row(db, profile_id, before)
+            boundary = " AND (created_at < ? OR (created_at = ? AND attempt_id < ?))"
+            args.extend([cursor["created_at"], cursor["created_at"], str(before)])
+        rows = db.execute("""SELECT attempt_id, created_at, first_question, plan, feedback
+            FROM fraction_diagnostics WHERE profile_id=?""" + boundary +
+            " ORDER BY created_at DESC, attempt_id DESC LIMIT ?", (*args, limit + 1)).fetchall()
+        items = [{"id": row["attempt_id"], "created_at": row["created_at"],
+                  "first_question": json.loads(row["first_question"]),
+                  "status": "complete" if row["feedback"] else "followup" if row["plan"] else "first"}
+                 for row in rows[:limit]]
+        return {"items": items, "next_before": items[-1]["id"] if len(rows) > limit else None}
 
 
 @router.get("/api/profiles/{profile_id}/fraction-diagnostics/{attempt_id}")

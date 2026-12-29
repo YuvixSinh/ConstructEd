@@ -69,6 +69,12 @@ def main():
             expect(panel.get_by_text("First answer · 2/5", exact=True)).to_be_visible()
             panel.get_by_role("button", name="Start a new diagnostic").click()
             expect(panel.get_by_role("heading", name="First answer · unaided")).to_be_visible()
+            panel.get_by_text("Earlier diagnostics", exact=True).click()
+            history = panel.locator(".fraction-diagnostic-history")
+            expect(history.get_by_role("button", name="Open diagnostic")).to_have_count(2)
+            history.get_by_role("button", name="Open diagnostic").nth(1).click()
+            expect(panel.get_by_role("heading", name="Assisted retry saved")).to_be_visible()
+            expect(panel.get_by_text("First answer · 2/5", exact=True)).to_be_visible()
             assert not errors, errors
             browser.close()
         print("Fraction diagnostic browser smoke passed at mobile width.")

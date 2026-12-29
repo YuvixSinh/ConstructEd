@@ -118,3 +118,41 @@ def test_new_diagnostics_use_distinct_first_questions():
     with TestClient(main.app) as client:
         questions = [client.post(base, json={"attempt_id": str(uuid4())}).json()["question"] for _ in range(20)]
     assert len({(q["left"], q["right"]) for q in questions}) == len(questions)
+
+
+def history_workflow():
+    profile, other = str(uuid4()), str(uuid4())
+    base = f"/api/profiles/{profile}/fraction-diagnostics"
+    ids = [str(uuid4()) for _ in range(7)]
+    with TestClient(main.app) as client:
+        for attempt in ids:
+            assert client.post(base, json={"attempt_id": attempt}).status_code == 200
+        client.post(base.replace(profile, other), json={"attempt_id": str(uuid4())})
+        # Equal timestamps exercise the cursor's stable secondary ordering.
+        with closing(memory.connect()) as db, db:
+            db.execute("UPDATE fraction_diagnostics SET created_at=? WHERE profile_id=?", (12345.0, profile))
+        seen, cursor = [], None
+        while True:
+            params = {"limit": 2, **({"before": cursor} if cursor else {})}
+            response = client.get(base, params=params)
+            assert response.status_code == 200
+            page = response.json()
+            seen.extend(item["id"] for item in page["items"])
+            assert all(item["status"] == "first" and item["first_question"] for item in page["items"])
+            cursor = page["next_before"]
+            if not cursor:
+                break
+        assert seen == sorted(ids, reverse=True)
+        assert client.get(base, params={"before": str(uuid4())}).status_code == 404
+        assert client.get(base, params={"limit": 51}).status_code == 422
+        assert client.get(base.replace(profile, other), params={"before": ids[0]}).status_code == 404
+        profile_data.delete(profile)
+        profile_data.delete(other)
+
+
+def test_history():
+    history_workflow()
+
+
+def test_history_postgres(postgres):
+    history_workflow()
