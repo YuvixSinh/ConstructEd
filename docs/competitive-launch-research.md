@@ -15,7 +15,7 @@ Research date 29 December 2026. These are public vendor descriptions, checked on
 ## Product choices
 
 1. Offer a short teaching loop and an explicit recall queue using the learner’s saved topic ideas. Keep self-ratings distinct from verified exam scores.
-2. Let learners paste their own course material into a topic and consult it alongside their explanations. Keep material separate from the bot’s taught notebook so the bot cannot claim it was taught.
+2. Let learners paste or locally extract PDF, DOCX and TXT course material into a topic and consult it alongside their explanations. Keep material separate from the bot’s taught notebook so the bot cannot claim it was taught.
 3. Make progress and evidence easy to revisit. Avoid copying competitors’ branding, wording, visual assets or proprietary content.
 4. Bound profile and history responses, index due reviews, and avoid loading every graph and snapshot to render the home screen.
 

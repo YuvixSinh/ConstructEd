@@ -56,7 +56,15 @@ Quick recall saves the learner's own written explanation for comparison with rec
 
 The review queue schedules topics using self-ratings. A local cloze prompt rotates through active saved ideas as successful reviews accumulate. Saved reference text is indexed by topic and terms. Recall can show up to four matching excerpts without a model request. References remain separate from the taught notebook.
 
+The revision planner places saved reviews before the learner's exam date within a daily time budget. It opens the selected review directly. The schedule is recalculated from current review dates when opened. PDF, DOCX and TXT files are extracted in the browser for editing before reference text is saved.
+
+Optional learner checks are generated from a selected saved reference after explicit consent. The app stores the source version and five questions locally. It checks that each quoted excerpt occurs in the source and scores selected answers deterministically. A quote match does not establish that a generated question or answer is factually correct. These checks do not use the bot's taught notebook or award leaderboard points. Deleting the reference also deletes its cached checks.
+
+Each completed practice attempt stores the selected options and score for its reference version. A repeated submission with the same attempt identifier is counted once. Repeating the same questions can improve scores through familiarity, so these scores do not establish independent learning gains. Deleting the reference also deletes its attempts.
+
 Teaching queues a local note update in the same transaction as the topic save. A background worker coalesces pending updates per topic and retries after a restart. Reading notes processes any pending update for that topic before returning. No model request is required for these updates.
+
+Teaching prompts select a bounded working set of current changes, recent corrections and relevant older ideas. Long beliefs can be sent as marked excerpts and cannot be replaced using an excerpt alone. Full exam marking retains the complete notebook. The selection uses lexical matching, so relevant older ideas can still be omitted.
 
 ## Identity and history
 

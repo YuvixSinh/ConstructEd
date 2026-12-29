@@ -36,7 +36,7 @@ The following compares advertised competitor features with the repository specif
 | Workflow | Get It? | TeachBack | Other alternatives |
 | --- | --- | --- | --- |
 | Teach an AI student | Persistent named bot, text and drawings | Voice or text to AI students | Feynman AI supports explanations and feedback; ChatGPT supports guided questions. |
-| Grounding | Curriculum objectives, stored taught ideas and pasted references with local excerpts | User-uploaded PDF, DOCX, PPTX, images or pasted text | Gemini Notebook and StudyFetch accept source materials. Get It? supports pasted text, with file import still unimplemented. |
+| Grounding | Curriculum objectives, stored taught ideas, pasted references and local PDF, DOCX or TXT extraction with editable previews | User-uploaded PDF, DOCX, PPTX, images or pasted text | Gemini Notebook and StudyFetch accept source materials. Get It? imports text locally and does not support image-only scans or PPTX. |
 | Progress | Topic memory, evidence-linked graph, lesson history, notes, 50-mark bot checks | Clarity, accuracy and completeness scores, XP and rank | RemNote advertises mastery tracking, while Feynman AI tracks explanation progress. |
 | Notes | Locally updated notes from taught ideas, with optional polished summaries | Study material upload and exam bank | Gemini Notebook offers source-grounded notes and mind maps, and StudySmarter generates summaries. |
 | Continuity | Same bot restores subject, topic and level notebook across lessons | Progress and daily streaks advertised | ChatGPT can use previous chats if memory is enabled. RemNote syncs notes across devices. |

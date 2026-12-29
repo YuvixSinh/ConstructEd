@@ -2,7 +2,9 @@
 
 ## Current scope
 
-The app supports a controlled single-instance pilot with persistent local storage. It has a teaching loop, local incremental notes, topic-scoped pasted references, self-rated scheduled recall, saved lesson history and optional scored bot checks. The learner's own recall and ratings do not generate leaderboard points. References are available as local excerpts and never enter a model prompt automatically.
+The app supports a controlled single-instance pilot with persistent local storage. It has a teaching loop, local incremental notes, topic-scoped references, self-rated scheduled recall, a dated revision planner, saved lesson history and optional scored bot checks. References can be pasted or extracted from PDF, DOCX and TXT files in the browser. The learner's own recall and ratings do not generate leaderboard points. References are available as local excerpts and never enter a model prompt automatically.
+
+An optional learner check sends a selected reference to Gemini only after explicit consent. Questions are cached by reference version, and answers are scored locally. Exact quote matching does not verify question quality. Have subject specialists review generated checks before using them to measure learning outcomes.
 
 The product has not been demonstrated to improve independent learning outcomes or convert paying users. The [market research](market-competition.md) and [demand analysis](market-demand.md) define an initial paid-pilot experiment. A broad commercial launch remains unvalidated.
 
@@ -41,6 +43,10 @@ It reports lesson completion and week-two returns only for profiles with a full 
 ## Measured local workload
 
 The benchmark creates temporary synthetic SQLite databases. It measures direct graph preview, indexed recall and a small review write, with concurrent workers. It does not measure HTTP, model latency, full teaching writes, real traffic or hosting capacity.
+
+The teaching-context benchmark runs with `python -m tests.context_benchmark`. On a synthetic 150-belief, 100-message lesson, bounded prompts reduced input characters by approximately 57% for quick practice and 38% for exam teaching. The rough token estimates use four characters per token and exclude images, schemas and output. Live provider usage and learning quality still need measurement.
+
+The graph-recall benchmark runs with `python -m tests.recall_benchmark`. On nine hand-labelled synthetic queries, mean precision rose from 0.729 to 0.933 with coverage of 1.0 in both versions. Approximate SQLite virtual-machine steps for a query with 4,000 unrelated nodes fell from 300,000 to 8,600. With 4,000 common-word distractors they fell from 1,256,700 to 14,300. These small fixtures do not establish real-world retrieval accuracy.
 
 ```powershell
 .\.venv\Scripts\python.exe -m tools.benchmark_storage --profiles 20 --topics 100 --ideas 10 --requests 120 --workers 8

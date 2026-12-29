@@ -41,8 +41,10 @@ For manual startup, stop the server with Ctrl+C in its terminal.
 - Name your bot from the global header, then choose a subject, study level, topic and teaching time. The topic picker uses the curriculum catalogue and also accepts custom topics.
 - Teach through text or drawings. The brain visualises stored ideas and their weighted connections. Open a topic in the notes browser for compact revision notes and diagrams.
 - Choose **Quick recall** for a short lesson without an initial exam. After teaching, write what you remember and compare it with the recorded ideas. Quick recall has no verified score or leaderboard points.
-- Add pasted course references to a topic from **Manage course material**. References can be read during teaching and consulted alongside recall. They stay separate from the bot's taught ideas and do not enter AI prompts automatically.
+- Add course references to a topic from **Manage course material**. Paste text or extract it locally from a PDF, DOCX or UTF-8 TXT file up to 5 MB. Review the extracted text before saving. References can be consulted during teaching and recall. They stay separate from the bot's taught ideas and do not enter AI prompts automatically.
+- Choose **Practice** on a saved reference to create five learner questions. With explicit consent, a reference of 40–12,000 characters is sent to Gemini to create a cached check for that version. See supporting excerpts after answering. Attempts and scores are saved to the profile, and do not affect the bot leaderboard.
 - Use **Your review queue** after teaching. Recall a missing term from a saved idea, reveal the notes and rate the attempt. The next review is scheduled locally.
+- Open **Revision plan** to set an exam date and daily review time. The schedule uses saved review dates and opens each suggested review directly.
 - Choose **Full bot knowledge check** to generate a 50-mark exam. The countdown begins when teaching starts. At expiry, finish the selected check.
 - Close a lesson to keep its visual history. Later lessons use the same bot and restore knowledge for the selected topic.
 - In full-check mode, Gemini generates a fresh, level-appropriate knowledge check for each lesson. The check samples the selected topic's scope and carries 50 marks.

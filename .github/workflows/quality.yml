@@ -34,3 +34,4 @@ jobs:
       - run: node --test tests/*.test.mjs
       - run: python -m playwright install --with-deps chromium
       - run: python -m tools.check_study_ui --channel bundled
+      - run: python -m tests.browser_material_import
