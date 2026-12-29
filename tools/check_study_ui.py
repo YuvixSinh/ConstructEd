@@ -218,6 +218,15 @@ def main():
             if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
                 raise AssertionError("Mobile home has horizontal overflow.")
             shot("mobile")
+            page.locator("#notes-toggle").click()
+            page.locator("#notes-search").fill("fractions")
+            page.locator("#notes-search-results").get_by_role("button", name="Fractions Maths · GCSE", exact=True).click()
+            page.locator(".topic-resources").get_by_role("link", name="Basic Fractions", exact=True).wait_for()
+            page.locator(".source-notes").wait_for()
+            if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
+                raise AssertionError("Mobile notes have horizontal overflow.")
+            shot("mobile-notes")
+            page.locator("#notes-back").click()
             page.locator("#plan-open").click()
             page.locator(".plan-day").first.wait_for()
             if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
