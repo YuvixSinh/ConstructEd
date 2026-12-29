@@ -66,7 +66,7 @@ def _initialize(db: sqlite3.Connection) -> None:
 
 
 def connect() -> sqlite3.Connection:
-    return storage.connect(DB_PATH, _initialize)
+    return storage.connect(DB_PATH, _initialize, "memory")
 
 
 def topic_key(topic: str, subject: str, level: str) -> tuple[str, str, str, str]:
@@ -88,6 +88,8 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
     if len(snapshot) >= 4096:
         snapshot = storage.pack_json(snapshot)
     with _lock, closing(connect()) as db, db:
+        if isinstance(db, storage.PostgresConnection) and isinstance(snapshot, str):
+            snapshot = snapshot.encode("utf-8")
         previous_topic = db.execute("SELECT topic FROM topics WHERE bot_id=? AND topic_key=?", (bot_id, key)).fetchone()
         # Preserve an older polished-only record as the baseline during upgrade.
         legacy = db.execute("""SELECT 1 FROM revision_notes n WHERE n.bot_id=? AND n.topic_key=?

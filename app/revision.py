@@ -281,18 +281,24 @@ def local(profile_id: str, request: Request) -> dict:
     key, topic, subject, level = memory.topic_key(request.topic, request.subject, request.level)
     base = {"topic": topic, "subject": subject, "level": level}
     with memory._lock:
-        with closing(memory.connect()) as db, db:
+        with closing(memory.connect()) as db:
             bot = db.execute("SELECT bot_id FROM bots WHERE profile_id=?", (profile_id,)).fetchone()
-            if not bot:
-                return {**base, "status": "empty", "cached": True, "revision": None}
-            bot_id = bot["bot_id"]
-            process_pending(bot_id, key)
+        if not bot:
+            return {**base, "status": "empty", "cached": True, "revision": None}
+        bot_id = bot["bot_id"]
+        process_pending(bot_id, key)
+        with closing(memory.connect()) as db, db:
             polished = db.execute("SELECT payload FROM revision_notes WHERE bot_id=? AND topic_key=?",
                                   (bot_id, key)).fetchone()
             draft = db.execute("SELECT payload FROM revision_drafts WHERE bot_id=? AND topic_key=?",
                                (bot_id, key)).fetchone()
             if not draft and not polished:
-                ideas = _snapshot(bot_id, topic, subject, level)
+                from . import storage
+                saved = db.execute("SELECT snapshot FROM topics WHERE bot_id=? AND topic_key=?",
+                                   (bot_id, key)).fetchone()
+                data = json.loads(storage.unpack_json(saved["snapshot"])) if saved else None
+                ideas = sources({"notebook": [Belief.model_validate(b) for b in data["notebook"]],
+                                 "messages": [Message.model_validate(m) for m in data["messages"]]}) if data else []
                 if ideas:
                     update_draft(db, bot_id, key, ideas)
                     draft = db.execute("SELECT payload FROM revision_drafts WHERE bot_id=? AND topic_key=?",

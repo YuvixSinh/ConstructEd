@@ -63,7 +63,7 @@ def _initialize(db: sqlite3.Connection) -> None:
 
 
 def connect() -> sqlite3.Connection:
-    return storage.connect(DB_PATH, _initialize)
+    return storage.connect(DB_PATH, _initialize, "brains")
 
 
 def _batches(values, size=400):

@@ -4,12 +4,13 @@ from __future__ import annotations
 import sqlite3
 
 from .memory_graph import _terms
+from . import storage
 
 
 def initialize(db: sqlite3.Connection) -> None:
     """Index topic words and reverse edges, backfilling existing topics once."""
     db.execute("CREATE INDEX IF NOT EXISTS edge_target ON edges(bot_id, target, source)")
-    exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='topic_terms'").fetchone()
+    exists = storage.table_exists(db, "topic_terms")
     if exists:
         return
     with db:
