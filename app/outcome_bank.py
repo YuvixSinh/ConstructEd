@@ -5,6 +5,7 @@ Only the server receives answer keys until the learner finishes all three forms.
 """
 from fractions import Fraction
 from functools import lru_cache
+from pathlib import Path
 import random
 
 VERSION = "v1"
@@ -16,6 +17,42 @@ TOPICS = {
     "gcse-linear-equations": {"topic": "Linear equations", "subject": "maths", "level": "standard"},
     "a-level-differentiation": {"topic": "Differentiation", "subject": "maths", "level": "challenge"},
 }
+
+
+@lru_cache(maxsize=1)
+def curriculum_bank():
+    """Load the original short checks. Each group is a three-form skill."""
+    path = Path(__file__).parent / "data" / "outcome_curriculum_v1.psv"
+    groups = {}
+    current = None
+    levels = {"foundation": "ks3", "standard": "gcse", "challenge": "a-level"}
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        if not raw or raw.startswith("#"):
+            continue
+        if raw.startswith("@"):
+            subject, level, topic = raw[1:].split("|")
+            slug = topic.lower().replace(" ", "-")
+            ident = f"{subject}-{levels[level]}-{slug}"
+            if ident in groups:
+                raise ValueError(f"Duplicate outcome topic: {ident}")
+            current = groups[ident] = {"topic": topic, "subject": subject, "level": level, "items": []}
+        else:
+            fields = raw.split("|")
+            if current is None or len(fields) != 5 or len(set(fields[1:4])) != 3:
+                raise ValueError(f"Invalid outcome question: {raw}")
+            current["items"].append(fields)
+    for group in groups.values():
+        if len(group["items"]) != 9:
+            raise ValueError(f"Outcome topic requires nine questions: {group['topic']}")
+    return groups
+
+
+for _id, _group in curriculum_bank().items():
+    TOPICS[_id] = {key: _group[key] for key in ("topic", "subject", "level")}
+
+
+def question_count(topic):
+    return 3 if topic in curriculum_bank() else 6
 
 
 def fraction(value):
@@ -99,11 +136,21 @@ def differentiation_items(i):
     ]
 
 
-@lru_cache(maxsize=15)
+@lru_cache(maxsize=128)
 def questions(topic, form, version=VERSION):
     if version != VERSION or topic not in TOPICS or form not in FORMS:
         raise ValueError("Unknown outcome check bank")
     index = FORMS.index(form)
+    if topic in curriculum_bank():
+        result = []
+        items = curriculum_bank()[topic]["items"]
+        for skill in range(3):
+            prompt, correct, wrong1, wrong2, explanation = items[skill * 3 + index]
+            options = [correct, wrong1, wrong2]
+            random.Random(f"{version}:{topic}:{form}:{skill}").shuffle(options)
+            result.append({"id": f"{form}{skill + 1}", "prompt": prompt, "options": options,
+                           "correct_index": options.index(correct), "explanation": explanation})
+        return result
     items = {"ks3-fractions": ks3_fraction_items, "ks3-algebra": ks3_algebra_items,
              "gcse-fractions": fraction_items, "gcse-linear-equations": equation_items,
              "a-level-differentiation": differentiation_items}[topic](index)

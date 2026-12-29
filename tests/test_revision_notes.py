@@ -77,6 +77,28 @@ def test_revision_is_cached_until_active_taught_notebook_changes(monkeypatch):
         assert len(model.calls) == 1
 
 
+def test_unchanged_note_sources_do_not_rewrite_drafts():
+    profile = str(uuid4())
+    lesson = saved_lesson(profile)
+    revision.process_pending(lesson.bot_id, memory.topic_key("Fractions", "maths", "standard")[0])
+    with closing(memory.connect()) as db, db:
+        db.executescript("""
+            CREATE TABLE draft_writes (n INTEGER);
+            CREATE TRIGGER count_draft_writes AFTER INSERT ON revision_drafts
+            BEGIN INSERT INTO draft_writes VALUES (1); END;
+        """)
+    lesson.messages.append(Message(id="m1", role="teacher", text="Thank you"))
+    memory.remember(lesson)
+    revision.process_pending(lesson.bot_id, memory.topic_key("Fractions", "maths", "standard")[0])
+    with closing(memory.connect()) as db:
+        assert db.execute("SELECT COUNT(*) FROM draft_writes").fetchone()[0] == 0
+    lesson.notebook[0].text += " Another detail."
+    memory.remember(lesson)
+    revision.process_pending(lesson.bot_id, memory.topic_key("Fractions", "maths", "standard")[0])
+    with closing(memory.connect()) as db:
+        assert db.execute("SELECT COUNT(*) FROM draft_writes").fetchone()[0] == 1
+
+
 def test_empty_topic_never_calls_provider_or_reuses_another_profiles_revision(monkeypatch):
     profile, other = str(uuid4()), str(uuid4())
     saved_lesson(profile)

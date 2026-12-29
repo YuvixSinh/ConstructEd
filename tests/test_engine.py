@@ -6,7 +6,7 @@ import pytest
 from app import engine, guards
 from app.models import (Agreement, ChatOut, CompareOut, DraftQuestion, ExaminerOut, MarkedAnswer, MarkerOut,
                         ProposedChange, RewriteItem, RewriteOut, Session, SolvedAnswer, SolverOut, TakenAnswer, TakerOut,
-                        UpdaterOut)
+                         TeachingTurnOut, UpdaterOut)
 from tests.fixture_exams import load_exam, scored_exam
 
 QS = [f"q{i}" for i in range(1, 11)]
@@ -26,6 +26,10 @@ class FakeLLM:
 
     def call(self, role, instructions, content, schema, image=None):
         self.seen.append((role, instructions + content))
+        if role == "teaching_turn":
+            update = self.replies.get("updater") or UpdaterOut(drawing_description=None, changes=[])
+            reply = self.replies.get("chat") or ChatOut(reply="Oh! Why?")
+            return TeachingTurnOut(**update.model_dump(), reply=reply.reply)
         r = self.replies.get(role)
         if isinstance(r, list):
             r = r.pop(0)
@@ -123,9 +127,9 @@ def test_no_exam_or_truth_flags_leak():
     engine.teach(llm, s, "hello there")
     engine.finish(llm, s)
     for role, shown in llm.seen:
-        if role in ("updater", "chat"):
+        if role in ("updater", "chat", "teaching_turn"):
             assert not any(q.text in shown for q in s.exam.questions)
-        if role in ("updater", "chat", "taker"):
+        if role in ("updater", "chat", "teaching_turn", "taker"):
             assert "misconception" not in shown and "mark_scheme" not in shown
             assert not any(q.mark_scheme in shown or f'"{q.correct_answer}"' in shown for q in s.exam.questions)
         assert not any(c in shown for c in s.exam.covers)  # the outline is for the teacher only
@@ -136,7 +140,7 @@ def test_no_exam_or_truth_flags_leak():
 def test_failed_reply_leaves_the_notebook_unchanged():
     class Broken(FakeLLM):
         def call(self, role, *a, **k):
-            if role == "chat":
+            if role == "teaching_turn":
                 raise engine.LLMError("x")
             return super().call(role, *a, **k)
     s = session()

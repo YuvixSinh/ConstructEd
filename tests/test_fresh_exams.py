@@ -95,6 +95,32 @@ def test_history_indexes_all_questions_and_backfills_legacy_exams():
     assert not brains.previous_exams(str(uuid4()), "Fractions", "maths", "standard")["question_hashes"]
 
 
+def test_bounded_history_still_rejects_an_old_question():
+    profile = str(uuid4())
+    lessons = [Session(profile_id=profile, topic="Fractions", subject="maths",
+                       exam=scored_exam("Fractions")) for _ in range(4)]
+    for i, lesson in enumerate(lessons):
+        lesson.created = 1_800_000_000 + i
+        for question in lesson.exam.questions:
+            question.text += f" Set {i}."
+        brains.save(lesson)
+    recent = brains.previous_exams(profile, "Fractions", "maths", "standard", bounded=True)
+    oldest = lessons[0].exam.questions[0].text
+    assert len(recent["signatures"]) == 3 and len(recent["question_hashes"]) == 30
+    assert exam_history.question_hash(oldest) not in recent["question_hashes"]
+    assert brains.has_previous_questions(recent["history_scope"], [oldest])
+    assert not brains.has_previous_questions(recent["history_scope"], ["An unseen question"])
+    fake = exam_model()
+    first = fake.replies["examiner"]
+    first.questions[0].text = oldest
+    second = first.model_copy(deep=True)
+    second.questions[0].text = "A genuinely new question"
+    fake.replies["examiner"] = [first, second]
+    exam, _ = engine.write_exam(fake, "Fractions", "standard", "maths", recent)
+    assert exam.questions[0].text == "A genuinely new question"
+    assert sum(role == "examiner" for role, _ in fake.seen) == 2
+
+
 def test_final_exam_is_distinct_scoped_and_checkpointed_before_sitting():
     profile = str(uuid4())
     s = Session(profile_id=profile, topic="Fractions", subject="maths", level="standard")

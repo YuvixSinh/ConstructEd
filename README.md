@@ -48,6 +48,8 @@ For manual startup, stop the server with Ctrl+C in its terminal.
 - For catalogue topics, **Generate study guide** creates a shared curriculum-based guide with a worked example and common mistake. The guide is cached for the topic and scope. No personal notes are sent to generate it. Review generated content against course materials.
 - GCSE maths fractions and linear equations, and A-level differentiation, include original reference notes and 24 practice questions per topic. Choose a subtopic for worked explanations and saved results. Marking uses the local question bank.
 - Open **Learning progress** to see your saved topics, practice attempts, self-rated reviews and the bot's best knowledge checks. These measures are shown separately.
+- Open an **Independent learning check** from a topic's notes. Complete a baseline, an after-study check and a seven-day follow-up. Original banks cover selected topics at KS3, GCSE and A-level. Other catalogue topics can be prepared with two AI passes and shared across learners. See [learning checks](docs/learning-checks.md) for coverage and limitations.
+- Pilot deployments can offer three free teaching sessions of up to 15 minutes. Set `PILOT_TRIAL_ENABLED=true` locally to enable the allowance. Paid tiers and prices remain undecided.
 - Use **Profile data** to download a JSON copy or permanently delete this browser profile's saved learning data. Deletion requires confirmation. See [data operations](docs/launch-readiness.md#data-operations) for retention details.
 - Use **Your review queue** after teaching. Recall a missing term from a saved idea, reveal the notes and rate the attempt. The next review is scheduled locally.
 - Open **Revision plan** to set an exam date, daily review time and optional subject focus. The schedule uses saved review dates and opens each suggested review directly.
@@ -62,7 +64,7 @@ The browser stores a local learner profile identifier. History is associated wit
 
 An optional PostgreSQL backend stores learner memory, lesson history and estimated model usage. Install `requirements-postgres.txt` and set `LEARNER_DATABASE_URL` to enable it. The curriculum remains local. PostgreSQL supports coordinated lesson workers. SQLite deployments use one worker. See the [PostgreSQL migration guide](docs/postgres.md) before moving existing data and the [optional deployment blueprint](deploy/render-postgres.yaml) for a paid configuration.
 
-Notes update automatically when teaching is saved. Opening notes reads the locally maintained record and makes no Gemini request. The ideas reflect what was taught and may need checking against course materials. Quick recall uses one combined Gemini request per teaching turn. Full checks use separate notebook and reply requests.
+Notes update automatically when teaching is saved. Opening notes reads the locally maintained record and makes no Gemini request. The ideas reflect what was taught and may need checking against course materials. Both lesson modes use one combined Gemini request per teaching turn for notebook changes and the bot's reply.
 
 ## Curriculum
 
@@ -100,4 +102,7 @@ Run `python -m tools.usage_report` for locally recorded token and cost estimates
 - [Operator pilot dashboard](docs/pilot-dashboard.md)
 - [Competitive priorities and validation](docs/competitive-roadmap.md)
 - [Demand research](docs/market-demand.md) and [competitor research](docs/market-competition.md)
+- [Latest market findings and launch decisions](docs/market-update-2026-12-29.md)
+- [Independent checks and pilot reporting](docs/learning-checks.md)
 - [Launch readiness and storage measurements](docs/launch-readiness.md)
+- [Latest synthetic performance measurements](docs/performance-2026-12-29.md)

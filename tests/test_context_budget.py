@@ -2,7 +2,7 @@
 import json
 
 from app import engine
-from app.models import Belief, Change, ChatOut, Message, ProposedChange, Session, UpdaterOut
+from app.models import Belief, Change, ChatOut, Message, ProposedChange, Session, TeachingTurnOut, UpdaterOut
 from tests.context_benchmark import measure
 
 
@@ -38,19 +38,19 @@ def test_current_correction_is_visible_to_reply_without_repeating_full_belief():
             self.chat = ""
 
         def call(self, role, instructions, content, schema, **kwargs):
-            if role == "updater":
-                return UpdaterOut(drawing_description=None, changes=[
-                    ProposedChange(op="replace", belief_id="b1", new_text="A denominator counts equal parts.",
-                                   evidence_type="reason", quote="It counts equal parts")])
             self.chat = content
-            return ChatOut(reply="Why must the parts be equal?")
+            return TeachingTurnOut(drawing_description=None, changes=[
+                    ProposedChange(op="replace", belief_id="b1", new_text="A denominator counts equal parts.",
+                                   evidence_type="reason", quote="It counts equal parts")],
+                                   reply="Why must the parts be equal?")
 
     s = Session(topic="Fractions", notebook=[Belief(id="b1", text="A denominator counts all parts.", origin="taught")])
     model = Model()
     engine.teach(model, s, "It counts equal parts.")
     assert s.notebook[0].status == "replaced" and s.notebook[1].status == "active"
-    assert '"belief_id":"b2"' in model.chat and '"before":"A denominator counts all parts."' in model.chat
-    assert model.chat.count("A denominator counts equal parts.") == 1
+    assert '"id":"b1"' in model.chat and "A denominator counts all parts." in model.chat
+    assert model.chat.count("It counts equal parts.") == 1
+    assert s.notebook[1].text == "A denominator counts equal parts."
 
 
 def test_synthetic_long_lesson_uses_less_prompt_text():
@@ -62,11 +62,10 @@ def test_synthetic_long_lesson_uses_less_prompt_text():
 def test_partial_belief_cannot_be_replaced_with_an_incomplete_version():
     class Model:
         def call(self, role, instructions, content, schema, **kwargs):
-            if role == "updater":
-                return UpdaterOut(drawing_description=None, changes=[
+            return TeachingTurnOut(drawing_description=None, changes=[
                     ProposedChange(op="replace", belief_id="b1", new_text="A shorter rule.",
-                                   evidence_type="reason", quote="A shorter rule.")])
-            return ChatOut(reply="Could you explain the whole rule?")
+                                   evidence_type="reason", quote="A shorter rule.")],
+                                   reply="Could you explain the whole rule?")
 
     text = "A detailed rule with conditions. " * 100
     s = Session(topic="Fractions", notebook=[Belief(id="b1", text=text, origin="taught")])

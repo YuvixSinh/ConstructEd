@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import threading
 import time
 from contextlib import closing
@@ -35,15 +36,13 @@ def process_pending(bot_id: str | None = None, key: str | None = None, limit: in
     processed = 0
     for row in rows:
         bot, topic_key = row["bot_id"], row["topic_key"]
-        with memory._lock, closing(memory.connect()) as db, db:
-            db.execute("BEGIN IMMEDIATE")
+        with (memory._lock.shared() if os.getenv("LEARNER_DATABASE_URL") else memory._lock), \
+                closing(memory.connect()) as db, storage.bot_write(db, bot):
             if not db.execute("SELECT 1 FROM note_jobs WHERE bot_id=? AND topic_key=?", (bot, topic_key)).fetchone():
                 continue
             saved = db.execute("SELECT snapshot FROM topics WHERE bot_id=? AND topic_key=?", (bot, topic_key)).fetchone()
             if saved:
-                data = json.loads(storage.unpack_json(saved["snapshot"]))
-                ideas = sources({"notebook": [Belief.model_validate(b) for b in data["notebook"]],
-                                 "messages": [Message.model_validate(m) for m in data["messages"]]})
+                ideas = snapshot_sources(saved["snapshot"])
                 update_draft(db, bot, topic_key, ideas)
             db.execute("DELETE FROM note_jobs WHERE bot_id=? AND topic_key=?", (bot, topic_key))
             processed += 1
@@ -142,6 +141,16 @@ def sources(stored: dict | None) -> list[dict]:
     return result
 
 
+def snapshot_sources(snapshot) -> list[dict]:
+    """Read only drawing messages needed by notes from a stored topic snapshot."""
+    from . import storage
+
+    data = json.loads(storage.unpack_json(snapshot))
+    return sources({"notebook": [Belief.model_validate(b) for b in data["notebook"]],
+                    "messages": [Message.model_validate(m) for m in data["messages"]
+                                 if m.get("has_drawing") and m.get("drawing_description")]})
+
+
 def fingerprint(ideas: list[dict]) -> str:
     data = json.dumps([_version, ideas], ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(data.encode()).hexdigest()
@@ -211,16 +220,20 @@ def update_draft(db, bot_id: str, key: str, ideas: list[dict]) -> None:
     payload = {"sections": [], "diagram": None}
     if draft:
         previous = json.loads(draft["sources"])
+        if previous == _signatures(ideas):
+            # A repeated save or confidence-only change needs no note rewrite.
+            if cached:
+                digest = fingerprint(ideas)
+                if cached["fingerprint"] != digest:
+                    db.execute("UPDATE revision_notes SET fingerprint=? WHERE bot_id=? AND topic_key=?",
+                               (digest, bot_id, key))
+            return
         payload = json.loads(draft["payload"])
     elif cached:
         # Upgrade existing stores using the previous topic snapshot as a baseline.
         old = db.execute("SELECT snapshot FROM topics WHERE bot_id=? AND topic_key=?", (bot_id, key)).fetchone()
         if old:
-            from .models import Belief, Message
-            from . import storage
-            data = json.loads(storage.unpack_json(old["snapshot"]))
-            old_ideas = sources({"notebook": [Belief.model_validate(b) for b in data["notebook"]],
-                                "messages": [Message.model_validate(m) for m in data["messages"]]})
+            old_ideas = snapshot_sources(old["snapshot"])
             if fingerprint(old_ideas) == cached["fingerprint"]:
                 previous = _signatures(old_ideas)
                 payload = json.loads(cached["payload"])
@@ -296,9 +309,7 @@ def local(profile_id: str, request: Request) -> dict:
                 from . import storage
                 saved = db.execute("SELECT snapshot FROM topics WHERE bot_id=? AND topic_key=?",
                                    (bot_id, key)).fetchone()
-                data = json.loads(storage.unpack_json(saved["snapshot"])) if saved else None
-                ideas = sources({"notebook": [Belief.model_validate(b) for b in data["notebook"]],
-                                 "messages": [Message.model_validate(m) for m in data["messages"]]}) if data else []
+                ideas = snapshot_sources(saved["snapshot"]) if saved else []
                 if ideas:
                     update_draft(db, bot_id, key, ideas)
                     draft = db.execute("SELECT payload FROM revision_drafts WHERE bot_id=? AND topic_key=?",

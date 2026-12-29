@@ -10,8 +10,8 @@ from uuid import uuid4
 from . import curriculum, guards, prompts
 from .exam_history import question_hash, signature as exam_signature
 from .llm import LLMError
-from .models import (Belief, ChatOut, CompareOut, Exam, ExaminerOut, Level, Mark, MarkerOut, Message, Question, RewriteOut,
-                     Session, Sitting, SolverOut, Subject, TakerOut, TeachingTurnOut, UpdaterOut)
+from .models import (Belief, CompareOut, Exam, ExaminerOut, Level, Mark, MarkerOut, Message, Question, RewriteOut,
+                     Session, Sitting, SolverOut, Subject, TakerOut, TeachingTurnOut)
 
 LEVEL_GUIDANCE = {
     "foundation": "UK Key Stage 3: introductory concepts, everyday examples and simple reasoning.",
@@ -155,26 +155,6 @@ def _recall_context(recalled: list[dict] | None, notebook: list[dict]) -> list[d
     return result
 
 
-def _change_context(changes, notebook: list[dict]) -> list[dict] | str:
-    """Refer to current beliefs by ID and include short prior text for corrections."""
-    if not changes:
-        return "nothing"
-    by_text = {b["belief"]: b["id"] for b in notebook if not b.get("partial")}
-    result = []
-    for change in changes[-6:]:
-        entry = {"change": change.op}
-        if change.after in by_text:
-            entry["belief_id"] = by_text[change.after]
-        elif change.op == "doubt" and change.before in by_text:
-            entry["belief_id"] = by_text[change.before]
-        if change.op in ("replace", "doubt") and change.before:
-            entry["before"] = change.before[:250]
-        if change.after and change.after not in by_text:
-            entry["after"] = change.after[:250]
-        result.append(entry)
-    return result
-
-
 # ---------- exam setup ----------
 def check_exam(llm, exam: Exam) -> list[dict]:
     """Solve the questions blind, then compare with the mark scheme. Returns the disagreements."""
@@ -204,8 +184,14 @@ def write_exam(llm, topic: str, level: Level = "standard", subject: Subject = "o
     previous_hashes = set(previous.get("question_hashes", ()))
     previous_hashes.update(question_hash(q) for q in previous["questions"])
     def repeats(questions):
-        return (exam_signature([q.text for q in questions]) in previous["signatures"]
-                or any(question_hash(q.text) in previous_hashes for q in questions))
+        texts = [q.text for q in questions]
+        if (exam_signature(texts) in previous["signatures"]
+                or any(question_hash(text) in previous_hashes for text in texts)):
+            return True
+        if previous.get("history_scope"):
+            from . import brains
+            return brains.has_previous_questions(previous["history_scope"], texts)
+        return False
 
     if previous["questions"]:
         parts.append(block("previous_questions", previous["questions"]))
@@ -325,15 +311,13 @@ def teach(llm, s: Session, text: str, image: str | None = None, recalled: list[d
     input_parts = [block("notebook", working), block("pips_last_message", last),
                    block("recalled_context", _recall_context(recalled, working)),
                    block("teacher_message", text or "(no text, only a drawing)")]
-    if s.practice_mode == "quick":
-        previous = s.messages[:-1] if s.messages and s.messages[-1].role == "pip" else s.messages
-        out = llm.call("teaching_turn", prompts.TEACHING_TURN.replace("Pip", s.bot_name), "\n".join([
-            *input_parts, block("topic", s.topic), block("subject", s.subject),
-            block("study_level", LEVEL_GUIDANCE[s.level]),
-            block("conversation", _history_context(previous, max_chars=1000, max_messages=3)),
-        ]), TeachingTurnOut, image=image)
-    else:
-        out = llm.call("updater", prompts.UPDATER, "\n".join(input_parts), UpdaterOut, image=image)
+    previous = s.messages[:-1] if s.messages and s.messages[-1].role == "pip" else s.messages
+    out = llm.call("teaching_turn", prompts.TEACHING_TURN.replace("Pip", s.bot_name), "\n".join([
+        *input_parts, block("topic", s.topic),
+        block("focus", (s.exam.focus if s.exam and s.exam.focus else s.topic)[:160]),
+        block("subject", s.subject), block("study_level", LEVEL_GUIDANCE[s.level]),
+        block("conversation", _history_context(previous, max_chars=1000, max_messages=3)),
+    ]), TeachingTurnOut, image=image)
 
     draft = s.model_copy(deep=True)  # commit only if Pip's reply also succeeds
     # A replacement based on an excerpt could discard unseen parts of a belief.
@@ -346,22 +330,9 @@ def teach(llm, s: Session, text: str, image: str | None = None, recalled: list[d
     msg = Message(id=mid, lesson_id=s.brain_id, role="teacher", text=text, has_drawing=bool(image),
                   drawing_png=image, drawing_description=out.drawing_description if image else None)
     draft.messages.append(msg)
-    changed_ids = {b.id for b in draft.notebook if b.history and b.history[-1].message_id == mid}
-    if s.practice_mode == "quick":
-        # A proposed reply may rely on a change rejected by the notebook rules.
-        reply_text = ("Could you explain that idea another way?" if len(draft.rejected_changes) > len(s.rejected_changes)
-                      else out.reply.strip()[:600] or "What would be a good example?")
-    else:
-        working = teaching_notebook(draft.notebook, query, changed_ids, max_items=16, max_chars=5600)
-        reply = llm.call("chat", prompts.CHAT.replace("Pip", s.bot_name), "\n".join([
-            block("topic", s.topic), block("focus", (s.exam.focus if s.exam and s.exam.focus else s.topic)[:160]),
-            block("subject", s.subject), block("study_level", LEVEL_GUIDANCE[s.level]),
-            block("recalled_context", _recall_context(recalled, working)),
-            block("notebook", working),
-            block("just_changed", _change_context(changes, working)),
-            block("conversation", _history_context(draft.messages, preserve_last=True)),
-        ]), ChatOut)
-        reply_text = reply.reply
+    # A proposed reply may rely on a change rejected by the notebook rules.
+    reply_text = ("Could you explain that idea another way?" if len(draft.rejected_changes) > len(s.rejected_changes)
+                  else out.reply.strip()[:600] or "What would be a good example?")
     pip = Message(id=f"m{len(draft.messages) + 1}", lesson_id=s.brain_id, role="pip", text=reply_text,
                   face=guards.face_for(changes))
     s.notebook, s.rejected_changes = draft.notebook, draft.rejected_changes
@@ -375,7 +346,7 @@ def finish(llm, s: Session) -> None:
     if s.initial_exam is None:
         from . import brains
 
-        previous = brains.previous_exams(s.profile_id, s.topic, s.subject, s.level)
+        previous = brains.previous_exams(s.profile_id, s.topic, s.subject, s.level, bounded=True)
         baseline = [q.text for q in s.exam.questions]
         previous["signatures"].add(exam_signature(baseline))
         previous["question_hashes"].update(question_hash(q) for q in baseline)

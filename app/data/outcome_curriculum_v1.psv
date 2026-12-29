@@ -1,0 +1,212 @@
+# Original short checks. Each topic has three skills with three distinct items per skill.
+# prompt|correct|distractor|distractor|explanation
+@biology|foundation|Cell structure
+Which structure controls what enters and leaves an animal cell?|Cell membrane|Nucleus|Cytoplasm|The membrane regulates movement into and out of the cell.
+Which part forms the boundary of an animal cell?|Cell membrane|Cell wall|Nucleus|Animal cells have a membrane and no cell wall.
+Which part separates the inside of a plant cell from the surroundings?|Cell membrane|Chloroplast|Nucleus|The membrane lies just inside the cell wall.
+Which structure contains most of an animal cell's genetic material?|Nucleus|Cytoplasm|Cell membrane|The nucleus contains the chromosomes.
+Where is most genetic information in a typical plant cell?|Nucleus|Vacuole|Cell wall|Most DNA is in the nucleus.
+Which structure controls many cell activities through its genes?|Nucleus|Cytoplasm|Cell wall|Genes in the nucleus help control cell activity.
+Which structure contains chlorophyll in a green plant cell?|Chloroplast|Nucleus|Vacuole|Chlorophyll in chloroplasts absorbs light.
+Which structure is usually absent from animal cells but present in green leaf cells?|Chloroplast|Nucleus|Cell membrane|Green leaf cells use chloroplasts for photosynthesis.
+Which structure helps a leaf cell absorb light?|Chloroplast|Cell wall|Nucleus|Chloroplasts contain light-absorbing chlorophyll.
+@biology|standard|Cell structure
+Which cell structure is the main site of aerobic respiration?|Mitochondrion|Ribosome|Nucleus|Aerobic respiration occurs mainly in mitochondria.
+Why do muscle cells often contain many mitochondria?|To supply energy through respiration|To store chromosomes|To absorb light|Muscle contraction requires energy.
+Which structure makes proteins using genetic instructions?|Ribosome|Cell wall|Vacuole|Ribosomes assemble proteins.
+What is diffusion?|Net movement from high to low concentration|Movement of water only|Movement against a concentration gradient|Particles spread down their concentration gradient.
+Oxygen moves from a higher to a lower concentration into a cell. What process is this?|Diffusion|Active transport|Osmosis|Oxygen moves down its concentration gradient.
+Why can diffusion be slow across a thick surface?|Particles travel a greater distance|The surface always has more oxygen|Particles stop moving|A longer diffusion distance reduces the rate.
+What moves through a partially permeable membrane during osmosis?|Water|Starch only|All solutes equally|Osmosis is the net movement of water through a partially permeable membrane.
+A plant cell gains water from dilute surroundings. What happens to its volume?|It increases|It must decrease|It cannot change|Water enters by osmosis and the wall resists expansion.
+Which process moves mineral ions into roots against their concentration gradient?|Active transport|Osmosis|Diffusion|Active transport requires energy for movement against the gradient.
+@biology|challenge|Cell structure
+Which membrane component forms the main barrier to ions?|Phospholipid bilayer|Carbohydrate chains alone|Cholesterol alone|The hydrophobic interior impedes charged particles.
+Why do ions usually need channel proteins to cross a cell membrane?|The bilayer has a hydrophobic interior|Ions are too large to exist in water|Channels turn ions into lipids|Channels provide a hydrophilic route.
+Which description fits the fluid mosaic model?|Proteins move within a phospholipid bilayer|All membrane proteins are fixed in a rigid wall|The membrane is a single protein sheet|The membrane is fluid and contains a mosaic of components.
+What drives net osmosis across a partially permeable membrane?|A water potential difference|A protein concentration alone|A difference in light intensity|Water moves down its water potential gradient.
+What happens to water movement at equilibrium across a membrane?|Water moves both ways at equal rates|All water molecules stop moving|Water moves only towards solute|Dynamic equilibrium has no net movement.
+Why does a concentrated sucrose solution usually draw water from a plant cell?|It has a lower water potential|It has a higher water potential|Sucrose removes the membrane|Water moves towards the lower water potential.
+Which process uses ATP directly to move substances against a gradient?|Active transport|Simple diffusion|Osmosis|ATP can power membrane pumps.
+How does facilitated diffusion differ from active transport?|It moves down a gradient without direct energy input|It always moves against a gradient|It transports only water|Channel or carrier proteins can facilitate passive movement.
+Why can a large surface area increase diffusion rate?|More particles can cross at once|It increases the distance travelled|It prevents random movement|More surface area provides more routes across the membrane.
+@chemistry|foundation|Atomic structure
+Which particle has a positive charge?|Proton|Electron|Neutron|Protons have positive charge.
+Which particle has a negative charge?|Electron|Proton|Neutron|Electrons carry negative charge.
+Which atomic particle has no charge?|Neutron|Electron|Proton|Neutrons are electrically neutral.
+Where are protons found in an atom?|Nucleus|Electron shells|Outside the atom|Protons and neutrons occupy the nucleus.
+Where are electrons found in the simple atomic model?|In shells around the nucleus|Inside protons|Only in the nucleus|Electrons occupy regions around the nucleus.
+Which particles make up the nucleus?|Protons and neutrons|Electrons and neutrons|Protons and electrons|The nucleus contains protons and neutrons.
+What does the atomic number tell you?|Number of protons|Number of neutrons|Number of shells|Atomic number is the proton count.
+A neutral atom has 6 protons. How many electrons does it have?|6|12|0|A neutral atom has equal numbers of protons and electrons.
+An atom has 8 protons and 8 neutrons. What is its mass number?|16|8|0|Mass number is protons plus neutrons.
+@chemistry|standard|Atomic structure
+What makes two atoms isotopes of the same element?|Same proton count but different neutron counts|Same neutron count but different proton counts|Different proton and electron counts only|An element is defined by its proton count.
+An atom has atomic number 11 and mass number 23. How many neutrons?|12|23|11|Subtract atomic number from mass number.
+Carbon-12 and carbon-14 differ in their number of what?|Neutrons|Protons|Electrons in neutral atoms|Both are carbon and have six protons.
+How many electrons does a neutral atom with atomic number 8 have?|8|16|6|Neutral atoms have equal proton and electron counts.
+What is the shell arrangement of a neutral sodium atom with 11 electrons?|2,8,1|2,9|8,3|The first two shells hold 2 and 8 in this model.
+An ion has 12 protons and 10 electrons. What is its charge?|2+|2−|0|It has two more positive than negative charges.
+Why is a positive ion formed when an atom loses an electron?|It has more protons than electrons|It gains a proton|Its neutron count decreases|Removing a negative charge leaves a positive charge.
+What happens to the atomic number when an atom becomes an ion?|It stays the same|It increases by one|It equals the electron count|Ion formation changes electrons, not protons.
+Which particle count changes when an atom gains an electron?|Electron count|Proton count|Neutron count|A negative ion forms by gaining electrons.
+@chemistry|challenge|Atomic structure
+What is a successive ionisation energy?|Energy to remove an electron from a gaseous ion|Energy to add a proton to a nucleus|Energy to melt an ionic solid|Successive ionisation energies remove electrons from increasingly charged gaseous ions.
+Why is there often a large jump after the outer electrons are removed?|The next electron is in an inner shell|The nucleus loses protons|The next electron is farther from the nucleus|Inner-shell electrons are closer to the nucleus and less shielded.
+Why can first ionisation energy fall from magnesium to aluminium?|The electron removed from aluminium is in a higher-energy subshell|Aluminium has fewer protons|Magnesium has an extra occupied shell|Aluminium loses a 3p electron while magnesium loses a 3s electron.
+How many orbitals are in a p subshell?|3|1|5|A p subshell contains three orbitals.
+What is the maximum number of electrons in a d subshell?|10|6|14|Five d orbitals each hold up to two electrons.
+Which subshell has one orbital?|s|p|d|An s subshell has one orbital.
+What does the mass of an isotope primarily reflect?|Its total number of nucleons|Its electron arrangement alone|Its number of occupied orbitals|Protons and neutrons account for almost all atomic mass.
+Why do isotopes of an element have similar chemical properties?|They have the same electron arrangement when neutral|They have identical neutron counts|They have different proton counts|Chemical behaviour depends mainly on electrons.
+Which quantity is a weighted mean for naturally occurring isotopes?|Relative atomic mass|Mass number of one isotope|Atomic number|Relative atomic mass reflects isotope abundances.
+@physics|foundation|Energy
+Which energy store increases when a book is lifted?|Gravitational potential|Chemical|Nuclear|Raising the book increases its gravitational potential energy.
+Which store increases when a moving bicycle speeds up?|Kinetic|Elastic potential|Chemical|Kinetic energy increases with speed.
+Which store is associated with a stretched spring?|Elastic potential|Nuclear|Gravitational potential|Deforming a spring stores elastic potential energy.
+How is energy transferred from a hot cup to cooler air?|By heating|By nuclear decay|By creating new energy|A temperature difference transfers energy by heating.
+What happens to total energy in a closed system?|It is conserved|It always increases|It disappears|Energy is conserved as it is transferred between stores.
+Where does energy from a slowing bicycle's brakes mainly go?|Thermal stores of the brakes and surroundings|It vanishes|The bicycle's gravitational store only|Friction transfers energy to thermal stores.
+Which device transfers electrical energy to a lamp?|A battery in a complete circuit|An isolated plastic ruler|An unconnected wire alone|A battery can drive current through a complete circuit.
+Which change transfers energy mechanically?|A person pushing a trolley|A lamp emitting light|A hot pan warming air|A force moving an object transfers energy mechanically.
+Which transfer carries energy through space from the Sun?|Radiation|Conduction through air only|A moving solid cable|Electromagnetic radiation can travel through space.
+@physics|standard|Energy
+What is the equation for work done by a constant force along the motion?|Work = force × distance|Work = force ÷ distance|Work = distance ÷ time|Work is force multiplied by distance in the force direction.
+A 5 N force moves an object 3 m along the force. How much work is done?|15 J|8 J|2 J|Multiply 5 N by 3 m.
+A 10 N force moves a box 4 m along the force. What is the work done?|40 J|14 J|2.5 J|Work equals force times distance.
+What does power measure?|Energy transferred per unit time|Energy stored per unit mass|Force per unit area|Power is the rate of energy transfer.
+A motor transfers 100 J in 5 s. What is its power?|20 W|500 W|95 W|Divide energy by time.
+A lamp transfers 60 J in 3 s. What is its power?|20 W|180 W|57 W|Power equals energy divided by time.
+Which equation gives kinetic energy?|Ek = ½mv²|Ek = mgh|Ek = mv|Kinetic energy depends on mass and speed squared.
+If speed doubles while mass stays constant, kinetic energy becomes what?|Four times as large|Twice as large|Half as large|Speed is squared in the kinetic energy equation.
+What is the unit of energy?|Joule|Watt|Newton|Energy and work are measured in joules.
+@physics|challenge|Energy
+Which expression gives non-relativistic kinetic energy?|½mv²|mv|mgh|Kinetic energy is half mass times speed squared.
+A 2 kg object moves at 3 m/s. What is its kinetic energy?|9 J|6 J|18 J|Calculate ½ × 2 × 3².
+A 4 kg object moves at 5 m/s. What is its kinetic energy?|50 J|20 J|100 J|Calculate ½ × 4 × 5².
+For a small height change near Earth, what is the gravitational energy change?|mgΔh|mΔv|F ÷ time|The change is mass times gravitational field strength times height change.
+Ignoring losses, what supplies the kinetic energy of a falling object?|A decrease in gravitational potential energy|An increase in mass|A decrease in temperature only|Gravitational potential energy transfers to kinetic energy.
+If height gain doubles at constant mass and g, the potential energy gain does what?|Doubles|Quadruples|Halves|The change in potential energy is proportional to height.
+What is instantaneous mechanical power for force parallel to velocity?|Fv|F ÷ v|½mv²|Power is force times speed in the direction of the force.
+A 30 N force acts along a velocity of 4 m/s. What power does it deliver?|120 W|7.5 W|34 W|Multiply force by speed.
+Why can mechanical energy decrease in a system with friction?|Energy transfers to thermal stores|Total energy ceases to be conserved|Mass must disappear|Friction transfers mechanical energy into thermal energy.
+@computing|foundation|Algorithms
+What is an algorithm?|A sequence of steps to solve a problem|A computer screen|A file extension|An algorithm describes steps to complete a task.
+Which instruction is a decision?|If it is raining, take a coat|Walk forward three steps|Write your name|A decision chooses a path based on a condition.
+Which instruction describes repetition?|Repeat until the list is empty|Print the result once|Set score to zero|Repetition runs steps again.
+Start at 2 and add 3 once. What is the result?|5|6|1|Two plus three is five.
+Start at 1 and add 2 twice. What is the result?|5|3|4|The values become 3 and then 5.
+Start at 8 and subtract 1 three times. What remains?|5|6|11|The values are 7, 6 and 5.
+If x = 4, does x > 3 evaluate to true?|Yes|No|It cannot be evaluated|Four is greater than three.
+If x = 2, does x = 5 evaluate to true?|No|Yes|It always repeats|Two is not equal to five.
+If x = 6, does x < 10 evaluate to true?|Yes|No|Only if x is zero|Six is less than ten.
+@computing|standard|Algorithms
+In a linear search, what is checked first?|The first item in the sequence|The middle item always|The last item always|Linear search checks items in sequence.
+What must be true of a list for standard binary search?|It is sorted|It contains only strings|It has exactly ten items|Binary search uses ordering to discard half the search space.
+What does a search algorithm return when an item is absent?|A not-found indication|The item itself|Always the first position|A not-found result signals the item was absent.
+Which process repeatedly compares adjacent items and swaps them if out of order?|Bubble sort|Linear search|Binary search|Bubble sort swaps adjacent out-of-order items.
+What can a trace table record?|Variable values after steps|Only the program title|The computer's price|A trace table follows execution and changing values.
+In ascending order, which list is sorted correctly?|2, 4, 7|7, 4, 2|4, 2, 7|Ascending order runs from smallest to largest.
+How many items are checked by a linear search if the target is third?|3|2|1|The first three positions are checked.
+Binary search starts with 16 items. After one comparison misses, at most how many remain?|8|15|4|One comparison can discard about half the items.
+What makes a sorting algorithm stable?|Equal-key items retain their relative order|It never uses comparisons|It always runs in constant time|Stability preserves the order of equal keys.
+@computing|challenge|Algorithms
+Which growth class describes a linear scan in the worst case?|O(n)|O(1)|O(log n)|A scan can inspect every one of n items.
+Which growth class describes binary search on a sorted array?|O(log n)|O(n²)|O(n)|The search interval is repeatedly halved.
+If two nested loops each run n times, how many inner iterations occur?|n²|2n|n|Each outer iteration runs the inner loop n times.
+Why may binary search be unsuitable for an unsorted array?|Its ordering assumption fails|It cannot compare values|It always needs extra copies|Discarding half the array relies on sorted order.
+What is the worst-case time complexity of standard insertion sort?|O(n²)|O(1)|O(log n)|Each insertion may shift many earlier elements.
+Why can insertion sort be efficient on nearly sorted input?|Few elements need shifting|It ignores the order|It always halves the list|The number of shifts is small on nearly sorted input.
+Which structure supports breadth-first traversal?|Queue|Stack only|Unordered scalar|A queue visits discovered nodes in first-in-first-out order.
+Which structure naturally supports depth-first traversal?|Stack|Queue only|Single counter|A stack returns the most recently added node first.
+What does a loop invariant describe?|A property maintained through each iteration|The exact elapsed time|A value that must increase each step|An invariant remains true at the specified loop boundary.
+@english|foundation|Language analysis
+In the original sentence “The moon was a silver coin”, what is “a silver coin”?|A metaphor|A simile|A question|The moon is described as a coin without “like” or “as”.
+In “The leaves danced in the wind”, what is attributed to the leaves?|A human action|A numerical value|A spoken argument|Dancing gives the leaves a human action.
+In “He ran like a deer”, which technique is used?|Simile|Alliteration|Rhyme|The comparison uses “like”.
+Which word in “The freezing, empty hall” most directly suggests cold?|Freezing|Empty|Hall|“Freezing” describes a very low temperature.
+Which word in “She whispered the answer” suggests a quiet voice?|Whispered|Answer|She|Whispering is speaking quietly.
+Which word in “The door slammed shut” suggests a loud movement?|Slammed|Door|Shut|“Slammed” suggests force and noise.
+Which phrase most clearly suggests a cheerful mood?|Bright, laughing voices|A silent corridor|A bitter wind|The positive sound and description suggest cheerfulness.
+Which phrase most clearly suggests tension?|A held breath in the dark|A warm sunny picnic|A playful giggle|The held breath and darkness can suggest suspense.
+Which phrase suggests a peaceful setting?|A still lake|A roaring crowd|A crashing cart|Stillness can suggest calm.
+@english|standard|Language analysis
+In “The city swallowed the travellers”, what can the verb “swallowed” suggest?|The city feels overwhelming|The travellers are eating|The city is literally an animal|The figurative verb suggests engulfing scale.
+In “Her voice was a blade”, which interpretation is best supported?|Her speech seems sharp or cutting|Her voice has a metal surface|She is speaking very slowly|The metaphor connects speech with sharpness.
+In “The crowd buzzed with questions”, which detail supports an impression of activity?|Buzzed|The|With|The verb evokes continuous lively sound.
+Which quotation best supports an interpretation of fear in “His hands trembled as the latch clicked”?|His hands trembled|As the|The latch clicked|Trembling is evidence of a fearful reaction.
+Which detail best supports isolation in “She waited alone on the empty platform”?|Alone on the empty platform|She waited|The platform|Both “alone” and “empty” emphasise isolation.
+Which detail best supports urgency in “Run, now, before the gates close”?|Run, now|The gates|Before|The imperative and time word create urgency.
+What is the effect of the short sentence in “The lights died. Silence.”?|It creates an abrupt pause|It gives a detailed chronology|It lists several causes|The fragment interrupts the rhythm and can build tension.
+What is the effect of repeated “never” in a refusal?|It emphasises determination|It proves the speaker is truthful|It names a setting|Repetition stresses the refusal.
+What does the contrast in “A smiling face, a clenched fist” suggest?|A tension between appearance and feeling|The speaker is asleep|The scene must be comic|The contrasting details invite a reading of concealed anger.
+@english|challenge|Language analysis
+In the original line “Perhaps we might reconsider”, what do “perhaps” and “might” contribute?|Epistemic hedging|A direct imperative|A categorical assertion|The modal choices reduce certainty.
+In “You must leave”, which feature expresses obligation?|The modal “must”|The pronoun “you” alone|The verb “leave” alone|“Must” conveys strong deontic modality here.
+In “I could be wrong”, what does the modal most directly signal?|Uncertainty|A command|A definite fact|“Could” marks possibility.
+In “The report was misplaced”, what does the passive construction omit?|The agent responsible|The action|The object affected|The passive does not identify who misplaced it.
+Compare “Officials cut funding” with “Funding was cut”. What changes?|The second omits the agent|The second denies the cut|The first has no verb|The passive version leaves the actor unnamed.
+In “Even Mina agreed”, what does “even” imply?|Mina's agreement was unexpected|Mina disagreed|Mina made a demand|The focus marker suggests agreement by Mina was surprising.
+Which claim is best supported by “Our brave little scheme” in a sceptical review?|The phrasing may be ironic|It proves the scheme succeeded|The phrase is a technical definition|The context can make the praise sound mocking.
+What should an analysis of an ambiguous phrase consider?|Wording and context|Only the length of the word|Only the reader's age|Context and language support defensible interpretations.
+Which comparison is strongest in a language analysis?|It links specific choices to interpretations in both texts|It lists unrelated techniques|It assumes all readers react identically|A comparison needs evidence and explanation.
+@history|foundation|Historical sources
+What is a primary source for studying a particular event?|A record made at the time|Any modern textbook|Every later film|A primary source comes from the period or participants being studied.
+Which could be a primary source for a Victorian child's life?|The child's diary|A textbook written today|A recent documentary|A diary created then is evidence from the period.
+Which is a secondary source about an earlier event?|A modern historian's account|A letter written during the event|A contemporary photograph|A secondary account interprets earlier evidence.
+The fictional diary says “The room was cold.” What does it directly report?|The writer felt or observed cold|The whole country was cold|The heating system was broken|The statement alone does not establish conditions everywhere.
+The fictional notice says “The mill closes on Friday.” What does it directly announce?|A planned closure|The reason for closure|The number of workers|The notice states a closure date.
+The fictional letter says “I walked to school.” Which is a direct observation by its writer?|The writer walked to school|Everyone walked to school|No buses existed|The letter only directly reports the writer's action.
+Why should a historian ask who wrote a source?|To understand its origin|To decide its font size|To make it automatically true|The author's identity helps explain the source.
+Why does a source's date matter?|It helps place it in context|It makes every claim correct|It gives the author's exact thoughts|The date connects the source to events and circumstances.
+Why might two witnesses describe an event differently?|They saw it from different positions|One must always be lying|A source cannot contain details|Perspective can affect what a witness notices.
+@history|standard|Historical sources
+What does provenance mean when evaluating a source?|Its origin and circumstances|Its word count only|Whether it is printed in colour|Provenance includes who produced it, when and why.
+A fictional factory owner writes an advertisement praising the factory. What should a historian consider?|The owner's incentive to attract workers|That the advertisement proves all conditions were good|That advertisements cannot be evidence|Purpose may shape what is emphasised.
+Which question helps assess a source's intended audience?|Who was meant to read it?|How many commas does it have?|Is every sentence short?|Audience can influence language and content.
+Two fictional accounts disagree about crowd size. What is a useful next step?|Compare their methods and other evidence|Average the claims without checking|Choose the longer account|Corroboration can test competing claims.
+What can a photograph of one street establish most directly?|What is visible in that frame|Conditions in every street|The thoughts of all residents|A frame captures a limited view.
+What is corroboration?|Checking a claim against other evidence|Repeating a claim in the same source|Ignoring conflicting records|Independent evidence can strengthen or challenge a claim.
+What is an inference from a source?|A reasoned conclusion based on evidence|A quotation copied exactly|A claim with no support|An inference goes beyond the source's explicit wording.
+Which is a limitation of a personal memoir written decades later?|Memory may have changed|Its author could never have witnessed events|It contains no historical evidence|Retrospective memory can be selective.
+What makes an evaluation of usefulness strongest?|It links source content and provenance to the enquiry|It declares all biased sources useless|It counts the paragraphs|Usefulness depends on the question being asked.
+@history|challenge|Historical sources
+What is the distinction between a source and an interpretation?|An interpretation constructs an argument from evidence|Sources always contain objective truth|Interpretations cannot use primary evidence|Historical interpretations explain or argue about the past.
+Why might historians use the same evidence to reach different conclusions?|They may weight context and evidence differently|Evidence has no relevance to arguments|All arguments are equally supported|Selection and weighting can change a defensible interpretation.
+What does contextualising a political speech involve?|Relating it to contemporary events and conventions|Assuming today's meanings are identical|Removing its date|Context helps interpret language and purpose.
+What is a risk when several reports all copy one original account?|Apparent corroboration may be dependent|Their agreement proves independence|The original becomes a later interpretation|Shared origin reduces independent support.
+Which evidence best tests a claim about nationwide wages?|A representative wage series|One anonymous anecdote|A single poster's colour|A broad series is more suited to a national claim.
+What does selection bias in a surviving archive affect?|Which experiences are represented|Whether time moves forward|The date of every surviving document|Preservation can overrepresent some groups.
+An interpretation calls a reform inevitable. What evidence might challenge it?|Contemporary evidence of plausible alternatives|A restatement of the claim|Only the historian's word count|Alternatives help assess claims of inevitability.
+What is a strong way to compare two historians' arguments?|Compare claims, evidence and contextual assumptions|Count how often each uses “the”|Choose the newest automatically|Argument and evidence reveal the substantive differences.
+What is a limitation of treating a government report as neutral?|Its categories and purpose may reflect institutional aims|It cannot contain accurate numbers|Official sources have no context|Institutional context can shape data collection and presentation.
+@geography|foundation|Rivers
+What is erosion in a river?|Wearing away material|Dropping sediment|Water changing into vapour|Erosion removes material from the bed or banks.
+What is deposition?|Sediment being dropped|Rock being worn away|Rain falling|Deposition occurs when transported material is laid down.
+What is a river bank?|The side of the river channel|The deepest point in the sea|A cloud above a river|Banks border the channel.
+Where does a river usually flow after its source?|Downhill towards its mouth|Uphill to the source|Only underground|Gravity drives water towards lower elevations.
+What is a tributary?|A smaller stream joining a larger river|A lake beside a road|The mouth of the main river|A tributary feeds another river.
+What is the mouth of a river?|Where it enters another body of water|Where it begins|The highest bank|The mouth is the downstream end.
+Which river action moves loose material along the channel?|Transportation|Condensation|Infiltration|Flow carries sediment downstream.
+Where is sediment often deposited when flow slows?|On the inside of a meander|Only at the source|Always on the outer bank|Slower flow can deposit sediment on the inner bend.
+What causes the outside bank of a bend to erode?|Faster flow and greater force|Still water alone|Sediment settling out|Flow is often faster against the outer bank.
+@geography|standard|Rivers
+Why is the outside of a meander commonly eroded?|The fastest flow is directed towards it|All sediment settles there|It has no water|Higher velocity promotes erosion at the outer bank.
+Why can a slip-off slope form inside a bend?|Slower flow deposits sediment|The water always flows uphill|The bedrock melts|Deposition builds the inner bank.
+What is hydraulic action?|The force of water and trapped air loosening rock|Sediment scraping the bed only|Dissolving limestone only|Water pressure can dislodge material.
+What is abrasion?|Transported fragments scrape the channel|Dissolved minerals are carried away|Water evaporates|Sediment strikes and wears the bed and banks.
+What is solution as a river erosion process?|Dissolving soluble rock|Stones striking one another|Sand scraping a bank|Water can dissolve soluble minerals.
+What is attrition?|Particles collide and become smaller or rounder|A river dissolves its banks|A channel becomes deeper by pressure alone|Collisions wear down transported fragments.
+What is a drainage basin?|The area drained by a river and its tributaries|Only the river channel|The area below sea level|A watershed separates drainage basins.
+What is surface runoff?|Water flowing over the land surface|Water moving through rock pores|Water stored in clouds|Runoff travels over the ground towards channels.
+How can paving a catchment affect peak discharge?|It can increase and speed up runoff|It always prevents runoff|It always increases infiltration|Impermeable surfaces reduce infiltration.
+@geography|challenge|Rivers
+What does a storm hydrograph show?|Discharge through time after rainfall|Altitude against distance only|Rock age through time|A hydrograph plots river discharge over time.
+What is lag time on a storm hydrograph?|Time between peak rainfall and peak discharge|Time since the river formed|Time between sunrise and sunset|Lag time describes the delay in the catchment response.
+Why might a steep catchment have a short lag time?|Water can reach channels quickly|Steep slopes always absorb all rain|Gravity is weaker there|Steeper slopes can accelerate runoff.
+What is throughflow?|Water moving laterally through soil|Water evaporating from leaves|Water flowing only in a channel|Throughflow moves water within the soil.
+How can saturated soil affect storm runoff?|It can reduce further infiltration|It always absorbs unlimited water|It eliminates surface flow|Saturated soil has limited capacity for additional water.
+Why can woodland alter a catchment's response to rain?|Interception and infiltration can slow runoff|Trees make all rainfall disappear|Trees always increase impermeable area|Vegetation can intercept rain and promote infiltration.
+What does river discharge measure?|Volume of water passing a point per unit time|Distance from source only|Sediment mass alone|Discharge is commonly expressed in cubic metres per second.
+If channel area is 4 m² and mean velocity is 2 m/s, what is discharge?|8 m³/s|2 m³/s|6 m³/s|Discharge equals cross-sectional area times mean velocity.
+Why is one storm insufficient to infer a catchment's typical response?|Antecedent conditions and rainfall vary|Discharge never changes|Every storm has identical rainfall|Several events help distinguish variable conditions from persistent patterns.

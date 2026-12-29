@@ -13,14 +13,14 @@ def test_forms_are_distinct_and_markable():
         prompts = set()
         for form in outcome_bank.FORMS:
             questions = outcome_bank.questions(topic, form)
-            assert len(questions) == 6
-            assert len({q["id"] for q in questions}) == 6
+            assert len(questions) == outcome_bank.question_count(topic)
+            assert len({q["id"] for q in questions}) == len(questions)
             for q in questions:
                 assert q["prompt"] not in prompts
                 prompts.add(q["prompt"])
-                assert len(q["options"]) == len(set(q["options"])) == 4
-                assert 0 <= q["correct_index"] < 4 and q["explanation"]
-        assert len(prompts) == 18
+                assert len(q["options"]) == len(set(q["options"])) >= 3
+                assert 0 <= q["correct_index"] < len(q["options"]) and q["explanation"]
+        assert len(prompts) == outcome_bank.question_count(topic) * 3
 
 
 def test_known_answers():
@@ -48,7 +48,10 @@ def workflow(monkeypatch):
     profile, other, topic = str(uuid4()), str(uuid4()), "gcse-fractions"
     path = f"/api/profiles/{profile}/outcome-checks/{topic}"
     with TestClient(main.app) as client, ThreadPoolExecutor(max_workers=4) as pool:
-        assert len(client.get("/api/outcome-checks/catalogue").json()["topics"]) == 5
+        topics = client.get("/api/outcome-checks/catalogue").json()["topics"]
+        assert len(topics) == len(outcome_bank.TOPICS)
+        for subject in ("biology", "chemistry", "physics", "computing", "english", "history", "geography"):
+            assert {t["level"] for t in topics if t["subject"] == subject} == {"foundation", "standard", "challenge"}
         assert client.get(path).json()["phase"] == "not_started"
         assert client.get(path.replace(topic, "missing")).status_code == 404
         assert client.post(path + "/begin-immediate").status_code == 409

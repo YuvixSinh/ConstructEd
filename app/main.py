@@ -375,7 +375,7 @@ def recover_step(sid: str, step: str) -> None:
 
     def work(model, session):
         if step == "preparing":
-            previous = brains.previous_exams(session.profile_id, session.topic, session.subject, session.level)
+            previous = brains.previous_exams(session.profile_id, session.topic, session.subject, session.level, bounded=True)
             engine.prepare(model, session, previous)
         else:
             engine.finish(model, session)
@@ -457,7 +457,7 @@ def create(body: NewSession, request: Request, tasks: BackgroundTasks):
         brains.save(s)
         if body.practice_mode == "quick":
             return views.public(s)
-        previous = brains.previous_exams(profile_id, topic, subject, body.level)
+        previous = brains.previous_exams(profile_id, topic, subject, body.level, bounded=True)
         tasks.add_task(run_step, s, "preparing", lambda model, session: engine.prepare(model, session, previous))
         return views.public(s)
 

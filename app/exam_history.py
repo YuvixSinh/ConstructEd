@@ -77,17 +77,36 @@ def _record_exam(db, session: Session, key: str, exam: Exam | None, ident: str, 
     _index_questions(db, ident, session.profile_id, key, questions)
 
 
-def previous(db: sqlite3.Connection, profile_id: str, key: str) -> dict:
-    signatures = db.execute("""
+def previous(db: sqlite3.Connection, profile_id: str, key: str, bounded=False) -> dict:
+    limit = "LIMIT 3" if bounded else ""
+    signatures = db.execute(f"""
         SELECT signature FROM generated_exams
-        WHERE profile_id=? AND topic_key=? ORDER BY created_at DESC
+        WHERE profile_id=? AND topic_key=? ORDER BY created_at DESC, brain_id DESC {limit}
     """, (profile_id, key)).fetchall()
     rows = db.execute("""
         SELECT questions FROM generated_exams
         WHERE profile_id=? AND topic_key=? ORDER BY created_at DESC, brain_id DESC LIMIT 3
     """, (profile_id, key)).fetchall()
-    hashes = db.execute("""SELECT DISTINCT question_hash FROM exam_question_index
-        WHERE profile_id=? AND topic_key=?""", (profile_id, key)).fetchall()
-    return {"signatures": {row["signature"] for row in signatures},
-            "question_hashes": {row["question_hash"] for row in hashes},
-            "questions": [q for row in rows[:3] for q in json.loads(row["questions"])]}
+    recent = [q for row in rows for q in json.loads(row["questions"])]
+    if bounded:
+        # Older questions stay in the index and are checked when a candidate arrives.
+        hashes = {question_hash(q) for q in recent}
+    else:
+        hashes = {row["question_hash"] for row in db.execute("""SELECT DISTINCT question_hash
+            FROM exam_question_index WHERE profile_id=? AND topic_key=?""", (profile_id, key))}
+    result = {"signatures": {row["signature"] for row in signatures},
+              "question_hashes": hashes, "questions": recent}
+    if bounded:
+        result["history_scope"] = (profile_id, key)
+    return result
+
+
+def contains_questions(db, profile_id: str, key: str, questions: list[str]) -> bool:
+    """Check candidate hashes against the entire history in one indexed query."""
+    hashes = [question_hash(q) for q in questions]
+    if not hashes:
+        return False
+    slots = ",".join("?" for _ in hashes)
+    return bool(db.execute(f"""SELECT 1 FROM exam_question_index
+        WHERE profile_id=? AND topic_key=? AND question_hash IN ({slots}) LIMIT 1""",
+                           (profile_id, key, *hashes)).fetchone())

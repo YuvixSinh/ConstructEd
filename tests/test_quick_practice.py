@@ -16,6 +16,16 @@ class QuickModel(FakeLLM):
         return super().call(role, instructions, content, schema, **kwargs)
 
 
+def test_full_and_quick_teaching_each_use_one_model_call():
+    from app.models import Session
+
+    for mode in ("quick", "exam"):
+        model = FakeLLM()
+        session = Session(topic="Fractions", practice_mode=mode)
+        engine.teach(model, session, "A fraction represents equal parts.")
+        assert [role for role, _ in model.seen] == ["teaching_turn"]
+
+
 def test_quick_practice_starts_without_exam_and_saves_self_recall(monkeypatch):
     model = QuickModel()
     model.available = True

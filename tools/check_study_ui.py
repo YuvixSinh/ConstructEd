@@ -173,6 +173,13 @@ def main():
                 field.locator("input").first.check()
             outcome.get_by_role("button", name="Submit check").click()
             outcome.get_by_text("Seven-day follow-up · answer review").wait_for()
+            generated = context.new_page()
+            generated.goto(f"http://127.0.0.1:{port}/#notes/biology/standard/Photosynthesis", wait_until="networkidle")
+            generated_check = generated.locator(".outcome-check")
+            generated_check.get_by_role("button", name="Prepare independent questions").click()
+            generated_check.get_by_text("checked in a separate AI pass", exact=False).wait_for()
+            generated_check.get_by_role("button", name="Start baseline check").wait_for()
+            generated.close()
             resources = page.locator(".topic-resources")
             resources.get_by_role("heading", name="External revision resources").wait_for()
             fractions_notes = resources.get_by_role("link", name="Basic Fractions", exact=True)
@@ -414,6 +421,27 @@ def main():
             page.locator("#profile-data-delete").click()
             page.locator("#welcome-form").wait_for()
             assert page.evaluate("localStorage.getItem('gotit-profile')") != old_profile
+            # Exercise the optional pilot UI in a separate browser profile.
+            import os
+            from app import pilot_trial
+            os.environ["PILOT_TRIAL_ENABLED"] = "true"
+            try:
+                trial_context = browser.new_context()
+                trial_page = trial_context.new_page()
+                trial_page.goto(f"http://127.0.0.1:{port}", wait_until="networkidle")
+                trial_page.locator("#welcome-name").fill("Pilot")
+                trial_page.locator("#create-bot").click()
+                trial_page.get_by_text("3 of 3 free teaching sessions remaining", exact=False).wait_for()
+                assert trial_page.locator("#teaching-minutes").input_value() == "15"
+                trial_profile = trial_page.evaluate("localStorage.getItem('gotit-profile')")
+                for i in range(3):
+                    pilot_trial.start(trial_profile, f"preview-{i}", 15)
+                trial_page.reload(wait_until="networkidle")
+                trial_page.get_by_text("You have used your three free sessions", exact=False).wait_for()
+                assert trial_page.locator("#topic-form button[type=submit]").is_disabled()
+                trial_context.close()
+            finally:
+                os.environ.pop("PILOT_TRIAL_ENABLED", None)
             browser.close()
             print("Study UI smoke passed on desktop and mobile.")
     finally:

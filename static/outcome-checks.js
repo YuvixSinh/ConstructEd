@@ -4,7 +4,14 @@ const catalogues = new WeakMap();
 const stages = { baseline: "Before studying", immediate: "After studying", delayed: "Seven-day follow-up" };
 const methods = { get_it: "Teaching Get It?", usual: "My usual study method", mixed: "A mixture of both" };
 
-function catalogue(api) {
+export function matchesOutcome(selection, entry) {
+  if (matchesAuthoredPractice(selection, entry)) return true;
+  const umbrella = selection?.subject === "science" && ["biology", "chemistry", "physics"].includes(entry.subject);
+  const other = selection?.subject === "other";
+  return Boolean((umbrella || other) && matchesAuthoredPractice({ ...selection, subject: entry.subject }, entry));
+}
+
+export function loadOutcomeCatalogue(api) {
   if (!catalogues.has(api)) {
     catalogues.set(api, api("/outcome-checks/catalogue", undefined, "GET")
       .catch((error) => { catalogues.delete(api); throw error; }));
@@ -28,18 +35,19 @@ export const formatOutcomeDate = (stamp) => new Date(stamp * 1000).toLocaleStrin
   { dateStyle: "medium", timeStyle: "short" });
 
 export function createOutcomeCheck({ api, profileId, selection }) {
-  if (!selection?.topic || selection.subject !== "maths" || !["foundation", "standard", "challenge"].includes(selection.level)) return null;
+  if (!selection?.topic || !["foundation", "standard", "challenge"].includes(selection.level)) return null;
   const section = node("section", undefined, "revision-section outcome-check");
   section.hidden = true;
-  const content = node("div");
+  const content = node("div", undefined, "outcome-content");
   const status = node("p", "", "small");
   status.setAttribute("role", "status");
   section.append(node("h2", "Independent learning check"),
-    node("p", "Check your own understanding with three different sets of original maths questions.", "small"),
+    node("p", "Check your own understanding with three different sets of original questions.", "small"),
     content, status);
   const attempt = createPracticeAttempt();
   let topic, busy = false;
   const path = () => `/profiles/${encodeURIComponent(profileId)}/outcome-checks/${encodeURIComponent(topic.id)}`;
+  const query = () => new URLSearchParams({ topic: selection.topic, subject: selection.subject, level: selection.level });
   const scores = (view) => {
     const list = node("ul");
     for (const [stage, label] of Object.entries(stages)) {
@@ -59,6 +67,7 @@ export function createOutcomeCheck({ api, profileId, selection }) {
       status.textContent = "Your progress is saved.";
     } catch (error) {
       status.textContent = error.message || "Could not save. Please try again.";
+      if (error.status === 409) content.append(button("Refresh check", refresh));
     } finally { busy = false; }
   }
   async function refresh() {
@@ -73,8 +82,27 @@ export function createOutcomeCheck({ api, profileId, selection }) {
   }
   function render(view) {
     content.replaceChildren();
+    if (view.topic.basis === "ai_checked") {
+      content.append(node("p", "These questions were prepared from the curriculum and checked in a separate AI pass. They have not been reviewed by a teacher and may contain errors.", "small"));
+    } else {
+      content.append(node("p", "These original questions use a fixed question bank. Their difficulty has not been independently validated.", "small"));
+    }
+    if (view.topic.source) {
+      const source = node("a", "View curriculum scope");
+      source.href = view.topic.source; source.target = "_blank"; source.rel = "noopener noreferrer";
+      content.append(source);
+    }
+    const step = view.phase === "not_started" || view.phase === "baseline" ? 0
+      : ["study", "immediate"].includes(view.phase) ? 1 : view.phase === "complete" ? 3 : 2;
+    const steps = node("ol", undefined, "outcome-steps");
+    ["Baseline", "After study", "Seven-day follow-up"].forEach((label, index) => {
+      const item = node("li", label, index < step ? "done" : index === step ? "current" : "");
+      if (index === step) item.setAttribute("aria-current", "step");
+      steps.append(item);
+    });
+    content.append(steps);
     if (view.phase === "not_started") {
-      content.append(node("p", "Start with six questions, study as usual, then take a new check. A final set becomes available seven days later."));
+      content.append(node("p", `Start with ${view.topic.questions_per_form} questions, study as usual, then take a new check. A final set becomes available seven days later.`));
       const label = node("label", "How do you plan to study?");
       const select = node("select");
       select.required = true;
@@ -146,12 +174,40 @@ export function createOutcomeCheck({ api, profileId, selection }) {
         attempt.complete(submission_id); render(result); status.textContent = "Your result is saved.";
       } catch (error) {
         status.textContent = `${error.message || "Could not save."} You can retry.`;
+        if (error.status === 409) content.append(button("Refresh check", refresh));
       } finally { busy = false; submit.disabled = false; }
     });
   }
-  catalogue(api).then((data) => {
-    topic = data.topics.find((entry) => matchesAuthoredPractice(selection, entry));
+  async function resolveGenerated() {
+    const result = await api(`/outcome-checks/resolve?${query()}`, undefined, "GET");
+    if (result.status === "unsupported") return;
+    section.hidden = false;
+    if (result.status === "ready") {
+      topic = result; await refresh(); return;
+    }
+    content.replaceChildren(node("p", "Prepare three curriculum-based question sets. This uses two AI calls the first time a topic is prepared. Results are shared for this topic."));
+    const prepare = button("Prepare independent questions", async () => {
+      if (busy) return;
+      busy = true; prepare.disabled = true; status.textContent = "Preparing and checking questions. This may take a few minutes…";
+      try {
+        const prepared = await api(`/outcome-checks/prepare?${query()}`, {});
+        if (prepared.status === "ready") {
+          topic = prepared; await refresh();
+        } else {
+          status.textContent = "Another request is preparing these questions. Check again shortly.";
+          prepare.textContent = "Check preparation status";
+        }
+      } catch (error) {
+        status.textContent = error.message || "Questions could not be prepared. Please try again.";
+      } finally { busy = false; prepare.disabled = false; }
+    });
+    content.append(prepare);
+  }
+  loadOutcomeCatalogue(api).then(async (data) => {
+    const matches = data.topics.filter((entry) => matchesOutcome(selection, entry));
+    topic = matches.length === 1 ? matches[0] : null;
     if (topic) { section.hidden = false; refresh(); }
+    else await resolveGenerated();
   }).catch(() => {
     section.hidden = false;
     status.textContent = "Independent checks could not be loaded. Reopen this page to try again.";

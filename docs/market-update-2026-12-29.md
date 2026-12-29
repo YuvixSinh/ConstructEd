@@ -25,7 +25,9 @@ until those decisions and fulfilment are in place.
 
 ## Evaluation
 
-The original maths checks cover selected topics at each level. Each uses three
+Original checks cover selected topics across the named subjects at each level.
+Other catalogue topics can be prepared from curriculum scope with a separate
+AI checking pass. Each check uses three
 different six-question forms, with a baseline, an immediate check and a
 seven-day follow-up. Forms share a skill blueprint and are counterbalanced by
 profile. They have not been externally reviewed, statistically equated or

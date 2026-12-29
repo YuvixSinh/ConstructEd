@@ -7,10 +7,12 @@ import time
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
-from . import curriculum, memory, outcome_bank
+from . import curriculum, generated_outcomes, memory, outcome_bank
+from .llm import LLMError
+from .models import Level, Subject
 
 router = APIRouter()
 DELAY_SECONDS = 7 * 24 * 60 * 60
@@ -39,19 +41,60 @@ def now():
     return time.time()
 
 
-def metadata(topic_id):
+def metadata(topic_id, db=None):
+    if topic_id.startswith("generated-"):
+        if db is None:
+            with closing(memory.connect()) as connection:
+                return metadata(topic_id, connection)
+        row = generated_outcomes.row_for(db, topic_id)
+        if not row or not row["payload"]:
+            raise HTTPException(404, "This independent check was not found.")
+        scope = json.loads(row["scope"])
+        return {"id": topic_id, **{k: scope[k] for k in ("topic", "subject", "level")},
+                "aliases": scope["aliases"], "source": scope.get("source"), "basis": "ai_checked",
+                "questions_per_form": 3, "delay_days": 7}
     topic = outcome_bank.TOPICS.get(topic_id)
     if not topic:
         raise HTTPException(404, "This independent check was not found.")
     match = curriculum.lookup(topic["topic"], topic["subject"], topic["level"])
     aliases = list(dict.fromkeys([match["topic"], *match["aliases"]])) if match else []
-    return {"id": topic_id, **topic, "aliases": aliases,
-            "questions_per_form": 6, "delay_days": 7}
+    return {"id": topic_id, **topic, "aliases": aliases, "basis": "authored",
+            "source": match.get("source") if match else None,
+            "questions_per_form": outcome_bank.question_count(topic_id), "delay_days": 7}
 
 
 @router.get("/api/outcome-checks/catalogue")
 def catalogue():
     return {"topics": [metadata(key) for key in outcome_bank.TOPICS]}
+
+
+@router.get("/api/outcome-checks/resolve")
+def resolve(topic: str = Query(min_length=3, max_length=80), subject: Subject = "other", level: Level = "standard"):
+    scope = generated_outcomes.scope_for(topic, subject, level)
+    return generated_outcomes.resolve(scope) if scope else {"status": "unsupported"}
+
+
+@router.post("/api/outcome-checks/prepare")
+def prepare(topic: str = Query(min_length=3, max_length=80), subject: Subject = "other", level: Level = "standard"):
+    from . import main
+
+    scope = generated_outcomes.scope_for(topic, subject, level)
+    if not scope:
+        raise HTTPException(404, "This topic is not in the curriculum catalogue.")
+    if not main.llm.available:
+        raise HTTPException(503, "Question preparation is currently unavailable.")
+    try:
+        return generated_outcomes.generate(scope, main.llm)
+    except (LLMError, ValueError) as exc:
+        raise HTTPException(503, "The questions could not be checked. Please try again later.") from exc
+
+
+def _questions(db, topic_id, form, version):
+    if topic_id.startswith("generated-"):
+        if version != generated_outcomes.VERSION:
+            raise ValueError("Unknown generated outcome version.")
+        return generated_outcomes.questions(db, topic_id, form)
+    return outcome_bank.questions(topic_id, form, version)
 
 
 class Start(BaseModel):
@@ -69,7 +112,7 @@ class Submission(BaseModel):
     model_config = ConfigDict(extra="forbid")
     submission_id: UUID
     stage: Stage
-    answers: list[Answer] = Field(min_length=6, max_length=6)
+    answers: list[Answer] = Field(min_length=3, max_length=6)
 
 
 def _study(db, profile_id, topic_id):
@@ -86,7 +129,7 @@ def _phase(study, timestamp):
 def _summary(db, study, timestamp):
     rows = db.execute("""SELECT stage, score, total, completed_at FROM outcome_submissions
         WHERE profile_id=? AND topic_id=?""", (study["profile_id"], study["topic_id"])).fetchall()
-    return {"topic": metadata(study["topic_id"]), "method": study["method"],
+    return {"topic": metadata(study["topic_id"], db), "method": study["method"],
             "phase": _phase(study, timestamp), "started_at": study["started_at"],
             "due_at": study["immediate_at"] + DELAY_SECONDS if study["immediate_at"] else None,
             "scores": {r["stage"]: {"score": r["score"], "total": r["total"],
@@ -94,7 +137,7 @@ def _summary(db, study, timestamp):
 
 
 def _view(db, profile_id, topic_id, timestamp):
-    topic = metadata(topic_id)
+    topic = metadata(topic_id, db)
     study = _study(db, profile_id, topic_id)
     if not study:
         return {"topic": topic, "phase": "not_started"}
@@ -105,7 +148,7 @@ def _view(db, profile_id, topic_id, timestamp):
     if phase in stages:
         form = order[stages.index(phase)]
         view["questions"] = [{k: q[k] for k in ("id", "prompt", "options")}
-                             for q in outcome_bank.questions(topic_id, form, study["bank_version"])]
+                             for q in _questions(db, topic_id, form, study["bank_version"])]
     if phase == "complete":
         review = {}
         for stage, form in zip(stages, order):
@@ -114,7 +157,7 @@ def _view(db, profile_id, topic_id, timestamp):
             answers = json.loads(row["answers"])
             selected = {a["question_id"]: a["option_index"] for a in answers}
             review[stage] = [{**q, "selected_index": selected[q["id"]]}
-                             for q in outcome_bank.questions(topic_id, form, study["bank_version"])]
+                             for q in _questions(db, topic_id, form, study["bank_version"])]
         view["review"] = review
     return view
 
@@ -146,10 +189,11 @@ def start(profile_id: str, topic_id: str, body: Start):
         if study and study["method"] != body.method:
             raise HTTPException(409, "A check already exists for this topic with a different study method.")
         if not study:
+            version = generated_outcomes.VERSION if topic_id.startswith("generated-") else outcome_bank.VERSION
             db.execute("""INSERT INTO outcome_studies
                 (profile_id, topic_id, bank_version, method, form_order, phase, started_at)
                 VALUES (?, ?, ?, ?, ?, 'baseline', ?)""",
-                       (profile_id, topic_id, outcome_bank.VERSION, body.method, json.dumps(order), now()))
+                       (profile_id, topic_id, version, body.method, json.dumps(order), now()))
         return _view(db, profile_id, topic_id, now())
 
 
@@ -187,7 +231,7 @@ def submit(profile_id: str, topic_id: str, body: Submission):
             raise HTTPException(409, "This check is not ready for that submission. Refresh its status.")
         stage_index = ("baseline", "immediate", "delayed").index(body.stage)
         form = json.loads(study["form_order"])[stage_index]
-        questions = outcome_bank.questions(topic_id, form, study["bank_version"])
+        questions = _questions(db, topic_id, form, study["bank_version"])
         selected = {a["question_id"]: a["option_index"] for a in answers}
         if (len(selected) != len(questions) or set(selected) != {q["id"] for q in questions}
                 or any(not 0 <= selected[q["id"]] < len(q["options"]) for q in questions)):

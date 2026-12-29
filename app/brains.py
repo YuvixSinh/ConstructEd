@@ -168,12 +168,17 @@ def save(s: Session, *, queue_memory: bool = False, receipt: tuple[str, str, flo
                        (s.id, turn_id, payload_hash, response, expires_at))
 
 
-def previous_exams(profile_id: str, topic: str, subject: str, level: str) -> dict:
+def previous_exams(profile_id: str, topic: str, subject: str, level: str, *, bounded=False) -> dict:
     from . import memory
 
     key, _, _, _ = memory.topic_key(topic, subject, level)
     with closing(connect()) as db:
-        return exam_history.previous(db, profile_id, key)
+        return exam_history.previous(db, profile_id, key, bounded=bounded)
+
+
+def has_previous_questions(scope, questions: list[str]) -> bool:
+    with closing(connect()) as db:
+        return exam_history.contains_questions(db, *scope, questions)
 
 
 def load(brain_id: str, profile_id: str | None = None) -> Session | None:

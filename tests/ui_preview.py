@@ -26,6 +26,12 @@ class PreviewModel:
         self.exam_model = FakeLLM()
 
     def call(self, role, instructions, content, schema, image=None):
+        if role == "outcome_draft":
+            return schema(questions=[{"prompt": f"Original curriculum question {i + 1}?",
+                                      "options": ["Correct", "Other", "Another"],
+                                      "correct_index": 0, "explanation": "Explanation."} for i in range(9)])
+        if role == "outcome_verify":
+            return schema(answers=[{"correct_index": 0, "ambiguous": False} for _ in range(9)])
         if role == "study_guide":
             return schema.model_validate({
                 "title": "Photosynthesis",

@@ -1,4 +1,4 @@
-import { formatOutcomeDate } from "./outcome-checks.js";
+import { formatOutcomeDate, loadOutcomeCatalogue } from "./outcome-checks.js";
 
 // Read-only progress overview. All actions open existing study flows.
 export function setupLearningProgress({ api, profileId, container, openReview, openTopic, openPractice,
@@ -29,6 +29,24 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
   const retry = button("Refresh progress", () => refresh());
   host.replaceChildren(status, body, retry);
   let run = 0;
+
+  function showAvailableChecks(data) {
+    if (!openTopic || !data.topics?.length) return;
+    const section = node("details", undefined, "revision-section");
+    section.append(node("summary", "Explore available independent checks"));
+    section.append(node("p", "These original question banks are ready to use. Other curriculum topics can be prepared from their notes pages.", "small"));
+    for (const level of ["foundation", "standard", "challenge"]) {
+      const group = node("ul");
+      section.append(node("h3", levelName(level)), group);
+      for (const topic of data.topics.filter((item) => item.level === level)
+        .sort((a, b) => a.subject.localeCompare(b.subject) || a.topic.localeCompare(b.topic))) {
+        const row = node("li");
+        row.append(button(`${subjectName(topic.subject)} · ${topic.topic}`, () => openTopic(topic)));
+        group.append(row);
+      }
+    }
+    body.append(section);
+  }
 
   function render(data) {
     body.replaceChildren();
@@ -125,6 +143,9 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
       if (mine !== run) return;
       render(data);
       status.textContent = "Progress updated.";
+      loadOutcomeCatalogue(api).then((catalogue) => {
+        if (mine === run) showAvailableChecks(catalogue);
+      }).catch(() => {});
     } catch {
       if (mine === run) status.textContent = "Could not load progress. Refresh to try again.";
     } finally {

@@ -91,7 +91,7 @@ def test_custom_name_and_level_are_used_for_dialogue():
     s.exam, s.notebook = load_exam("forces")
     fake = FakeLLM()
     engine.teach(fake, s, "hello there")
-    chat = next(content for role, content in fake.seen if role == "chat")
+    chat = next(content for role, content in fake.seen if role == "teaching_turn")
     assert "Nova" in chat and "A-level" in chat and "physics" in chat
     assert views.public(s)["bot_name"] == "Nova"
 
