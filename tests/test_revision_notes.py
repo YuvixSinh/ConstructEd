@@ -64,6 +64,10 @@ def test_revision_is_cached_until_active_taught_notebook_changes(monkeypatch):
         assert "An old idea" not in model.calls[0][1] and "A starting idea" not in model.calls[0][1]
         assert post(client, profile, "adding fractions").json()["cached"] is True
         assert len(model.calls) == 1
+        lesson.messages.append(Message(id="m1", role="teacher", text="Hello"))
+        memory.remember(lesson)
+        assert post(client, profile).json()["cached"] is True
+        assert len(model.calls) == 1
         lesson.notebook[0].text = "A fraction names equal parts. The denominator counts them."
         memory.remember(lesson)
         updated = post(client, profile).json()
