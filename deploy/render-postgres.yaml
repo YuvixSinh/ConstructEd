@@ -11,6 +11,8 @@ services:
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 2
     healthCheckPath: /api/ready
     envVars:
+      - key: PILOT_TRIAL_ENABLED
+        value: "true"
       - key: LEARNER_DATABASE_URL
         fromDatabase:
           name: getit-learner-db

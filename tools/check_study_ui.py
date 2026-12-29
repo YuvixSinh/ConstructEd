@@ -147,6 +147,32 @@ def main():
             reference.get_by_role("heading", name="Get It? reference notes").wait_for()
             reference.get_by_text("Worked example", exact=True).click()
             reference.get_by_text("Add the numerators to get 11/12.", exact=False).wait_for()
+            outcome = page.locator(".outcome-check")
+            outcome.get_by_role("button", name="Start baseline check").wait_for()
+            outcome.get_by_label("How do you plan to study?").select_option("get_it")
+            outcome.get_by_role("button", name="Start baseline check").click()
+            outcome.get_by_role("heading", name="Before studying").wait_for()
+            for field in outcome.locator("fieldset").all():
+                field.locator("input").first.check()
+            outcome.get_by_role("button", name="Submit check").click()
+            outcome.get_by_role("button", name="Start after-study check").click()
+            outcome.get_by_role("heading", name="After studying").wait_for()
+            for field in outcome.locator("fieldset").all():
+                field.locator("input").first.check()
+            outcome.get_by_role("button", name="Submit check").click()
+            outcome.get_by_role("button", name="Check availability").wait_for()
+            # Advance only this isolated preview database to exercise the follow-up.
+            from app import memory, outcome_checks
+            from contextlib import closing
+            with closing(memory.connect()) as db, db:
+                db.execute("UPDATE outcome_studies SET immediate_at=? WHERE topic_id=?",
+                           (time.time() - outcome_checks.DELAY_SECONDS - 1, "gcse-fractions"))
+            outcome.get_by_role("button", name="Check availability").click()
+            outcome.get_by_role("heading", name="Seven-day follow-up").wait_for()
+            for field in outcome.locator("fieldset").all():
+                field.locator("input").first.check()
+            outcome.get_by_role("button", name="Submit check").click()
+            outcome.get_by_text("Seven-day follow-up · answer review").wait_for()
             resources = page.locator(".topic-resources")
             resources.get_by_role("heading", name="External revision resources").wait_for()
             fractions_notes = resources.get_by_role("link", name="Basic Fractions", exact=True)

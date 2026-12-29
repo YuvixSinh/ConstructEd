@@ -12,6 +12,8 @@ services:
       mountPath: /var/data
       sizeGB: 5
     envVars:
+      - key: PILOT_TRIAL_ENABLED
+        value: "true"
       - key: GEMINI_API_KEY
         sync: false
       - key: MEMORY_DB

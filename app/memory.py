@@ -10,6 +10,7 @@ from contextlib import closing
 from pathlib import Path
 
 from . import authored_practice, curriculum, learner_checks, learning_progress, materials, memory_graph, memory_recall, note_annotations, pilot_checkout, pilot_feedback, pilot_offers, review, revision, storage, study_guides, study_plan, topic_links, topic_practice
+from . import outcome_checks, pilot_trial
 from .memory_api import BotName, profile_bot, router, set_bot
 from .models import Belief, Message, Session
 
@@ -73,6 +74,8 @@ def _initialize(db: sqlite3.Connection) -> None:
     learning_progress.initialize(db)
     authored_practice.initialize(db)
     study_guides.initialize(db)
+    outcome_checks.initialize(db)
+    pilot_trial.initialize(db)
 
 
 def connect() -> sqlite3.Connection:

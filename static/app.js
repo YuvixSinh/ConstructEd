@@ -14,6 +14,7 @@ import { setupStudyPlan } from "./study-plan.js";
 import { setupLearnerCheck } from "./learner-check.js";
 import { setupPilotFeedback } from "./pilot-feedback.js";
 import { setupPilotCheckout } from "./pilot-checkout.js";
+import { setupPilotTrial } from "./pilot-trial.js";
 import { setupLearningProgress } from "./learning-progress.js";
 import { prepareGraph, graphSummary } from "./graph-data.js";
 import { renderTopicBests, renderLeaderboard, renderProgress, questionMark, renderRubric } from "./score-display.js";
@@ -40,7 +41,7 @@ let savedBrainsRun = 0;
 let historySnapshot = null;
 let profileReady = false, profileName = null, profileGraph = null, profileTopics = [];
 const topicGraphs = new Map(), graphRequests = new Map();
-let notesSidebar = null, reviewUI = null, progressUI = null, materialsUI = null, learnerCheck = null, leaderboardRun = 0;
+let notesSidebar = null, reviewUI = null, progressUI = null, materialsUI = null, learnerCheck = null, trialUI = null, leaderboardRun = 0;
 let profileFetchRun = 0, profileLoad = null, lastProfileRefresh = "";
 let currentScreen = "welcome", notesActive = false, notesPrevious = "start";
 function browserProfileId() {
@@ -399,6 +400,7 @@ function show(name) {
   const h = [...$("screen-" + name).querySelectorAll("h1")].find((x) => x.offsetParent);
   h?.focus({ preventScroll: true });
   if (name === "start") {
+    trialUI?.refresh();
     $("active-lesson").hidden = !session;
     if (session) $("active-lesson-topic").textContent = session.focus || session.topic;
     loadSavedBrains(); loadLeaderboard();
@@ -542,6 +544,7 @@ async function startTeaching() {
   const mine = run;
   try {
     const next = await api(`/sessions/${session.id}/begin`, {});
+    trialUI?.refresh();
     if (mine === run) { acceptSession(next); busy = false; openLesson(); }
   } catch (e) {
     if (mine === run) showError(e.message);
@@ -925,6 +928,7 @@ setupStudyPlan({ api, profileId, show, goHome, openTopic, subjectName, levelName
   openReview: (key, onReturn) => reviewUI.openTopic(key, onReturn) });
 setupPilotFeedback({ api, profileId, show, goHome });
 setupPilotCheckout({ api, profileId });
+trialUI = setupPilotTrial({ api, profileId });
 notesSidebar.update(profileTopics);
 $("leaderboard-level").addEventListener("change", loadLeaderboard);
 $("begin").addEventListener("click", startTeaching);

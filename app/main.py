@@ -29,6 +29,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import authored_practice, brains, curriculum, engine, learner_checks, learning_progress, materials, memory, note_annotations, pilot_checkout, pilot_feedback, profile_data, review, revision, session_runtime, study_guides, study_plan, topic_links, topic_practice, turn_persistence, views
+from . import outcome_checks, pilot_trial
 from .llm import LLM, LLMError, Spend
 from .models import CurriculumMatch, Level, Session, Subject, TeachingMinutes
 from .spend_storage import PostgresLedger
@@ -76,6 +77,8 @@ app.include_router(profile_data.router)
 app.include_router(authored_practice.router)
 app.include_router(pilot_checkout.router)
 app.include_router(study_guides.router)
+app.include_router(outcome_checks.router)
+app.include_router(pilot_trial.router)
 llm = LLM(Spend("live", float(os.getenv("LIVE_BUDGET_USD", "2.50")),
                 os.getenv("SPEND_PATH", str(ROOT / ".spend.json"))))
 sessions: dict[str, tuple[Session, threading.Lock]] = {}
@@ -428,6 +431,7 @@ def create(body: NewSession, request: Request, tasks: BackgroundTasks):
     profile_id = str(body.profile_id)
     with profile_guard(profile_id):
         profile_data.assert_active(profile_id)
+        pilot_trial.require_available(profile_id, body.teaching_minutes)
         with profile_lock:
             count = session_runtime.active_count(time.time() - SESSION_LIFE, MAX_SESSIONS) if session_runtime.enabled() else len(sessions)
         if count >= MAX_SESSIONS:
@@ -471,6 +475,7 @@ def begin(sid: str):
         if s.state != "teaching":
             raise HTTPException(409, "This lesson isn't ready to start.")
         if s.teaching_started_at is None:
+            pilot_trial.start(s.profile_id, s.id, s.teaching_minutes)
             s.teaching_started_at = time.time()
             s.teaching_deadline = s.teaching_started_at + s.teaching_minutes * 60
             brains.save(s)

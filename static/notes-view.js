@@ -5,6 +5,7 @@ import { createPersonalResources } from "./personal-resources.js";
 import { createAuthoredPractice } from "./authored-practice.js";
 import { createReferenceNotes } from "./reference-notes.js";
 import { createStudyGuide } from "./study-guide.js";
+import { createOutcomeCheck } from "./outcome-checks.js";
 
 const element = (tag, text = "", className = "") => {
   const el = document.createElement(tag);
@@ -110,7 +111,8 @@ export function renderNotesView({ selection, api, profileId, subjectName, levelN
   const referencePanels = reference ? [reference] : guide ? [guide] : [];
   const practice = createTopicPractice({ api, profileId, selection });
   const authoredPractice = createAuthoredPractice({ api, profileId, selection });
-  const practicePanels = authoredPractice ? [authoredPractice, practice] : [practice];
+  const outcome = createOutcomeCheck({ api, profileId, selection });
+  const practicePanels = [outcome, authoredPractice, practice].filter(Boolean);
   const personalResources = createPersonalResources({ api, profileId, selection });
   body.replaceChildren(download, ...referencePanels, loading, ...practicePanels, resources, personalResources, annotations);
   const request = async () => {

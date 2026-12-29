@@ -1,0 +1,205 @@
+"""Three-stage learner checks using original, versioned question forms."""
+from contextlib import closing
+import hashlib
+import json
+import random
+import time
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
+
+from . import curriculum, memory, outcome_bank
+
+router = APIRouter()
+DELAY_SECONDS = 7 * 24 * 60 * 60
+Stage = Literal["baseline", "immediate", "delayed"]
+Method = Literal["get_it", "usual", "mixed"]
+
+
+def initialize(db):
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS outcome_studies (
+            profile_id TEXT NOT NULL, topic_id TEXT NOT NULL, bank_version TEXT NOT NULL,
+            method TEXT NOT NULL, form_order TEXT NOT NULL, phase TEXT NOT NULL,
+            started_at REAL NOT NULL, immediate_at REAL,
+            PRIMARY KEY(profile_id, topic_id)
+        );
+        CREATE TABLE IF NOT EXISTS outcome_submissions (
+            profile_id TEXT NOT NULL, topic_id TEXT NOT NULL, stage TEXT NOT NULL,
+            submission_id TEXT NOT NULL, answers TEXT NOT NULL, score INTEGER NOT NULL,
+            total INTEGER NOT NULL, completed_at REAL NOT NULL,
+            PRIMARY KEY(profile_id, topic_id, stage), UNIQUE(profile_id, submission_id)
+        );
+    """)
+
+
+def now():
+    return time.time()
+
+
+def metadata(topic_id):
+    topic = outcome_bank.TOPICS.get(topic_id)
+    if not topic:
+        raise HTTPException(404, "This independent check was not found.")
+    match = curriculum.lookup(topic["topic"], topic["subject"], topic["level"])
+    aliases = list(dict.fromkeys([match["topic"], *match["aliases"]])) if match else []
+    return {"id": topic_id, **topic, "aliases": aliases,
+            "questions_per_form": 6, "delay_days": 7}
+
+
+@router.get("/api/outcome-checks/catalogue")
+def catalogue():
+    return {"topics": [metadata(key) for key in outcome_bank.TOPICS]}
+
+
+class Start(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    method: Method
+
+
+class Answer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question_id: str = Field(min_length=1, max_length=12)
+    option_index: StrictInt
+
+
+class Submission(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    submission_id: UUID
+    stage: Stage
+    answers: list[Answer] = Field(min_length=6, max_length=6)
+
+
+def _study(db, profile_id, topic_id):
+    return db.execute("SELECT * FROM outcome_studies WHERE profile_id=? AND topic_id=?",
+                      (profile_id, topic_id)).fetchone()
+
+
+def _phase(study, timestamp):
+    if study["phase"] == "waiting" and timestamp >= study["immediate_at"] + DELAY_SECONDS:
+        return "delayed"
+    return study["phase"]
+
+
+def _summary(db, study, timestamp):
+    rows = db.execute("""SELECT stage, score, total, completed_at FROM outcome_submissions
+        WHERE profile_id=? AND topic_id=?""", (study["profile_id"], study["topic_id"])).fetchall()
+    return {"topic": metadata(study["topic_id"]), "method": study["method"],
+            "phase": _phase(study, timestamp), "started_at": study["started_at"],
+            "due_at": study["immediate_at"] + DELAY_SECONDS if study["immediate_at"] else None,
+            "scores": {r["stage"]: {"score": r["score"], "total": r["total"],
+                                     "completed_at": r["completed_at"]} for r in rows}}
+
+
+def _view(db, profile_id, topic_id, timestamp):
+    topic = metadata(topic_id)
+    study = _study(db, profile_id, topic_id)
+    if not study:
+        return {"topic": topic, "phase": "not_started"}
+    view = _summary(db, study, timestamp)
+    order = json.loads(study["form_order"])
+    stages = ("baseline", "immediate", "delayed")
+    phase = view["phase"]
+    if phase in stages:
+        form = order[stages.index(phase)]
+        view["questions"] = [{k: q[k] for k in ("id", "prompt", "options")}
+                             for q in outcome_bank.questions(topic_id, form, study["bank_version"])]
+    if phase == "complete":
+        review = {}
+        for stage, form in zip(stages, order):
+            row = db.execute("""SELECT answers FROM outcome_submissions
+                WHERE profile_id=? AND topic_id=? AND stage=?""", (profile_id, topic_id, stage)).fetchone()
+            answers = json.loads(row["answers"])
+            selected = {a["question_id"]: a["option_index"] for a in answers}
+            review[stage] = [{**q, "selected_index": selected[q["id"]]}
+                             for q in outcome_bank.questions(topic_id, form, study["bank_version"])]
+        view["review"] = review
+    return view
+
+
+@router.get("/api/profiles/{profile_id}/outcome-checks")
+def list_checks(profile_id: str):
+    with closing(memory.connect()) as db:
+        rows = db.execute("""SELECT * FROM outcome_studies WHERE profile_id=?
+            ORDER BY started_at DESC, topic_id""", (profile_id,)).fetchall()
+        return {"checks": [_summary(db, row, now()) for row in rows]}
+
+
+@router.get("/api/profiles/{profile_id}/outcome-checks/{topic_id}")
+def get_check(profile_id: str, topic_id: str):
+    with closing(memory.connect()) as db:
+        db.execute("BEGIN")
+        return _view(db, profile_id, topic_id, now())
+
+
+@router.post("/api/profiles/{profile_id}/outcome-checks/{topic_id}/start")
+def start(profile_id: str, topic_id: str, body: Start):
+    metadata(topic_id)
+    seed = hashlib.sha256(f"{profile_id}:{topic_id}".encode()).digest()
+    order = list(outcome_bank.FORMS)
+    random.Random(seed).shuffle(order)
+    with closing(memory.connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        study = _study(db, profile_id, topic_id)
+        if study and study["method"] != body.method:
+            raise HTTPException(409, "A check already exists for this topic with a different study method.")
+        if not study:
+            db.execute("""INSERT INTO outcome_studies
+                (profile_id, topic_id, bank_version, method, form_order, phase, started_at)
+                VALUES (?, ?, ?, ?, ?, 'baseline', ?)""",
+                       (profile_id, topic_id, outcome_bank.VERSION, body.method, json.dumps(order), now()))
+        return _view(db, profile_id, topic_id, now())
+
+
+@router.post("/api/profiles/{profile_id}/outcome-checks/{topic_id}/begin-immediate")
+def begin_immediate(profile_id: str, topic_id: str):
+    metadata(topic_id)
+    with closing(memory.connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        study = _study(db, profile_id, topic_id)
+        if not study or study["phase"] == "baseline":
+            raise HTTPException(409, "Complete the baseline before starting the immediate check.")
+        if study["phase"] == "study":
+            db.execute("""UPDATE outcome_studies SET phase='immediate'
+                WHERE profile_id=? AND topic_id=?""", (profile_id, topic_id))
+        return _view(db, profile_id, topic_id, now())
+
+
+@router.post("/api/profiles/{profile_id}/outcome-checks/{topic_id}/submit")
+def submit(profile_id: str, topic_id: str, body: Submission):
+    metadata(topic_id)
+    answers = sorted((a.model_dump() for a in body.answers), key=lambda a: a["question_id"])
+    payload = json.dumps(answers, sort_keys=True, separators=(",", ":"))
+    submission_id = str(body.submission_id)
+    with closing(memory.connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        prior = db.execute("""SELECT topic_id, stage, answers FROM outcome_submissions
+            WHERE profile_id=? AND submission_id=?""", (profile_id, submission_id)).fetchone()
+        if prior:
+            if (prior["topic_id"], prior["stage"], prior["answers"]) != (topic_id, body.stage, payload):
+                raise HTTPException(409, "This submission identifier has already been used.")
+            return _view(db, profile_id, topic_id, now())
+        study = _study(db, profile_id, topic_id)
+        timestamp = now()
+        if not study or _phase(study, timestamp) != body.stage:
+            raise HTTPException(409, "This check is not ready for that submission. Refresh its status.")
+        stage_index = ("baseline", "immediate", "delayed").index(body.stage)
+        form = json.loads(study["form_order"])[stage_index]
+        questions = outcome_bank.questions(topic_id, form, study["bank_version"])
+        selected = {a["question_id"]: a["option_index"] for a in answers}
+        if (len(selected) != len(questions) or set(selected) != {q["id"] for q in questions}
+                or any(not 0 <= selected[q["id"]] < len(q["options"]) for q in questions)):
+            raise HTTPException(422, "Provide one valid answer for each question.")
+        score = sum(selected[q["id"]] == q["correct_index"] for q in questions)
+        db.execute("""INSERT INTO outcome_submissions VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                   (profile_id, topic_id, body.stage, submission_id, payload, score, len(questions), timestamp))
+        phase = {"baseline": "study", "immediate": "waiting", "delayed": "complete"}[body.stage]
+        if body.stage == "immediate":
+            db.execute("""UPDATE outcome_studies SET phase=?, immediate_at=?
+                WHERE profile_id=? AND topic_id=?""", (phase, timestamp, profile_id, topic_id))
+        else:
+            db.execute("""UPDATE outcome_studies SET phase=?
+                WHERE profile_id=? AND topic_id=?""", (phase, profile_id, topic_id))
+        return _view(db, profile_id, topic_id, timestamp)

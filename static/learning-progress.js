@@ -1,3 +1,5 @@
+import { formatOutcomeDate } from "./outcome-checks.js";
+
 // Read-only progress overview. All actions open existing study flows.
 export function setupLearningProgress({ api, profileId, container, openReview, openTopic, openPractice,
   subjectName = (x) => x, levelName = (x) => x }) {
@@ -45,6 +47,20 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
     }
     body.append(node("h2", "Progress summary"), stats,
       node("p", "Practice marks reflect your answers on taught notes, which may contain mistakes. Reviews are self-rated. Bot knowledge-check marks measure the bot’s answers.", "small"));
+    if (data.outcome_checks?.length) {
+      const section = node("section", undefined, "revision-section");
+      section.append(node("h2", "Independent learning checks"));
+      const list = node("ul");
+      for (const check of data.outcome_checks) {
+        const row = node("li");
+        const marks = Object.entries(check.scores).map(([stage, value]) => `${stage} ${value.score}/${value.total}`).join(" · ");
+        row.append(node("strong", check.topic.topic), node("p", `${levelName(check.topic.level)} · ${marks || "No scores yet"}`, "small"));
+        if (check.phase === "waiting") row.append(node("p", `Follow-up opens ${formatOutcomeDate(check.due_at)}.`, "small"));
+        if (openTopic) row.append(button("Open learning check", () => openTopic(check.topic)));
+        list.append(row);
+      }
+      section.append(list); body.append(section);
+    }
     if (data.next_review) {
       const next = data.next_review;
       const section = node("section", undefined, "revision-section");

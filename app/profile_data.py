@@ -109,7 +109,9 @@ def export(profile_id: str) -> dict:
             memory_data["nodes"] = _records(db, "SELECT * FROM nodes WHERE bot_id=?", (bot_id,))
         for table, fields in (("note_annotations", ()), ("annotation_topics", ()), ("topic_links", ()),
                               ("topic_link_topics", ()), ("study_plan_settings", ()), ("study_plan_focus", ()),
-                               ("authored_practice_attempts", ("answers", "result")), ("pilot_checkout_offers", ())):
+                               ("authored_practice_attempts", ("answers", "result")), ("pilot_checkout_offers", ()),
+                               ("outcome_studies", ("form_order",)), ("outcome_submissions", ("answers",)),
+                               ("pilot_trial_sessions", ())):
             memory_data[table] = _records(db, f"SELECT * FROM {table} WHERE profile_id=?", (profile_id,), fields)
     with closing(brains.connect()) as db:
         db.execute("BEGIN")
@@ -140,7 +142,8 @@ def _delete_memory(profile_id: str) -> None:
                           "revision_drafts", "topic_terms", "terms", "edges", "nodes", "topics", "pilot_feedback"):
                 db.execute(f"DELETE FROM {table} WHERE bot_id=?", (bot,))
         for table in ("note_annotations", "annotation_topics", "topic_links", "topic_link_topics",
-                       "study_plan_settings", "study_plan_focus", "authored_practice_attempts", "pilot_checkout_offers"):
+                       "study_plan_settings", "study_plan_focus", "authored_practice_attempts", "pilot_checkout_offers",
+                       "outcome_studies", "outcome_submissions", "pilot_trial_sessions"):
             db.execute(f"DELETE FROM {table} WHERE profile_id=?", (profile_id,))
         db.execute("DELETE FROM bots WHERE profile_id=?", (profile_id,))
 
