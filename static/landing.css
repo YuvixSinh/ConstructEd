@@ -102,6 +102,8 @@
   font-size: .74rem;
 }
 .journey i { color: #7069a6; font-style: normal; }
+.hero-brain-disclosure { min-width: 0; }
+.hero-brain-disclosure > summary { display: none; }
 .hero-art {
   min-width: 0;
   margin: 0;
@@ -291,6 +293,17 @@
   .hero { grid-template-columns: minmax(0, 1fr) minmax(180px, .6fr); gap: 18px; }
 }
 @media (max-width: 600px) {
+  .hero-brain-disclosure > summary {
+    display: list-item;
+    padding: 10px 14px;
+    border: 1px solid #d9d5fa;
+    border-radius: 14px;
+    background: #ffffffb8;
+    color: var(--accent-dark);
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .hero-brain-disclosure[open] > summary { margin-bottom: 8px; }
   .study-shortcuts { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .study-shortcuts .plan-banner { gap: 10px 14px; }
   .study-shortcuts .plan-banner-copy { flex: 1 1 calc(100% - 60px); }

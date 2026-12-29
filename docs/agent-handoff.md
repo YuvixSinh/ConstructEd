@@ -1,6 +1,16 @@
 # Agent handoff
 
-Paused at the owner's request on 29 December 2026, around 18:52 UTC. Stop work until the owner asks to resume. No automatic restart is scheduled.
+The owner requested a pause on 29 December 2026 around 18:52 UTC and later asked to resume. The pause instructions below describe that earlier handoff.
+
+## Work after resuming
+
+- Added linked delayed idea follow-ups and surfaced due checks in progress and revision plans. The [GitHub Actions run for `171e36d`](https://github.com/YuvixSinh/ConstructEd/actions/runs/52603713045) succeeded.
+- Improved completed independent checks with a short list of missed questions, links to their original explanations and an expandable list of remaining responses.
+- Collapsed the optional brain visualisation on phones so lesson setup is easier to reach. Desktop keeps the visualisation open.
+- Local Python tests passed with 346 passed and 55 skipped. JavaScript tests passed with 92 passed. Desktop and mobile study smoke tests passed after the review-list refinement. The mobile fraction diagnostic smoke also passed.
+- Preserve the owner files listed under the original pause state. Stage only explicitly reviewed project files.
+
+## Original pause state
 
 ## Goal and branch
 
@@ -22,4 +32,4 @@ Get It? is a UK learning-by-teaching app for KS3, GCSE and A-level. The owner wa
 3. Review `docs/market-update-2026-12-29.md`, `docs/improvement-guide-decisions.md`, `docs/launch-readiness.md` and `docs/learning-checks.md` for decisions and limits. Prioritise real teacher review and a consented pilot over adding more features without evidence.
 4. Before a broad paid launch, establish actual willingness to pay, delayed learning outcomes, target-host capacity, provider costs, support and paid fulfilment. Existing studies and competitor offers do not establish product-market fit. Browser profiles are local and the optional hosted checkout does not grant automated entitlements.
 
-The user requested a pause. Resume only on their instruction.
+The original pause ended when the owner requested continuation.

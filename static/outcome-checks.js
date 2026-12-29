@@ -35,6 +35,15 @@ const button = (label, action) => {
 export const formatOutcomeDate = (stamp) => new Date(stamp * 1000).toLocaleString(undefined,
   { dateStyle: "medium", timeStyle: "short" });
 
+// Review the most recent evidence first, without inferring a lasting weakness.
+export function prioritizedOutcomeReview(review = {}) {
+  return ["delayed", "immediate", "baseline"].flatMap((stage) =>
+    (review[stage] || []).flatMap((question, index) =>
+      Number.isInteger(question.selected_index) && Number.isInteger(question.correct_index) &&
+      question.selected_index !== question.correct_index
+        ? [{ stage, index, question }] : []));
+}
+
 // The notes page resolves available checks asynchronously after navigation.
 export function focusOutcomeCheck(root = document) {
   const section = root.querySelector(".outcome-check");
@@ -169,11 +178,43 @@ export function createOutcomeCheck({ api, profileId, selection }) {
     }
     if (view.phase === "complete") {
       content.append(node("p", "These scores show performance on these questions. They do not establish which study method caused a change.", "small"));
+      const targets = new Map();
+      const missed = prioritizedOutcomeReview(view.review);
+      if (missed.length) {
+        const priority = node("section", undefined, "check-explanation");
+        priority.append(node("h4", "Questions to revisit"),
+          node("p", "Start with missed follow-up questions, then earlier answers. Each item refers to one response.", "small"));
+        const list = node("ul");
+        const moreList = node("ul");
+        for (const [position, item] of missed.entries()) {
+          const row = node("li");
+          const label = `${stages[item.stage]} · Question ${item.index + 1}`;
+          const reviewButton = button("Review answer", () => {
+            const target = targets.get(`${item.stage}:${item.index}`);
+            if (target) { target.details.open = true; target.item.focus(); }
+          });
+          reviewButton.setAttribute("aria-label", `Review answer · ${label}`);
+          row.append(node("span", label + (item.question.confidence === "high" ? " · High confidence recorded" : "")),
+            node("p", item.question.prompt, "small"), reviewButton);
+          (position < 3 ? list : moreList).append(row);
+        }
+        priority.append(list);
+        if (missed.length > 3) {
+          const more = node("details");
+          more.append(node("summary", `More questions to revisit (${missed.length - 3})`), moreList);
+          priority.append(more);
+        }
+        content.append(priority);
+      } else {
+        content.append(node("p", "All submitted answers matched the keys on these forms.", "small"));
+      }
       for (const [stage, label] of Object.entries(stages)) {
         const details = node("details");
         details.append(node("summary", `${label} · answer review`));
         for (const [index, q] of (view.review?.[stage] || []).entries()) {
           const item = node("article", undefined, "check-explanation");
+          item.tabIndex = -1;
+          targets.set(`${stage}:${index}`, { details, item });
           item.append(node("h3", `${index + 1}. ${q.prompt}`),
             node("p", `Your answer · ${q.options[q.selected_index]}`),
             node("p", `Correct answer · ${q.options[q.correct_index]}`), node("p", q.explanation));

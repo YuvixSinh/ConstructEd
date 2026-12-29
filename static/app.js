@@ -23,6 +23,9 @@ import { setupDrawingConfirmation } from "./drawing-confirmation.js";
 import { createLinearWorking } from "./linear-working.js";
 import { prepareGraph, graphSummary } from "./graph-data.js";
 import { renderTopicBests, renderLeaderboard, renderProgress, questionMark, renderRubric } from "./score-display.js";
+import { setupHeroDisclosure } from "./hero-disclosure.js";
+
+setupHeroDisclosure();
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => {

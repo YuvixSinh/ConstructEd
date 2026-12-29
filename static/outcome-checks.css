@@ -37,6 +37,10 @@
 .outcome-check > .small:empty { margin: 0; }
 .outcome-content [data-outcome-heading] { scroll-margin-top: 16px; }
 .outcome-content [aria-disabled="true"] { opacity: .65; cursor: wait; }
+.outcome-content .check-explanation ul { padding-left: 1.3rem; }
+.outcome-content .check-explanation li { margin: 6px 0; }
+.outcome-content .check-explanation li button { margin-left: 8px; }
+.outcome-content article:focus { outline: 2px solid var(--accent); outline-offset: 3px; }
 #pilot-trial-banner { margin-bottom: 18px; }
 @media (max-width: 560px) {
   .outcome-content > button { width: 100%; }

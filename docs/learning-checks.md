@@ -6,6 +6,11 @@ The notes page offers a baseline, an after-study check and a seven-day
 follow-up. Progress shows started checks and when a follow-up opens. The
 questions assess the learner directly and never use the bot's taught notebook.
 Answer explanations appear after the follow-up is submitted.
+The completed check lists missed responses for review, starting with the
+delayed form. A recorded confidence level is shown alongside the relevant
+response. The first three are shown directly and the remainder can be expanded.
+Each link opens the original question and explanation. These are review
+suggestions for the submitted questions and do not establish mastery.
 
 The ready-to-use catalogue contains 65 topic and level combinations. It
 includes maths, biology, chemistry, physics, computing, English, history,
