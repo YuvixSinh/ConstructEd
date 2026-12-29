@@ -23,7 +23,9 @@ Students learn by teaching their persistent bot with their own explanations and 
 - Each browser profile has one persistent bot. Its topic notebooks grow from the learner's input and are restored when that topic is revisited.
 - Store ideas with their source messages and revision history. Maintain weighted connections between related ideas across topics.
 - Show the full stored graph as an interactive 3D brain with a text alternative.
-- Offer a collapsible subject, level and topic browser with structured notes from the bot's actual taught ideas.
+- Offer a collapsible subject, level and topic browser. Selecting a topic with taught ideas opens a dedicated revision page. For topics without ideas, show “No teaching ideas yet.”
+- Generate compact revision notes from the bot's taught ideas using the configured Gemini API. Include clear text and simple diagrams where they help explain the material. Do not invent untaught facts.
+- Provide a back control on the revision page and make the top logo return to the home page. Preserve the existing colour palette, keyboard access and responsive layout.
 - Use the selected topic notebook in subsequent knowledge checks. Retrieve related graph context to inform teaching conversations.
 - Start the countdown when teaching begins. At zero, stop accepting teaching input and offer the knowledge check.
 - Enforce the deadline on the server, including after refreshes.

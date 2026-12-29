@@ -16,6 +16,7 @@
 - [x] Generate a fresh knowledge check per new lesson and retain it for that lesson's before and after results.
 - [x] Retry temporary Gemini service failures with bounded delays and verify recovery and exhaustion using mocked responses.
 - [x] Filter topic suggestions by subject and level. Keep the picker in the page layout and verify keyboard, pointer, dismissal and stale-response behavior.
+- [x] Add dedicated topic revision pages with back and home navigation, empty states, and cached Gemini summaries with optional diagrams. Verify with mocked provider tests and a live summary smoke.
 
 ## Follow-up
 

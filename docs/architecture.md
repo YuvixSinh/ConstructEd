@@ -15,6 +15,7 @@ FastAPI serves the static website and JSON API. The browser uses Three.js for th
 | `app/memory.py` | Maintain one bot per local profile, restore topic memory and import earlier lessons |
 | `app/memory_graph.py` | Build weighted links and retrieve related ideas |
 | `app/memory_api.py` | Expose bot identity, topic history and graph endpoints |
+| `app/revision.py` | Generate, validate and cache topic revision notes and diagrams |
 | `app/llm.py` | Gemini requests, structured responses and estimated spending |
 | `app/views.py` | Browser-facing session and result representations |
 | `static/` | Landing page, teaching interface, history and brain visualisation |
@@ -39,6 +40,10 @@ Memory keys combine the canonical topic, subject and level. Catalogue aliases re
 Indexed topic and term seeds and indexed graph edges limit recall to relevant candidates. The catalogue's token index also serves typed topic search without loading every topic. Original explanations and evidence remain available for attribution.
 
 The animated brain visualises this associative graph. Its connections and activation values are application data. Gemini model weights are not trained or changed by teaching. Earlier lesson snapshots are imported on first bot access, with evidence references remapped when identifiers overlap.
+
+## Revision notes
+
+The topic browser opens a dedicated, addressable revision view. A profile-scoped endpoint reads the topic's taught ideas and drawing descriptions, then asks Gemini for compact sections and optional labelled connections. Empty topics do not call Gemini. The server validates source references and marks uncertain ideas for review. It caches successful summaries by a fingerprint of the current ideas and drawing context, so changed teaching produces a new summary. Provider errors are not cached.
 
 ## Identity and history
 
