@@ -14,7 +14,7 @@ class Element extends EventTarget {
 }
 
 test("an untaught catalogue topic opens for personal annotations", async (t) => {
-  const elements = Object.fromEntries(["notes-sidebar", "notes-toggle", "notes-close", "notes-backdrop", "notes-tree"]
+  const elements = Object.fromEntries(["notes-sidebar", "notes-toggle", "notes-close", "notes-backdrop", "notes-tree", "notes-search", "notes-search-results", "notes-search-status"]
     .map((id) => [id, new Element()]));
   globalThis.document = Object.assign(new EventTarget(), {
     getElementById: (id) => elements[id], createElement: () => new Element(),
