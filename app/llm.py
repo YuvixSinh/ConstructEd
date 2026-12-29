@@ -7,6 +7,7 @@ import os
 import threading
 import time
 from collections import deque
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
@@ -31,6 +32,8 @@ ROLES = {
     "learner_check": (5000, 90),
 }
 TRANSIENT_HTTP = {500, 502, 503, 504}
+USAGE_KEY = "_usage_v1"
+USAGE_DAYS = 90
 
 
 class LLMError(Exception):
@@ -79,6 +82,24 @@ class Spend:
         with self.lock:
             data = self._load()
             data[self.purpose] = data.get(self.purpose, 0.0) + cost
+            # Keep only aggregate usage. Prompts, drawings and profile IDs never
+            # enter this ledger. Older ledgers retain their cumulative spend.
+            today = datetime.now(timezone.utc).date()
+            cutoff = (today - timedelta(days=USAGE_DAYS - 1)).isoformat()
+            history = data.setdefault(USAGE_KEY, {})
+            for day in list(history):
+                if day < cutoff:
+                    del history[day]
+            day = history.setdefault(today.isoformat(), {})
+            purpose = day.setdefault(self.purpose, {})
+            roles = purpose.setdefault(role, {})
+            totals = roles.setdefault(model, {"responses": 0, "input_tokens": 0, "cached_tokens": 0,
+                                               "output_tokens": 0, "estimated_usd": 0.0})
+            totals["responses"] += 1
+            totals["input_tokens"] += incoming
+            totals["cached_tokens"] += cached
+            totals["output_tokens"] += outgoing
+            totals["estimated_usd"] += cost
             fresh = self.path.with_suffix(".tmp")
             fresh.write_text(json.dumps(data))
             os.replace(fresh, self.path)
