@@ -9,7 +9,7 @@ import time
 import traceback
 from datetime import date, timedelta
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 from uuid import UUID
 
 import uvicorn
@@ -241,6 +241,17 @@ def main():
             curated.locator(".reference-notes").get_by_text("Transport and specialisation").wait_for()
             assert curated.get_by_role("button", name="Generate study guide").count() == 0
             curated.close()
+            from app import outcome_bank
+            social = context.new_page()
+            for scope in outcome_bank.curriculum_bank().values():
+                if scope["subject"] not in {"business", "economics", "psychology", "sociology", "religious_studies"}:
+                    continue
+                social.goto(f"http://127.0.0.1:{port}/#notes/{scope['subject']}/{scope['level']}/{quote(scope['topic'])}",
+                            wait_until="domcontentloaded")
+                social.locator(".reference-notes").get_by_role("heading", name="Get It? reference notes").wait_for()
+                social.locator(".outcome-check").get_by_role("button", name="Start baseline check").wait_for()
+                assert social.get_by_role("button", name="Generate study guide").count() == 0
+            social.close()
             resources = page.locator(".topic-resources")
             resources.get_by_role("heading", name="External revision resources").wait_for()
             fractions_notes = resources.get_by_role("link", name="Basic Fractions", exact=True)

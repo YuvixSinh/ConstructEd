@@ -1,4 +1,5 @@
 import { extraReferenceNotes } from "./reference-notes-extra.js";
+import { socialReferenceNotes } from "./reference-notes-social.js";
 
 // Original reference notes. These are separate from a learner's taught ideas.
 const notes = [
@@ -62,6 +63,7 @@ const notes = [
     mistake: "The derivative gives a gradient. Use the original function to find the y-coordinate."
   },
   ...extraReferenceNotes,
+  ...socialReferenceNotes,
 ];
 
 export function referenceNotes(selection = {}) {

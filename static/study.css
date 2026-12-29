@@ -136,7 +136,7 @@
 @media (max-width: 600px) {
   .top { padding: 10px 12px; gap: 8px; }
   .top-note, .bot-label { display: none; }
-  .global-bot { max-width: 42%; }
+  .top .global-bot { flex: 0 1 auto; margin-left: auto; max-width: 32%; }
   .bot-menu summary { max-width: 100%; padding: 8px 10px; }
   #notes-toggle { min-height: 38px; padding: .45em .9em; }
   .journey { gap: 4px; font-size: .78rem; }

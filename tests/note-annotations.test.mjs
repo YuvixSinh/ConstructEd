@@ -52,6 +52,11 @@ test("personal annotations can be added, edited and deleted locally", async () =
 
 test("topics without taught notes still show the annotation form", async () => {
   const previous = globalThis.document;
+  const previousObserver = globalThis.MutationObserver;
+  globalThis.MutationObserver = class {
+    observe() {}
+    disconnect() {}
+  };
   const elements = new Map(["notes-view-title", "notes-view-context", "notes-view-body"].map((id) => [id, new Element("div")]));
   globalThis.document = { createElement: (tag) => new Element(tag), getElementById: (id) => elements.get(id) };
   try {
@@ -59,5 +64,8 @@ test("topics without taught notes still show the annotation form", async () => {
     renderNotesView({ selection, api, profileId: "profile", subjectName: String, levelName: String });
     await tick();
     assert.ok(elements.get("notes-view-body").find((el) => el.tag === "textarea"));
-  } finally { globalThis.document = previous; }
+  } finally {
+    globalThis.document = previous;
+    globalThis.MutationObserver = previousObserver;
+  }
 });

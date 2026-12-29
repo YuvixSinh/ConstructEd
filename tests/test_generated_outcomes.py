@@ -60,21 +60,43 @@ def test_generated_sqlite(monkeypatch):
 
 @pytest.mark.parametrize("subject", ["business", "economics", "psychology", "sociology", "religious_studies"])
 @pytest.mark.parametrize("level", ["foundation", "standard", "challenge"])
-def test_new_subject_checks_can_be_prepared_and_started(monkeypatch, subject, level):
-    from app import curriculum
+def test_new_subject_checks_can_start_without_model_calls(monkeypatch, subject, level):
+    from app import curriculum, outcome_bank
 
     model = Model()
     monkeypatch.setattr(main, "llm", model)
-    topic = curriculum.topics(subject, level)[0]["topic"]
+    topic, = [entry["topic"] for entry in outcome_bank.TOPICS.values()
+              if entry["subject"] == subject and entry["level"] == level]
+    assert curriculum.lookup(topic, subject, level)
     params = {"topic": topic, "subject": subject, "level": level}
     with TestClient(main.app) as client:
-        prepared = client.post("/api/outcome-checks/prepare", params=params)
-        assert prepared.status_code == 200, prepared.text
-        ident = prepared.json()["id"]
+        catalogue = client.get("/api/outcome-checks/catalogue").json()["topics"]
+        matches = [entry for entry in catalogue if all(entry[k] == v for k, v in params.items())]
+        assert len(matches) == 1 and matches[0]["basis"] == "authored"
+        ident = matches[0]["id"]
         start = client.post(f"/api/profiles/{uuid4()}/outcome-checks/{ident}/start", json={"method": "get_it"})
         assert start.status_code == 200, start.text
         assert start.json()["topic"]["subject"] == subject
         assert start.json()["topic"]["level"] == level and len(start.json()["questions"]) == 3
+        assert model.calls == []
+
+
+@pytest.mark.parametrize("subject", ["business", "economics", "psychology", "sociology", "religious_studies"])
+@pytest.mark.parametrize("level", ["foundation", "standard", "challenge"])
+def test_other_new_subject_topics_can_still_be_prepared(monkeypatch, subject, level):
+    from app import curriculum, outcome_bank
+
+    model = Model()
+    monkeypatch.setattr(main, "llm", model)
+    authored = {entry["topic"] for entry in outcome_bank.TOPICS.values()
+                if entry["subject"] == subject and entry["level"] == level}
+    topic = next(entry["topic"] for entry in curriculum.topics(subject, level)
+                 if entry["topic"] not in authored)
+    with TestClient(main.app) as client:
+        prepared = client.post("/api/outcome-checks/prepare",
+                               params={"topic": topic, "subject": subject, "level": level})
+        assert prepared.status_code == 200, prepared.text
+        assert prepared.json()["status"] == "ready"
         assert len(model.calls) == 2
 
 

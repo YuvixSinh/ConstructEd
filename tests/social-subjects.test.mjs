@@ -5,6 +5,21 @@ import { SUBJECTS } from "../static/subjects.js";
 import { buildNotesHash, parseNotesHash } from "../static/notes-route.js";
 import { SOCIAL_SUBJECT_RESOURCES } from "../static/topic-resources-social.js";
 import { topicResources } from "../static/topic-resources.js";
+import { referenceNotes } from "../static/reference-notes.js";
+import { socialReferenceNotes } from "../static/reference-notes-social.js";
+
+test("each local social-subject check has matching original reference notes", () => {
+  const bank = readFileSync(new URL("../app/data/outcome_curriculum_v1_social.psv", import.meta.url), "utf8");
+  const scopes = [...bank.matchAll(/^@([^|]+)\|([^|]+)\|(.+)$/gm)];
+  assert.equal(scopes.length, 15);
+  assert.equal(socialReferenceNotes.length, scopes.length);
+  for (const [, subject, level, topic] of scopes) {
+    const entry = referenceNotes({ subject, level, topic: topic.trim() });
+    assert.ok(entry, `${subject} ${level} ${topic}`);
+    assert.ok(entry.sections.length >= 2 && entry.example.steps.length >= 2 && entry.mistake);
+    assert.equal(new URL(entry.source).hostname, "www.gov.uk");
+  }
+});
 
 test("subject selectors and notes routes use the same catalogue subjects", () => {
   const html = readFileSync(new URL("../static/index.html", import.meta.url), "utf8");
