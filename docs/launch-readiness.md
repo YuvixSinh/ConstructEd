@@ -16,6 +16,8 @@ Use the persistent blueprint as the Render blueprint file, or configure the equi
 
 `/api/ready` checks the data stores and initializes the catalogue. `/api/health` reports whether live teaching is available. Availability also depends on the configured spending limit. The default $2.50 limit is cumulative and stops new model calls when exhausted. An operator must choose an appropriate budget and reconcile the ledger with provider billing. This estimate is not a provider-enforced spending cap.
 
+Run `python -m tools.usage_report` to inspect the last 30 days of locally recorded token and cost estimates by role and model. Use `--from-date` and `--through-date` for another UTC date range. The ledger retains 90 days of aggregate usage and a lifetime spending total. Period totals cover responses with provider usage metadata only. Failed requests, missing metadata and usage before this feature are excluded. Reconcile with provider billing before making cost decisions.
+
 SQLite uses WAL for the learner stores and serializes writes. The persistent disk is attached to one instance. An optional [PostgreSQL backend](postgres.md) provides managed learner storage and bounded connection pools. Teaching-memory writes can overlap across bots. Other writes remain serialized per store. Horizontal scaling and shared session coordination remain future work. The current architecture should be load tested with the intended traffic before admitting a large cohort.
 
 ## Data operations

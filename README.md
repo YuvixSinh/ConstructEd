@@ -81,6 +81,8 @@ The optional browser smoke test uses an isolated fake model. Install `requiremen
 
 For aggregate voluntary survey results, run `python -m tools.feedback_report` in the application environment. Responses are linked to browser profiles and do not establish actual purchases.
 
+Run `python -m tools.usage_report` for locally recorded token and cost estimates by model and role. It covers reported usage metadata and does not replace provider billing.
+
 ## Project map
 
 - [Original TeachBack plan](Project_Plan_v1.md)
