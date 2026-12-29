@@ -344,12 +344,15 @@ def connect_postgres(dsn: str, namespace: str, initialize: Callable, *, pooled: 
         with _lock:
             schema = _SCHEMAS[namespace]
             if key not in _ready:
-                raw.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
-            raw.execute(f"SET search_path TO {schema}")
-            if key not in _ready:
+                # Take the store's transaction lock before creating the schema.
+                # Separate workers can otherwise race on the first CREATE.
                 with db:
+                    raw.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
+                    raw.execute(f"SET search_path TO {schema}")
                     initialize(db)
                 _ready.add(key)
+            else:
+                raw.execute(f"SET search_path TO {schema}")
         return db
     except Exception:
         db.close()

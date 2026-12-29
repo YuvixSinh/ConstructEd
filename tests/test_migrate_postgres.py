@@ -5,9 +5,11 @@ from contextlib import closing
 from uuid import uuid4
 
 import pytest
+from fastapi.testclient import TestClient
 
-from app import brains, memory, storage
+from app import brains, main, memory, storage, turn_persistence
 from tests.test_memory_graph import lesson
+from tests.test_quick_practice import QuickModel
 from tools.migrate_postgres import migrate, plan
 
 
@@ -58,3 +60,39 @@ def test_migration_preserves_lessons_notes_and_rejects_nonempty_target(temporary
     assert brains.load(session.brain_id, session.profile_id).notebook == session.notebook
     with pytest.raises(ValueError, match="Target must be empty"):
         migrate(paths, temporary_postgres)
+
+
+def test_migration_preserves_pending_turn_and_retry_receipt(temporary_postgres, monkeypatch):
+    monkeypatch.delenv("LEARNER_DATABASE_URL", raising=False)
+    model = QuickModel()
+    model.available = True
+    monkeypatch.setattr(main, "llm", model)
+    main.sessions.clear()
+    main.hits.clear()
+    client = TestClient(main.app)
+    profile, turn = str(uuid4()), str(uuid4())
+    created = client.post("/api/sessions", json={"profile_id": profile, "topic": "Fractions",
+                                                 "subject": "maths", "practice_mode": "quick"})
+    assert created.status_code == 202
+    data = created.json()
+    sid = data["id"]
+    assert client.post(f"/api/sessions/{sid}/begin", json={}).status_code == 200
+    payload = {"turn_id": turn, "text": "A fraction describes equal parts"}
+    response = client.post(f"/api/sessions/{sid}/messages", json=payload)
+    assert response.status_code == 200
+    assert turn_persistence.has_pending(profile)
+    assert memory.restore(data["bot_id"], "Fractions", "maths", "standard") is None
+
+    result = migrate({"memory": memory.DB_PATH, "brains": brains.DB_PATH}, temporary_postgres)
+    assert result["brains"]["teaching_outbox"] == result["brains"]["teaching_receipts"] == 1
+    monkeypatch.setenv("LEARNER_DATABASE_URL", temporary_postgres)
+    main.sessions.clear()
+    assert turn_persistence.has_pending(profile)
+    retry = client.post(f"/api/sessions/{sid}/messages", json=payload)
+    assert retry.status_code == 200
+    assert retry.json()["messages"] == response.json()["messages"]
+    assert len(model.seen) == 1
+    main.recover_turn(profile)
+    assert not turn_persistence.has_pending(profile)
+    assert memory.restore(data["bot_id"], "Fractions", "maths", "standard")["messages"]
+    assert len(model.seen) == 1

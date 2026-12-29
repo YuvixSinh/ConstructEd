@@ -15,6 +15,8 @@ from urllib.request import Request, urlopen
 
 from pydantic import BaseModel, ValidationError
 
+from .spend_storage import LedgerError, PostgresLedger, USAGE_DAYS, USAGE_KEY
+
 log = logging.getLogger("gotit")
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
@@ -32,8 +34,6 @@ ROLES = {
     "learner_check": (5000, 90),
 }
 TRANSIENT_HTTP = {500, 502, 503, 504}
-USAGE_KEY = "_usage_v1"
-USAGE_DAYS = 90
 
 
 class LLMError(Exception):
@@ -45,13 +45,22 @@ class BudgetExceeded(LLMError):
 
 
 class Spend:
-    """Estimated paid-tier cost per purpose, saved locally."""
+    """Estimated paid-tier cost per purpose, saved locally or in PostgreSQL."""
 
     lock = threading.RLock()
 
     def __init__(self, purpose: str, limit: float, path: str = ".spend.json"):
         self.purpose, self.limit, self.path = purpose, limit, Path(path)
+        dsn = os.getenv("LEARNER_DATABASE_URL", "")
+        self.ledger = PostgresLedger(dsn, self.path) if dsn else None
         self.calls: deque[dict] = deque(maxlen=1000)
+
+    @staticmethod
+    def _shared(operation, *args):
+        try:
+            return operation(*args)
+        except LedgerError as exc:
+            raise LLMError("Model usage accounting is temporarily unavailable. Please try again later.") from exc
 
     def _load(self) -> dict:
         try:
@@ -61,6 +70,8 @@ class Spend:
 
     @property
     def total(self) -> float:
+        if self.ledger:
+            return self._shared(self.ledger.total, self.purpose)
         with self.lock:
             return self._load().get(self.purpose, 0.0)
 
@@ -79,12 +90,22 @@ class Spend:
         cached = min(incoming, usage.get("cachedContentTokenCount", 0))
         outgoing = usage.get("candidatesTokenCount", 0) + usage.get("thoughtsTokenCount", 0)
         cost = ((incoming - cached) * p_in + cached * p_cached + outgoing * p_out) / 1e6
+        today = datetime.now(timezone.utc).date()
+        if self.ledger:
+            self._shared(self.ledger.add, today, self.purpose, role, model,
+                         (1, incoming, cached, outgoing, cost))
+        else:
+            self._add_file(today, role, model, incoming, cached, outgoing, cost)
+        with self.lock:
+            self.calls.append({"role": role, "model": model, "in": incoming, "cached": cached,
+                               "out": outgoing, "usd": round(cost, 6)})
+
+    def _add_file(self, today, role, model, incoming, cached, outgoing, cost):
         with self.lock:
             data = self._load()
             data[self.purpose] = data.get(self.purpose, 0.0) + cost
             # Keep only aggregate usage. Prompts, drawings and profile IDs never
             # enter this ledger. Older ledgers retain their cumulative spend.
-            today = datetime.now(timezone.utc).date()
             cutoff = (today - timedelta(days=USAGE_DAYS - 1)).isoformat()
             history = data.setdefault(USAGE_KEY, {})
             for day in list(history):
@@ -103,8 +124,6 @@ class Spend:
             fresh = self.path.with_suffix(".tmp")
             fresh.write_text(json.dumps(data))
             os.replace(fresh, self.path)
-            self.calls.append({"role": role, "model": model, "in": incoming, "cached": cached,
-                               "out": outgoing, "usd": round(cost, 6)})
 
 
 class LLM:
@@ -114,7 +133,10 @@ class LLM:
 
     @property
     def available(self) -> bool:
-        return bool(self.api_key) and not self.spend.exhausted()
+        try:
+            return bool(self.api_key) and not self.spend.exhausted()
+        except LLMError:
+            return False
 
     def _open(self, request: Request, timeout: int, role: str):
         """Retry temporary provider failures with a short, bounded backoff."""

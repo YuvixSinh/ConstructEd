@@ -131,7 +131,7 @@ def reset_bot(profile_id: str):
     from . import brains, main, memory
 
     # Finish retiring in-flight lessons before clearing the stored notebook.
-    with main.profile_lock:
+    with main.profile_guard(profile_id):
         bot = profile_bot(profile_id)
         main.retire_profile(profile_id)
         bot_id = bot["bot_id"]

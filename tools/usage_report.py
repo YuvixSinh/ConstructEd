@@ -1,4 +1,4 @@
-"""Summarize locally recorded Gemini usage estimates without prompt contents."""
+"""Summarize recorded Gemini usage estimates without prompt contents."""
 from __future__ import annotations
 
 import argparse
@@ -41,14 +41,23 @@ def main() -> None:
     load_dotenv(ROOT / ".env")
     today = datetime.now(timezone.utc).date()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ledger", type=Path, default=Path(os.getenv("SPEND_PATH", ROOT / ".spend.json")))
+    parser.add_argument("--ledger", type=Path, help="Read this JSON file instead of the configured database or default file")
     parser.add_argument("--from-date", type=date.fromisoformat, default=today - timedelta(days=29))
     parser.add_argument("--through-date", type=date.fromisoformat, default=today)
     parser.add_argument("--purpose", default="live")
     args = parser.parse_args()
     if args.from_date > args.through_date:
         parser.error("The start date must be on or before the end date.")
-    ledger = json.loads(args.ledger.read_text(encoding="utf-8")) if args.ledger.is_file() else {}
+    path = args.ledger or Path(os.getenv("SPEND_PATH", ROOT / ".spend.json"))
+    dsn = os.getenv("LEARNER_DATABASE_URL", "")
+    if dsn and args.ledger is None:
+        from app.spend_storage import LedgerError, PostgresLedger
+        try:
+            ledger = PostgresLedger(dsn, path).snapshot()
+        except LedgerError:
+            parser.exit(1, "The shared usage ledger is unavailable.\n")
+    else:
+        ledger = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     print(json.dumps(summarize(ledger, args.from_date, args.through_date, args.purpose), indent=2))
 
 

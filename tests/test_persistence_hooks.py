@@ -7,7 +7,7 @@ from tests.test_engine import FakeLLM
 
 def test_live_lifecycle_saves_each_change(monkeypatch):
     saved = []
-    monkeypatch.setattr(main.brains, "save", lambda session: saved.append(session.model_copy(deep=True)))
+    monkeypatch.setattr(main.brains, "save", lambda session, **_: saved.append(session.model_copy(deep=True)))
     fake = FakeLLM()
     fake.available = True
     monkeypatch.setattr(main, "llm", fake)

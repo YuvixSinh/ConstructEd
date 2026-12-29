@@ -9,7 +9,7 @@ import struct
 import threading
 import time
 from collections import defaultdict, deque
-from contextlib import closing
+from contextlib import closing, contextmanager
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -21,15 +21,17 @@ ROOT = Path(__file__).parents[1]
 load_dotenv(ROOT / ".env")
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import brains, curriculum, engine, learner_checks, materials, memory, pilot_feedback, review, revision, study_plan, views
+from . import brains, curriculum, engine, learner_checks, materials, memory, note_annotations, pilot_feedback, review, revision, session_runtime, study_plan, turn_persistence, views
 from .llm import LLM, LLMError, Spend
 from .models import CurriculumMatch, Level, Session, Subject, TeachingMinutes
+from .spend_storage import PostgresLedger
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("gotit")
@@ -44,9 +46,13 @@ MAX_SESSIONS = 300
 @asynccontextmanager
 async def lifespan(_app):
     worker = revision.start_worker()
+    lessons = session_runtime.start_worker(recover_step, cleanup_shared)
+    turns = turn_persistence.start_worker(recover_turn)
     try:
         yield
     finally:
+        turn_persistence.stop_worker(turns)
+        session_runtime.stop_worker(lessons)
         revision.stop_worker(worker)
 
 
@@ -60,6 +66,7 @@ app.include_router(materials.router)
 app.include_router(study_plan.router)
 app.include_router(learner_checks.router)
 app.include_router(pilot_feedback.router)
+app.include_router(note_annotations.router)
 llm = LLM(Spend("live", float(os.getenv("LIVE_BUDGET_USD", "2.50")),
                 os.getenv("SPEND_PATH", str(ROOT / ".spend.json"))))
 sessions: dict[str, tuple[Session, threading.Lock]] = {}
@@ -82,6 +89,7 @@ class NewSession(BaseModel):
 class NewMessage(BaseModel):
     text: str = Field("", max_length=600)
     drawing_png: str | None = Field(None, max_length=600_000)
+    turn_id: UUID | None = None
 
 
 class Reflection(BaseModel):
@@ -101,7 +109,81 @@ def limit(request: Request, kind: str, most: int, seconds: int, message: str) ->
         q.append(now)
 
 
-def find(sid: str) -> tuple[Session, threading.Lock]:
+@contextmanager
+def profile_guard(profile_id: str):
+    if session_runtime.enabled():
+        with session_runtime.profile_guard(profile_id):
+            yield
+    else:
+        with profile_lock:
+            yield
+
+
+def flush_required(profile_id: str) -> None:
+    try:
+        turn_persistence.flush(profile_id)
+    except Exception as exc:
+        log.exception("Could not finish a saved teaching turn")
+        raise HTTPException(503, "A saved teaching turn is still being updated. Please try again shortly.") from exc
+
+
+def recover_turn(profile_id: str) -> None:
+    """Replay only while no lesson transition or reset can modify this profile."""
+    if session_runtime.enabled():
+        try:
+            with session_runtime.profile_guard(profile_id, wait=False):
+                turn_persistence.flush(profile_id)
+        except HTTPException as exc:
+            if exc.status_code not in (409, 503):
+                raise
+        return
+    with profile_lock:
+        acquired = []
+        try:
+            for session, lock in sessions.values():
+                if session.profile_id == profile_id:
+                    if not lock.acquire(blocking=False):
+                        return
+                    acquired.append(lock)
+            turn_persistence.flush(profile_id)
+        finally:
+            for lock in reversed(acquired):
+                lock.release()
+
+
+def sync_profile(profile_id: str) -> None:
+    """Make pending topic memory visible before a profile API reads it."""
+    if not turn_persistence.has_pending(profile_id):
+        return
+    if session_runtime.enabled():
+        with session_runtime.profile_guard(profile_id):
+            flush_required(profile_id)
+        return
+    with profile_lock:
+        acquired = []
+        try:
+            for session, lock in sessions.values():
+                if session.profile_id == profile_id:
+                    lock.acquire()
+                    acquired.append(lock)
+            flush_required(profile_id)
+        finally:
+            for lock in reversed(acquired):
+                lock.release()
+
+
+def load_shared(sid: str) -> Session:
+    s = brains.resume(sid, time.time() - SESSION_LIFE)
+    if not s:
+        raise HTTPException(404, "This session has expired. Please start again.")
+    s.bot_name = memory.ensure_bot(s.profile_id, s.bot_name)["bot_name"]
+    return s
+
+
+def find(sid: str):
+    if session_runtime.enabled():
+        s = load_shared(sid)
+        return s, session_runtime.SessionLock(s, load_shared)
     with profile_lock:
         if sid not in sessions:
             s = brains.resume(sid, time.time() - SESSION_LIFE)
@@ -120,21 +202,39 @@ def find(sid: str) -> tuple[Session, threading.Lock]:
 
 def retire_brain(brain_id: str) -> None:
     """Remove a closed brain's active session after any in-flight turn finishes."""
-    for sid, (session, lock) in list(sessions.items()):
-        if session.brain_id == brain_id:
-            with lock:
-                sessions.pop(sid, None)
+    s = brains.load(brain_id)
+    if not s:
+        return
+    if session_runtime.enabled():
+        with session_runtime.profile_guard(s.profile_id):
+            flush_required(s.profile_id)
+            brains.mark_closed(brain_id)
+        return
+    with profile_lock:
+        for sid, (session, lock) in list(sessions.items()):
+            if session.brain_id == brain_id:
+                with lock:
+                    flush_required(s.profile_id)
+                    sessions.pop(sid, None)
+                return
+        flush_required(s.profile_id)
 
 
 def retire_profile(profile_id: str) -> None:
     for brain_id in brains.open_ids(profile_id):
         retire_brain(brain_id)
         brains.mark_closed(brain_id)
+    flush_required(profile_id)
 
 
 def ensure_active(s: Session) -> None:
+    if session_runtime.enabled():
+        # The shared SessionLock already reloaded the open session under its guard.
+        flush_required(s.profile_id)
+        return
     if s.id not in sessions:
         raise HTTPException(404, "This lesson has been closed.")
+    flush_required(s.profile_id)
 
 
 def tidy() -> None:
@@ -165,21 +265,74 @@ def read_png(data_url: str) -> str:
 
 def run_step(s: Session, step: str, work) -> None:
     """Run a slow step in the background and record any failure on the session."""
+    if session_runtime.enabled():
+        lock = session_runtime.SessionLock(s, load_shared)
+        try:
+            lock.acquire(blocking=False)
+        except HTTPException as exc:
+            if exc.status_code in (404, 409, 503):
+                return
+            raise
+        try:
+            if s.state != step:
+                return
+            finish_step(s, step, work)
+        finally:
+            lock.release()
+        return
     entry = sessions.get(s.id)
     if not entry:
         return
     with entry[1]:
         if s.id not in sessions:
             return
+        finish_step(s, step, work)
+
+
+def finish_step(s: Session, step: str, work) -> None:
+    try:
+        work(llm, s)
+        s.error = s.failed_step = None
+    except LLMError as e:
+        s.state, s.error, s.failed_step = "error", str(e), step
+    except Exception:
+        log.exception("step %s failed", step)
+        s.state, s.error, s.failed_step = "error", "Something went wrong. Please try again.", step
+    brains.save(s)
+
+
+def recover_step(sid: str, step: str) -> None:
+    """Resume a persisted background step after a worker interruption."""
+    try:
+        s = load_shared(sid)
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            return
+        raise
+
+    def work(model, session):
+        if step == "preparing":
+            previous = brains.previous_exams(session.profile_id, session.topic, session.subject, session.level)
+            engine.prepare(model, session, previous)
+        else:
+            engine.finish(model, session)
+
+    run_step(s, step, work)
+
+
+def cleanup_shared() -> None:
+    """Retire old persisted sessions once any in-flight work has finished."""
+    cutoff = time.time() - SESSION_LIFE
+    for brain_id, profile_id in session_runtime.expired_candidates(cutoff):
         try:
-            work(llm, s)
-            s.error = s.failed_step = None
-        except LLMError as e:
-            s.state, s.error, s.failed_step = "error", str(e), step
-        except Exception:
-            log.exception("step %s failed", step)
-            s.state, s.error, s.failed_step = "error", "Something went wrong. Please try again.", step
-        brains.save(s)
+            with session_runtime.profile_guard(profile_id, wait=False):
+                s = brains.load(brain_id, profile_id)
+                if s and s.created < cutoff:
+                    flush_required(profile_id)
+                    brains.mark_closed(brain_id)
+        except HTTPException as exc:
+            if exc.status_code not in (409, 503):
+                raise
 
 
 # ---------- routes ----------
@@ -195,6 +348,8 @@ def ready():
         for connect in (memory.connect, brains.connect, curriculum._connect):
             with closing(connect()) as db:
                 db.execute("SELECT 1").fetchone()
+        if dsn := os.getenv("LEARNER_DATABASE_URL"):
+            PostgresLedger(dsn, os.getenv("SPEND_PATH", str(ROOT / ".spend.json"))).total("live")
     except Exception:
         log.exception("Data stores are not ready")
         raise HTTPException(503, "Data stores are temporarily unavailable.") from None
@@ -211,8 +366,9 @@ def create(body: NewSession, request: Request, tasks: BackgroundTasks):
         raise HTTPException(503, "Live teaching is unavailable. Configure Gemini or try again later.")
     limit(request, "session", SESSIONS_PER_HOUR, 3600, "You've started several sessions this hour. Please come back later.")
     profile_id = str(body.profile_id)
-    with profile_lock:
-        if len(sessions) >= MAX_SESSIONS:
+    with profile_guard(profile_id):
+        count = session_runtime.active_count(time.time() - SESSION_LIFE, MAX_SESSIONS) if session_runtime.enabled() else len(sessions)
+        if count >= MAX_SESSIONS:
             raise HTTPException(503, "Pip has too many teachers right now. Please try again soon.")
         subject = body.subject or "other"
         match = curriculum.lookup(topic, subject, body.level)
@@ -229,7 +385,8 @@ def create(body: NewSession, request: Request, tasks: BackgroundTasks):
         if body.practice_mode == "quick":
             s.quick_scope = CurriculumMatch.model_validate(match) if match else None
             s.state = "teaching"
-        sessions[s.id] = (s, threading.Lock())
+        if not session_runtime.enabled():
+            sessions[s.id] = (s, threading.Lock())
         brains.save(s)
         if body.practice_mode == "quick":
             return views.public(s)
@@ -261,9 +418,20 @@ def begin(sid: str):
 def message(sid: str, body: NewMessage, request: Request):
     s, lock = find(sid)
     limit(request, "message", MESSAGES_PER_10_MIN, 600, "That's a lot of messages. Please wait a few minutes.")
+    turn_id = str(body.turn_id) if body.turn_id else None
+    payload_hash = turn_persistence.fingerprint(body.text, body.drawing_png) if turn_id else None
+    if turn_id:
+        saved = turn_persistence.receipt(sid, turn_id, payload_hash)
+        if saved:
+            return saved
+    sync_profile(s.profile_id)
     if not lock.acquire(blocking=False):
         raise HTTPException(409, "Pip is still thinking about your last message.")
     try:
+        if turn_id:
+            saved = turn_persistence.receipt(sid, turn_id, payload_hash)
+            if saved:
+                return saved
         ensure_active(s)
         if s.state != "teaching":
             raise HTTPException(409, "Pip isn't in a lesson right now.")
@@ -279,9 +447,25 @@ def message(sid: str, body: NewMessage, request: Request):
             raise HTTPException(400, "Type something or draw a picture first.")
         topic = s.exam.curriculum.topic if s.exam and s.exam.curriculum else s.topic
         recalled = memory.recall(s.bot_id, topic, s.subject, s.level)
-        engine.teach(llm, s, text, image, recalled=recalled)
-        memory.remember(s)
-        brains.save(s)
+        draft = s.model_copy(deep=True)
+        engine.teach(llm, draft, text, image, recalled=recalled)
+        try:
+            brains.save(draft, queue_memory=True,
+                        receipt=(turn_id, payload_hash, s.created + SESSION_LIFE) if turn_id else None)
+        except Exception:
+            # A connection can fail after COMMIT reached the database. Check the
+            # durable snapshot before reporting a failure and inviting a retry.
+            try:
+                committed = brains.load(draft.brain_id, draft.profile_id)
+            except Exception:
+                committed = None
+            if not committed or committed.model_dump() != draft.model_dump():
+                raise
+            log.warning("Teaching commit succeeded despite a save error")
+        # Publish to the in-process SQLite session only after the durable commit.
+        for name in type(draft).model_fields:
+            setattr(s, name, getattr(draft, name))
+        turn_persistence.wake_worker()
         return views.public(s)
     except LLMError as e:
         raise HTTPException(503, str(e)) from e
@@ -292,6 +476,7 @@ def message(sid: str, body: NewMessage, request: Request):
 @app.post("/api/sessions/{sid}/exam", status_code=202)
 def exam(sid: str, tasks: BackgroundTasks):
     s, lock = find(sid)
+    sync_profile(s.profile_id)
     if not lock.acquire(blocking=False):
         raise HTTPException(409, "Pip is still thinking about your last message.")
     try:
@@ -314,6 +499,7 @@ def exam(sid: str, tasks: BackgroundTasks):
 @app.post("/api/sessions/{sid}/quick-check")
 def quick_check(sid: str):
     s, lock = find(sid)
+    sync_profile(s.profile_id)
     if not lock.acquire(blocking=False):
         raise HTTPException(409, "Pip is still thinking about your last message.")
     try:
@@ -357,6 +543,13 @@ async def guard(request: Request, call_next):
         size = request.headers.get("content-length", "")
         if not size.isdigit() or int(size) > MAX_BODY:
             return JSONResponse({"detail": "That's too large to send."}, 413)
+    path = request.url.path
+    if path.startswith("/api/profiles/"):
+        profile_id = path.split("/", 4)[3]
+        try:
+            await run_in_threadpool(sync_profile, profile_id)
+        except HTTPException as exc:
+            return JSONResponse({"detail": exc.detail}, exc.status_code)
     response = await call_next(request)
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")

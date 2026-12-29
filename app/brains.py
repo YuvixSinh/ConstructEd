@@ -35,6 +35,14 @@ def _initialize(db: sqlite3.Connection) -> None:
         CREATE TABLE IF NOT EXISTS brain_sessions (
             session_id TEXT PRIMARY KEY, brain_id TEXT NOT NULL UNIQUE
         );
+        CREATE TABLE IF NOT EXISTS teaching_outbox (
+            profile_id TEXT PRIMARY KEY, brain_id TEXT NOT NULL, queued_at REAL NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS teaching_outbox_age ON teaching_outbox(queued_at);
+        CREATE TABLE IF NOT EXISTS teaching_receipts (
+            session_id TEXT NOT NULL, turn_id TEXT NOT NULL, payload_hash TEXT NOT NULL,
+            response BLOB NOT NULL, expires_at REAL NOT NULL, PRIMARY KEY(session_id, turn_id)
+        );
         CREATE TABLE IF NOT EXISTS snapshot_parts (
             digest TEXT PRIMARY KEY, payload BLOB NOT NULL
         );
@@ -48,6 +56,16 @@ def _initialize(db: sqlite3.Connection) -> None:
             total INTEGER NOT NULL, updated_at REAL NOT NULL
         );
     """)
+    # Older development databases may contain receipts without an expiry.
+    if isinstance(db, storage.PostgresConnection):
+        columns = {r["column_name"] for r in db.execute("""SELECT column_name FROM information_schema.columns
+            WHERE table_schema=current_schema() AND table_name='teaching_receipts'""")}
+    else:
+        columns = {r["name"] for r in db.execute("PRAGMA table_info(teaching_receipts)")}
+    if "expires_at" not in columns:
+        db.execute("ALTER TABLE teaching_receipts ADD COLUMN expires_at REAL NOT NULL DEFAULT 0")
+        db.execute("UPDATE teaching_receipts SET expires_at=? WHERE expires_at=0", (time.time() + 7200,))
+    db.execute("CREATE INDEX IF NOT EXISTS teaching_receipt_expiry ON teaching_receipts(expires_at)")
     progress.initialize(db)
     exam_history.initialize(db)
     # Backfill once for databases created before the summary index existed.
@@ -117,7 +135,7 @@ def decode(db, snapshot: str | bytes) -> Session:
     return Session.model_validate(session)
 
 
-def save(s: Session) -> None:
+def save(s: Session, *, queue_memory: bool = False, receipt: tuple[str, str, float] | None = None) -> None:
     """Save actual session progress and publish completed knowledge checks."""
     from . import memory
 
@@ -136,6 +154,15 @@ def save(s: Session) -> None:
         """, (s.brain_id, s.profile_id, _encode(db, s), now))
         _index_summary(db, s, now)
         db.execute("INSERT OR IGNORE INTO brain_sessions VALUES (?, ?)", (s.id, s.brain_id))
+        if queue_memory:
+            db.execute("INSERT INTO teaching_outbox VALUES (?, ?, ?)", (s.profile_id, s.brain_id, now))
+        if receipt:
+            from . import views
+
+            response = storage.pack_json(json.dumps(views.public(s), ensure_ascii=False, separators=(",", ":")))
+            turn_id, payload_hash, expires_at = receipt
+            db.execute("INSERT INTO teaching_receipts VALUES (?, ?, ?, ?, ?)",
+                       (s.id, turn_id, payload_hash, response, expires_at))
 
 
 def previous_exams(profile_id: str, topic: str, subject: str, level: str) -> dict:
@@ -176,6 +203,8 @@ def open_ids(profile_id: str) -> list[str]:
 def mark_closed(brain_id: str) -> None:
     with closing(connect()) as db, db:
         db.execute("UPDATE brains SET closed=1 WHERE id=?", (brain_id,))
+        db.execute("""DELETE FROM teaching_receipts WHERE session_id IN
+            (SELECT session_id FROM brain_sessions WHERE brain_id=?)""", (brain_id,))
 
 
 def clear_leaderboard(profile_id: str) -> None:
