@@ -4,18 +4,17 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
-import threading
 import time
 import uuid
 from contextlib import closing
 from pathlib import Path
 
-from . import curriculum, learner_checks, materials, memory_graph, memory_recall, review, revision, storage, study_plan
+from . import curriculum, learner_checks, materials, memory_graph, memory_recall, pilot_feedback, review, revision, storage, study_plan
 from .memory_api import BotName, profile_bot, router, set_bot
 from .models import Belief, Message, Session
 
 DB_PATH = Path(os.getenv("MEMORY_DB", Path(__file__).resolve().parents[1] / ".local" / "memory.sqlite3"))
-_lock = threading.RLock()
+_lock = storage.ReadWriteLock()
 
 
 def _initialize(db: sqlite3.Connection) -> None:
@@ -65,6 +64,7 @@ def _initialize(db: sqlite3.Connection) -> None:
     materials.initialize(db)
     study_plan.initialize(db)
     learner_checks.initialize(db)
+    pilot_feedback.initialize(db)
 
 
 def connect() -> sqlite3.Connection:
@@ -89,7 +89,10 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
                           ensure_ascii=False, separators=(",", ":"))
     if len(snapshot) >= 4096:
         snapshot = storage.pack_json(snapshot)
-    with _lock, closing(connect()) as db, db:
+    # SQLite keeps a single writer. PostgreSQL can save independent bots in
+    # parallel while still excluding global reset/check/update operations.
+    with (_lock.shared() if os.getenv("LEARNER_DATABASE_URL") else _lock), \
+            closing(connect()) as db, storage.bot_write(db, bot_id):
         if isinstance(db, storage.PostgresConnection) and isinstance(snapshot, str):
             snapshot = snapshot.encode("utf-8")
         previous_topic = db.execute("SELECT topic FROM topics WHERE bot_id=? AND topic_key=?", (bot_id, key)).fetchone()
@@ -198,6 +201,12 @@ def _import_legacy(bot_id: str, sessions: list[Session]) -> None:
 
 def ensure_bot(profile_id: str, bot_name: str = "Pip") -> dict:
     """Create a single stable bot for a profile; session starts never rename it."""
+    # Existing profiles are the common teaching path and need no write lock.
+    with closing(connect()) as db:
+        current = db.execute("SELECT bot_id, bot_name, migrated FROM bots WHERE profile_id=?",
+                             (profile_id,)).fetchone()
+    if current and current["migrated"]:
+        return {"bot_id": current["bot_id"], "bot_name": current["bot_name"]}
     with _lock:
         with closing(connect()) as db, db:
             row = db.execute("SELECT * FROM bots WHERE profile_id=?", (profile_id,)).fetchone()

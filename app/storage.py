@@ -7,6 +7,8 @@ import sqlite3
 import threading
 import zlib
 import atexit
+import hashlib
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable
 
@@ -17,10 +19,68 @@ _pools = {}
 _JSON_PREFIX = b"GIT1\x00"
 _SCHEMAS = {"memory": "constructed_memory", "brains": "constructed_brains"}
 _LOCKS = {"memory": 381104001, "brains": 381104002}
+_BOT_LOCKS = {"memory": 381104011}
 _REPLACEMENTS = {
     "revision_drafts": ("bot_id, topic_key", ("sources", "payload")),
     "revision_notes": ("bot_id, topic_key", ("fingerprint", "payload", "updated_at")),
 }
+
+
+class ReadWriteLock:
+    """Reentrant exclusive lock with shared scopes for independent bot writes.
+
+    Exclusive scopes coordinate existing read/check/write operations. Shared
+    callers must arrange their own per-bot serialization in the database.
+    """
+    def __init__(self):
+        self._condition = threading.Condition(threading.RLock())
+        self._writer = None
+        self._depth = 0
+        self._readers = {}
+        self._waiting_writers = 0
+
+    def __enter__(self):
+        ident = threading.get_ident()
+        with self._condition:
+            if self._writer == ident:
+                self._depth += 1
+                return self
+            if ident in self._readers:
+                raise RuntimeError("Cannot upgrade a shared learner lock")
+            self._waiting_writers += 1
+            try:
+                self._condition.wait_for(lambda: self._writer is None and not self._readers)
+                self._writer, self._depth = ident, 1
+            finally:
+                self._waiting_writers -= 1
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        with self._condition:
+            self._depth -= 1
+            if not self._depth:
+                self._writer = None
+                self._condition.notify_all()
+        return False
+
+    @contextmanager
+    def shared(self):
+        ident = threading.get_ident()
+        with self._condition:
+            nested_writer = self._writer == ident
+            if not nested_writer:
+                self._condition.wait_for(lambda: self._writer is None and
+                                         (not self._waiting_writers or ident in self._readers))
+                self._readers[ident] = self._readers.get(ident, 0) + 1
+        try:
+            yield self
+        finally:
+            if not nested_writer:
+                with self._condition:
+                    self._readers[ident] -= 1
+                    if not self._readers[ident]:
+                        del self._readers[ident]
+                    self._condition.notify_all()
 
 
 def pack_json(text: str) -> bytes:
@@ -105,8 +165,8 @@ def _postgres_sql(sql: str) -> str:
 class PostgresConnection:
     """SQLite-shaped adapter for the application's bounded SQL dialect.
 
-    A transaction-scoped lock serializes writes per logical store, matching
-    SQLite's write-transaction behaviour for a single application worker.
+    Global writes take an exclusive store lock. Scoped teaching writes take
+    the shared store lock and an exclusive bot lock, in that order.
     Reads use autocommit unless the caller requests a snapshot with BEGIN.
     """
     def __init__(self, connection, namespace: str, pool=None):
@@ -119,6 +179,30 @@ class PostgresConnection:
     def _begin_write(self):
         self._connection.execute("BEGIN")
         self._connection.execute("SELECT pg_advisory_xact_lock(%s)", (_LOCKS[self.namespace],))
+
+    @contextmanager
+    def bot_write(self, bot_id: str):
+        if self.namespace not in _BOT_LOCKS or self._depth or self._read_transaction:
+            raise RuntimeError("Bot write must start outside another transaction")
+        # The two-integer advisory-lock space is separate from the global
+        # bigint lock space. Hash collisions only serialize unrelated bots.
+        digest = hashlib.blake2s(bot_id.encode("utf-8"), digest_size=4).digest()
+        bot_key = int.from_bytes(digest, "big", signed=True)
+        self._connection.execute("BEGIN")
+        try:
+            self._connection.execute("SELECT pg_advisory_xact_lock_shared(%s)", (_LOCKS[self.namespace],))
+            self._connection.execute("SELECT pg_advisory_xact_lock(%s, %s)", (_BOT_LOCKS[self.namespace], bot_key))
+        except BaseException:
+            self._connection.execute("ROLLBACK")
+            raise
+        self._depth = 1
+        try:
+            yield self
+        except BaseException as exc:
+            self.__exit__(type(exc), exc, exc.__traceback__)
+            raise
+        else:
+            self.__exit__(None, None, None)
 
     def __enter__(self):
         if self._depth == 0:
@@ -190,6 +274,18 @@ class PostgresConnection:
             connection.close()
         finally:
             self._pool.putconn(connection)
+
+
+@contextmanager
+def bot_write(db, bot_id: str):
+    """Serialize one bot's writes, coordinating with global store operations."""
+    if isinstance(db, PostgresConnection):
+        with db.bot_write(bot_id):
+            yield db
+    else:
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            yield db
 
 
 def _get_pool(dsn: str, namespace: str):
