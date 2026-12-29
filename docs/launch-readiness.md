@@ -2,7 +2,7 @@
 
 ## Current scope
 
-The app supports a controlled single-instance pilot with persistent local storage. It has a teaching loop, local incremental notes, topic-scoped references, self-rated scheduled recall, a dated revision planner, saved lesson history and optional scored bot checks. References can be pasted or extracted from PDF, DOCX and TXT files in the browser. The learner's own recall and ratings do not generate leaderboard points. References are available as local excerpts and never enter a model prompt automatically.
+The app supports a controlled pilot with persistent SQLite storage or a PostgreSQL deployment with coordinated workers. It has a teaching loop, local incremental notes, personal annotations, topic-scoped references, self-rated scheduled recall, a dated revision planner, saved lesson history and optional scored bot checks. References can be pasted or extracted from PDF, DOCX and TXT files in the browser. The learner's own recall and ratings do not generate leaderboard points. References are available as local excerpts and never enter a model prompt automatically.
 
 An optional learner check sends a selected reference to Gemini only after explicit consent. Questions are cached by reference version, and answers are scored locally. Exact quote matching does not verify question quality. Have subject specialists review generated checks before using them to measure learning outcomes.
 
@@ -12,13 +12,15 @@ The product has not been demonstrated to improve independent learning outcomes o
 
 The root `render.yaml` is a free preview. Its filesystem is ephemeral. The optional [persistent blueprint](../deploy/render-persistent.yaml) uses a paid Render instance and disk. Applying it can incur hosting charges. Review the plan, disk size and current [Render disk documentation](https://render.com/docs/disks) before provisioning. No infrastructure was provisioned as part of this work.
 
-Use the persistent blueprint as the Render blueprint file, or configure the equivalent service settings. It mounts `/var/data` and places all three databases and the spending ledger there. Supply the Gemini key in the deployment environment. The service runs one Uvicorn worker. The app maintains active lesson locks, background tasks and session capacity in one process. A restart can recover saved open lessons within their two-hour lifetime. Interrupted background steps are reported for retry.
+Use the persistent blueprint as the Render blueprint file, or configure the equivalent service settings. It mounts `/var/data` and places the SQLite databases and spending ledger there. Supply the Gemini key in the deployment environment. The SQLite service runs one Uvicorn worker. A restart can recover saved open lessons within their two-hour lifetime.
 
-`/api/ready` checks the data stores and initializes the catalogue. `/api/health` reports whether live teaching is available. Availability also depends on the configured spending limit. The default $2.50 limit is cumulative and stops new model calls when exhausted. An operator must choose an appropriate budget and reconcile the ledger with provider billing. This estimate is not a provider-enforced spending cap.
+The optional [PostgreSQL blueprint](../deploy/render-postgres.yaml) defines a paid web service and database with two workers. Select that file as the Blueprint path and review the proposed resources and costs before deploying. It uses the database's direct connection string and a local, regenerable curriculum catalogue. Existing data must be migrated separately. The [PostgreSQL guide](postgres.md) covers connection budgets and migration. No hosting resources were provisioned during this work. [Render Blueprint reference](https://render.com/docs/blueprint-spec)
+
+`/api/ready` checks the data stores and initializes the catalogue. `/api/health` reports whether live teaching is available. Availability also depends on the configured spending limit. The default $2.50 limit is cumulative and stops new model calls when exhausted. In-flight calls can take the estimate above that limit. An operator must choose an appropriate budget and reconcile the ledger with provider billing. This estimate is not a provider-enforced spending cap.
 
 Run `python -m tools.usage_report` to inspect the last 30 days of locally recorded token and cost estimates by role and model. Use `--from-date` and `--through-date` for another UTC date range. The ledger retains 90 days of aggregate usage and a lifetime spending total. Period totals cover responses with provider usage metadata only. Failed requests, missing metadata and usage before this feature are excluded. Reconcile with provider billing before making cost decisions.
 
-SQLite uses WAL for the learner stores and serializes writes. The persistent disk is attached to one instance. An optional [PostgreSQL backend](postgres.md) provides managed learner storage and bounded connection pools. Teaching-memory writes can overlap across bots. Other writes remain serialized per store. Horizontal scaling and shared session coordination remain future work. The current architecture should be load tested with the intended traffic before admitting a large cohort.
+SQLite uses WAL for the learner stores and serializes writes. The persistent disk is attached to one instance. The [PostgreSQL backend](postgres.md) provides shared lesson coordination, estimated usage accounting and bounded connection pools. Teaching-memory writes can overlap across bots. Other write paths still serialize per store. Test the intended traffic on the target host before admitting a large cohort. Provider latency, connection limits and process-local request limits affect real capacity.
 
 ## Data operations
 
@@ -30,7 +32,7 @@ For SQLite, create a backup to a new directory with the app's configured paths:
 
 The tool uses SQLite's online backup API for each database, checks each copy and includes the spending ledger when present. Each database is consistent individually. The set is not an atomic cross-database snapshot. Store backups outside the service disk and exercise a restore into a separate environment. For a coordinated restore, stop the app, restore the copies to the configured paths in the new environment and start a single worker. Keep the original data until the restored history has been checked.
 
-For PostgreSQL, use the database provider's backup and restore facilities. The SQLite tool does not include the PostgreSQL schemas.
+For PostgreSQL, use the provider's managed backups and point-in-time recovery as the primary method. The SQLite tool does not include the PostgreSQL schemas. An optional portable archive tool is described in the [PostgreSQL guide](postgres.md#portable-archive).
 
 Browser-local profile identifiers are not cross-device accounts. Clearing browser storage can remove access to a profile. A reset clears topic memory, reviews and leaderboard points, while preserving lesson history and separately saved course references. These retention behaviours matter when designing a pilot.
 
@@ -43,6 +45,17 @@ The aggregate pilot report reads existing lesson records without printing profil
 It reports lesson completion and week-two returns only for profiles with a full 14-day observation window after their first completion. Payment and refund data are not recorded by the app and must be measured separately. Browser-local profiles can undercount or split a person across devices.
 
 The optional in-app pilot survey records usefulness, intended reuse, a UK-pound monthly price range and the main obstacle. Responses are linked to the browser profile and can be edited or removed. Run `python -m tools.feedback_report` for aggregate counts without profile identifiers. Survey responses are self-selected statements of intent. They do not establish actual purchases or retention.
+
+Record actual paid-pilot offers and externally received payments with the operator CLI. Use a non-personal cohort label and record one offer per participant. The tool never collects or transfers money.
+
+```powershell
+$offer = python -m tools.pilot_sales offer --cohort alevel-dec --price-pence 400 | ConvertFrom-Json
+python -m tools.pilot_sales purchase --offer-id $offer.offer_id --amount-pence 400
+python -m tools.pilot_sales refund --offer-id $offer.offer_id --total-pence 100
+python -m tools.pilot_sales report
+```
+
+Use the returned offer ID for subsequent entries. Refund amounts are cumulative. The report groups actual recorded offers and purchases by cohort and offered price, and shows gross and net receipts after recorded refunds. Supply `--date YYYY-MM-DD` for past events. Keep participant identities and payment details outside this tool. Manual entries require reconciliation with the payment records.
 
 ## Measured local workload
 

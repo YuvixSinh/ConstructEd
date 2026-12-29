@@ -27,7 +27,7 @@ The initial hypothesis is that learners revising for a specific GCSE or A-level 
 | Efficiency | Quick recall makes one combined model request per teaching turn. Full checks retain separate notebook and reply calls. Notes are read locally with no model request. Large teaching notebooks use a bounded relevant working set. Stored topic messages omit duplicate image data, while lesson history retains drawings. |
 | Curriculum | The catalogue supports UK KS3, GCSE and A-level topics. It provides broad objectives, not a guarantee of exam-board alignment. Ask subject specialists to review priority topics before selling curriculum accuracy. |
 | Identity and history | A browser-local profile preserves one bot. Clearing browser storage can lose access to that profile. Cross-device accounts and recovery are absent. Test whether this blocks repeat use before investing in accounts. |
-| Operations | The FastAPI deployment uses local SQLite and one worker. A persistent-disk blueprint and backup tool support a controlled pilot. Multi-instance coordination remains unimplemented. See [launch readiness](launch-readiness.md). |
+| Operations | SQLite supports a single worker with persistent disk. PostgreSQL supports shared lesson coordination and estimated model usage, with a paid deployment blueprint and local multi-worker tests. Target-host capacity and real provider performance remain unverified. See [launch readiness](launch-readiness.md). |
 | Accessibility | Text and drawing input, keyboard controls, reduced motion and graph text alternatives exist. Test with learners using assistive technology and on small screens. Automated tests cannot establish usability. |
 | Distribution | No acquisition channel or customer interviews were supplied. Start with tutor-led recruitment and direct learner interviews. School purchasing and classroom workflows would require separate validation. |
 
@@ -43,7 +43,7 @@ Measure actual per-lesson usage, latency and completion rates during the pilot. 
 
 1. Recruit 20 adult A-level learners who have an upcoming exam. Ask about their last revision session, current tools and actual spending. Record refusals and reasons.
 2. Observe each learner using a current method and Get It? on comparable topics. Counterbalance the order where possible. Record time to first explanation, completion, confusion and whether they return unaided.
-3. Offer an explicitly described paid pilot at a stated price, for example £4 for one month. Record the number offered, purchases, refunds and repeat use. Do not count expressions of interest as sales.
+3. Offer an explicitly described paid pilot at a stated price, for example £4 for one month. Record the number offered, purchases, refunds and repeat use. The [operator reporting instructions](launch-readiness.md#data-operations) cover manual offer and payment recording. Do not count expressions of interest as sales.
 4. Use independent, comparable topic questions immediately and after a week. Score without knowing which method was used where feasible. Report individual results and missing follow-ups. A small pilot cannot prove causal learning gains.
 5. As an exploratory decision rule, look for at least five genuine purchases out of twenty offers and at least half of purchasers returning in week two. These are planning thresholds. If they are missed, interview non-buyers and revise the segment or stop expansion.
 
