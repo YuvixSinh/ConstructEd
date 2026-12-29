@@ -54,6 +54,8 @@
 .notes-topic-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: calc(100% - 16px); margin: 3px 8px 3px 16px; padding: 7px 10px; min-height: 40px; border-radius: 9px; background: transparent; text-align: left; color: var(--ink); font-size: .87rem; overflow-wrap: anywhere; }
 .notes-topic-link:hover:not(:disabled) { background: var(--accent-wash); color: var(--accent-dark); }
 .notes-topic-link .note-count { flex: none; }
+.topic-feedback { margin: 0 12px 0 24px; color: var(--soft); font-size: .8rem; }
+.topic-feedback:not(:empty) { padding: 6px 0 8px; }
 .notes-page { max-width: 920px; padding-top: clamp(8px, 3vw, 32px); }
 .notes-back { margin-bottom: 22px; }
 .notes-page-heading { padding: clamp(20px, 4vw, 36px); margin-bottom: 18px; border-radius: var(--round); background: linear-gradient(135deg, #eae7ff, #f7f5ff 75%); border: 1px solid #dedbf9; overflow-wrap: anywhere; }

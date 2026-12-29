@@ -33,7 +33,7 @@ export function setupNotesSidebar({ api, subjectName, levelName, openTopic }) {
   const sidebar = $("notes-sidebar"), toggle = $("notes-toggle"), close = $("notes-close");
   const backdrop = $("notes-backdrop"), tree = $("notes-tree");
   const compact = matchMedia("(max-width: 999px)");
-  let open = false, signature = null, savedTopics = [], expandedKeys = new Set();
+  let open = false, signature = null, savedTopics = [], expandedKeys = new Set(), currentFeedback = null;
   const catalogueCache = new Map();
 
   function syncViewport() {
@@ -84,12 +84,24 @@ export function setupNotesSidebar({ api, subjectName, levelName, openTopic }) {
 
   function addTopic(parent, topic) {
     const link = node("button", "", "notes-topic-link");
+    const feedback = node("p", "", "topic-feedback");
+    feedback.setAttribute("role", "status");
     link.type = "button";
     link.setAttribute("aria-label", `View notes for ${topic.topic}`);
     link.append(node("span", topic.topic));
     if (topic.node_count) link.append(node("span", `${topic.node_count} ideas`, "note-count"));
-    link.addEventListener("click", () => { setOpen(false); openTopic(topic); });
-    parent.append(link);
+    link.addEventListener("click", () => {
+      if (currentFeedback) currentFeedback.textContent = "";
+      currentFeedback = null;
+      if (!topic.node_count) {
+        feedback.textContent = "No teaching ideas yet";
+        currentFeedback = feedback;
+        return;
+      }
+      setOpen(false);
+      openTopic(topic);
+    });
+    parent.append(link, feedback);
   }
 
   function addLevel(parent, subject, level) {
