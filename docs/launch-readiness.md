@@ -6,7 +6,11 @@ The app supports a controlled pilot with persistent SQLite storage or a PostgreS
 
 An optional learner check sends a selected reference to Gemini only after explicit consent. Questions are cached by reference version, and answers are scored locally. Exact quote matching does not verify question quality. Have subject specialists review generated checks before using them to measure learning outcomes.
 
-The product has not been demonstrated to improve independent learning outcomes or convert paying users. The [market research](market-competition.md) and [demand analysis](market-demand.md) define an initial paid-pilot experiment. A broad commercial launch remains unvalidated.
+Full bot checks generate and verify separate papers before and after teaching. This uses additional model calls compared with quick recall. Measure actual usage and cost during the pilot. Exact repeats are rejected against the learner's saved topic history, while semantic paraphrases can still occur.
+
+The optional curriculum study guide makes a model request only when a guide is first requested for a catalogue scope. The shared cache contains generated curriculum content and no learner notes. Review generated explanations and worked examples for accuracy before relying on them.
+
+GCSE maths fractions and linear equations, and A-level differentiation, include original reference notes and 24 locally marked practice questions each, with worked explanations and saved attempts. Other topics can use the existing taught-note, reference and practice workflows. The product has not been demonstrated to improve independent learning outcomes or convert paying users. The [market research](market-competition.md) and [demand analysis](market-demand.md) define an initial paid-pilot experiment. A broad commercial launch remains unvalidated.
 
 ## Deployment
 
@@ -59,6 +63,26 @@ python -m tools.pilot_sales report
 
 Use the returned offer ID for subsequent entries. Refund amounts are cumulative. The report groups actual recorded offers and purchases by cohort and offered price, and shows gross and net receipts after recorded refunds. Supply `--date YYYY-MM-DD` for past events. Keep participant identities and payment details outside this tool. Manual entries require reconciliation with the payment records.
 
+## Optional hosted paid pilot
+
+The offer is hidden by default. To enable it, configure all six variables from
+`.env.example` in the deployment environment. Use a published terms page, a
+working support address and a one-time GBP Stripe Payment Link for the exact
+displayed price and offer. Check the provider configuration and fulfilment
+arrangements before inviting learners. Use a new cohort label when the offer
+terms change. The app does not verify the price configured at Stripe.
+
+Opening the offer creates a random reference once per browser profile, cohort
+and price. The hosted link passes that reference as `client_reference_id` for
+manual reconciliation. See [Stripe's link parameter documentation](https://docs.stripe.com/payment-links/url-parameters).
+Use `python -m tools.pilot_sales purchase` and `refund` with the existing
+reference after checking the provider records. Do not create a second offer
+with the CLI for the same checkout. An opened offer is not a payment or a
+unique person. Payment confirmation, fulfilment and refunds remain operator
+tasks. The app has no automated paid entitlements, subscriptions or cross-device
+accounts. Profile deletion removes the local reference-to-profile mapping while
+retaining the separate financial offer record.
+
 ## Measured local workload
 
 The benchmark creates temporary synthetic SQLite databases. It measures direct graph preview, indexed recall and a small review write, with concurrent workers. It does not measure HTTP, model latency, full teaching writes, real traffic or hosting capacity.
@@ -87,7 +111,7 @@ One local run with 10,000 topics, 50,000 practice attempts and 50,000 review att
 - The optional [browser smoke test](../tools/check_study_ui.py) exercises desktop and mobile flows with an isolated fake model. Install `requirements-ui.txt` and run `python -m tools.check_study_ui` with Edge installed. Use `--channel bundled` with a Playwright-managed Chromium installation.
 - Run a small, explicitly budgeted live-provider trial. The automated checks use a fake provider and do not establish real answer quality or cost.
 - Have subject specialists review the pilot topics and compare independently scored delayed recall against an equal-time alternative.
-- Measure paid conversion, repeat use, refunds and actual model cost. No checkout, subscription billing or cross-device account recovery is implemented.
+- Measure paid conversion, repeat use, refunds and actual model cost. The optional hosted pilot requires manual reconciliation and fulfilment. Subscription billing and cross-device account recovery are not implemented.
 - Establish hosting capacity, backup ownership, support and data-retention expectations before opening a public paid service.
 
 The [operator pilot dashboard](pilot-dashboard.md) combines available feedback, recorded offers and refunds, observed return and estimated model usage into an explicitly limited decision report. Its suggested gates are planning thresholds and require real pilot data.

@@ -43,6 +43,11 @@ cohort and price results with `python -m tools.pilot_sales report` in the
 appropriate private operator environment. Reconcile manual offer, payment and
 refund entries with the actual payment records.
 
+The optional hosted checkout creates an offer reference when a browser profile
+opens the offer. Use that reference when manually recording confirmed payments
+and refunds. Repeated opens for the same profile, cohort and price reuse the
+reference. An offer can exist even if the learner never visits checkout.
+
 ## Suggested gates
 
 The default gates are illustrative operating thresholds for a controlled pilot.

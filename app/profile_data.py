@@ -108,7 +108,8 @@ def export(profile_id: str) -> dict:
             memory_data["connections"] = _records(db, "SELECT source, target, weight FROM edges WHERE bot_id=?", (bot_id,))
             memory_data["nodes"] = _records(db, "SELECT * FROM nodes WHERE bot_id=?", (bot_id,))
         for table, fields in (("note_annotations", ()), ("annotation_topics", ()), ("topic_links", ()),
-                              ("topic_link_topics", ()), ("study_plan_settings", ()), ("study_plan_focus", ())):
+                              ("topic_link_topics", ()), ("study_plan_settings", ()), ("study_plan_focus", ()),
+                               ("authored_practice_attempts", ("answers", "result")), ("pilot_checkout_offers", ())):
             memory_data[table] = _records(db, f"SELECT * FROM {table} WHERE profile_id=?", (profile_id,), fields)
     with closing(brains.connect()) as db:
         db.execute("BEGIN")
@@ -139,7 +140,7 @@ def _delete_memory(profile_id: str) -> None:
                           "revision_drafts", "topic_terms", "terms", "edges", "nodes", "topics", "pilot_feedback"):
                 db.execute(f"DELETE FROM {table} WHERE bot_id=?", (bot,))
         for table in ("note_annotations", "annotation_topics", "topic_links", "topic_link_topics",
-                      "study_plan_settings", "study_plan_focus"):
+                       "study_plan_settings", "study_plan_focus", "authored_practice_attempts", "pilot_checkout_offers"):
             db.execute(f"DELETE FROM {table} WHERE profile_id=?", (profile_id,))
         db.execute("DELETE FROM bots WHERE profile_id=?", (profile_id,))
 
@@ -155,7 +156,7 @@ def _delete_brains(profile_id: str) -> None:
             JOIN brains b ON b.id=s.brain_id WHERE b.profile_id=?)""", (profile_id,))
         for table in ("brain_parts", "brain_sessions"):
             db.execute(f"DELETE FROM {table} WHERE brain_id IN (SELECT id FROM brains WHERE profile_id=?)", (profile_id,))
-        for table in ("brain_summaries", "teaching_outbox", "generated_exams", "topic_scores", "leaderboard_totals", "leaderboard", "brains"):
+        for table in ("brain_summaries", "teaching_outbox", "exam_question_index", "generated_exams", "topic_scores", "leaderboard_totals", "leaderboard", "brains"):
             db.execute(f"DELETE FROM {table} WHERE profile_id=?", (profile_id,))
         for batch in brains._batches(digests):
             slots = ",".join("?" for _ in batch)

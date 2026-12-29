@@ -7,6 +7,8 @@ import threading
 import time
 from datetime import date, timedelta
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+from uuid import UUID
 
 import uvicorn
 
@@ -58,6 +60,17 @@ def main():
             page.goto(f"http://127.0.0.1:{port}", wait_until="networkidle")
             page.locator("#welcome-name").fill("Nova")
             page.locator("#create-bot").click()
+            page.locator("#pilot-checkout-open").click()
+            page.locator("#pilot-checkout-price").get_by_text("£4.00 one-time payment").wait_for()
+            offer_reference = page.locator("#pilot-checkout-reference").inner_text()
+            UUID(offer_reference)
+            checkout = urlsplit(page.locator("#pilot-checkout-link").get_attribute("href"))
+            assert checkout.hostname == "buy.stripe.com" and parse_qs(checkout.query)["client_reference_id"] == [offer_reference]
+            assert page.locator("#pilot-checkout-terms").get_attribute("href") == "https://example.org/pilot-terms"
+            page.locator("#pilot-checkout-close").click()
+            page.locator("#pilot-checkout-open").click()
+            page.locator("#pilot-checkout-reference").get_by_text(offer_reference).wait_for()
+            page.locator("#pilot-checkout-close").click()
             page.locator(".bot-menu summary").click()
             page.locator("#rename-bot").click()
             page.locator("#rename-bot-name").fill("Study Bot")
@@ -130,6 +143,10 @@ def main():
             page.locator("#notes-tree > details[open] > details > summary").filter(has_text="GCSE").click()
             page.get_by_role("button", name="View notes for Fractions", exact=True).click()
             page.locator("#notes-view-title").get_by_text("Fractions", exact=True).wait_for()
+            reference = page.locator(".reference-notes")
+            reference.get_by_role("heading", name="Get It? reference notes").wait_for()
+            reference.get_by_text("Worked example", exact=True).click()
+            reference.get_by_text("Add the numerators to get 11/12.", exact=False).wait_for()
             resources = page.locator(".topic-resources")
             resources.get_by_role("heading", name="External revision resources").wait_for()
             fractions_notes = resources.get_by_role("link", name="Basic Fractions", exact=True)
@@ -170,6 +187,7 @@ def main():
             assert "## Personal annotations" in markdown and "Use the same denominator." in markdown
             assert "https://example.org/fractions/questions.pdf" in markdown
             assert "## External revision resources" in markdown and "savemyexams.com/gcse/maths/" in markdown
+            assert "## Get It? reference notes" in markdown and "### Worked example" in markdown
             page.reload(wait_until="networkidle")
             try:
                 page.get_by_text("Use the same denominator.").first.wait_for(timeout=10000)
@@ -246,6 +264,57 @@ def main():
             page.locator("#feedback-delete").click()
             page.get_by_text("Saved feedback removed.").wait_for()
             page.locator("#feedback-back").click()
+            # Seed one isolated taught topic to exercise the original question bank.
+            from app import memory
+            from app.models import Belief
+            profile = page.evaluate("localStorage.getItem('gotit-profile')")
+            bot = memory.ensure_bot(profile)["bot_id"]
+            memory._store(bot, "Differentiation", "maths", "challenge",
+                          [Belief(id="ui-diff", text="The derivative gives the gradient.", origin="taught")], [])
+            page.reload(wait_until="networkidle")
+            page.locator("#notes-toggle").click()
+            page.locator("#notes-search").fill("differentiation")
+            page.get_by_role("button", name="Differentiation Maths · A-level", exact=True).click()
+            practice = page.locator(".authored-practice")
+            practice.get_by_role("heading", name="Worked practice questions").wait_for()
+            practice.locator("#authored-practice-subtopic").select_option("chain-rule")
+            practice.locator("fieldset").first.wait_for()
+            for index in range(practice.locator("fieldset").count()):
+                practice.locator(f'input[name="authored-{index}"]').first.check()
+            practice.get_by_role("button", name="Mark answers").click()
+            practice.get_by_text("Your result has been saved.").wait_for()
+            practice.get_by_role("heading", name="Saved attempts").wait_for()
+            page.locator("#notes-back").click()
+            page.locator("#notes-toggle").click()
+            page.locator("#notes-search").fill("photosynthesis")
+            page.get_by_role("button", name="Photosynthesis Biology · GCSE", exact=True).click()
+            guide = page.locator(".study-guide")
+            guide.get_by_role("button", name="Generate study guide").click()
+            guide.get_by_text("Study guide ready.").wait_for()
+            guide.get_by_text("Worked example", exact=True).click()
+            guide.get_by_text("Light supplies energy for photosynthesis.").wait_for()
+            with page.expect_download() as guide_download:
+                page.get_by_role("button", name="Download Markdown").click()
+            guide_text = Path(guide_download.value.path()).read_text(encoding="utf-8")
+            assert "## Curriculum study guide" in guide_text and "Light supplies energy" in guide_text
+            page.locator("#notes-back").click()
+            # A full bot lesson generates a new final sitting on demand.
+            page.locator("#practice-mode").select_option("exam")
+            page.locator("#topic").fill("Linear equations")
+            page.locator("#topic-form button[type=submit]").click()
+            page.locator("#begin").click()
+            page.locator("#text").fill("Apply the same operation to both sides.")
+            page.locator("#send").click()
+            page.locator("#send:not([disabled])").wait_for()
+            page.locator("#ready").click()
+            page.locator("#screen-results").wait_for()
+            page.get_by_text("The two sittings used separately generated questions on the same topic.").wait_for()
+            first_question = page.locator("#result-body .question").first
+            first_question.locator("summary").click() if not first_question.locator("dl").is_visible() else None
+            first_question.get_by_text("Earlier test question").wait_for()
+            assert "set 1" in first_question.inner_text() and "set 2" in first_question.inner_text()
+            page.locator("#again").click()
+            page.locator("#practice-mode").select_option("quick")
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(300)
             if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):

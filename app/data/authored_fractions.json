@@ -1,0 +1,336 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "title": "AQA GCSE Mathematics 8300, Number specification (scope reference)",
+      "url": "https://www.aqa.org.uk/subjects/mathematics/gcse/mathematics-8300/specification/subject-content/3.1-number"
+    }
+  ],
+  "topics": [
+    {
+      "id": "gcse-fractions",
+      "topic": "Fractions",
+      "title": "Fractions",
+      "subject": "maths",
+      "level": "GCSE",
+      "level_key": "standard",
+      "source_urls": [
+        "https://www.aqa.org.uk/subjects/mathematics/gcse/mathematics-8300/specification/subject-content/3.1-number"
+      ],
+      "questions": [
+        {
+          "id": "frac-q1",
+          "prompt": "Write 18/30 in its simplest form.",
+          "options": [
+            "3/5",
+            "2/5",
+            "3/10",
+            "5/6"
+          ],
+          "correct_index": 0,
+          "explanation": "Divide both 18 and 30 by their greatest common factor, 6, to get 3/5.",
+          "section": "Equivalent and simplified fractions"
+        },
+        {
+          "id": "frac-q2",
+          "prompt": "Which fraction is equivalent to 7/12?",
+          "options": [
+            "14/18",
+            "21/36",
+            "28/42",
+            "35/48"
+          ],
+          "correct_index": 1,
+          "explanation": "Multiply the numerator and denominator of 7/12 by 3 to get 21/36.",
+          "section": "Equivalent and simplified fractions"
+        },
+        {
+          "id": "frac-q3",
+          "prompt": "Simplify -24/36 fully.",
+          "options": [
+            "-3/4",
+            "-4/5",
+            "-2/3",
+            "-1/3"
+          ],
+          "correct_index": 2,
+          "explanation": "Divide the numerator and denominator by 12. The result is -2/3.",
+          "section": "Equivalent and simplified fractions"
+        },
+        {
+          "id": "frac-q4",
+          "prompt": "If 5/8 = n/40, what is n?",
+          "options": [
+            "20",
+            "30",
+            "32",
+            "25"
+          ],
+          "correct_index": 3,
+          "explanation": "The denominator is multiplied by 5, so multiply 5 by 5 as well. Thus n = 25.",
+          "section": "Equivalent and simplified fractions"
+        },
+        {
+          "id": "frac-q5",
+          "prompt": "Which fraction is greatest?",
+          "options": [
+            "5/6",
+            "7/9",
+            "4/5",
+            "9/11"
+          ],
+          "correct_index": 0,
+          "explanation": "Compare their decimal values or use a common denominator. 5/6 is about 0.833, larger than 9/11 (about 0.818), 4/5 and 7/9.",
+          "section": "Comparing and ordering"
+        },
+        {
+          "id": "frac-q6",
+          "prompt": "Which list is in ascending order?",
+          "options": [
+            "2/3, 5/8, 3/4",
+            "5/8, 2/3, 3/4",
+            "3/4, 2/3, 5/8",
+            "5/8, 3/4, 2/3"
+          ],
+          "correct_index": 1,
+          "explanation": "With denominator 24 the fractions are 15/24, 16/24 and 18/24, in that order.",
+          "section": "Comparing and ordering"
+        },
+        {
+          "id": "frac-q7",
+          "prompt": "Which fraction lies strictly between 1/3 and 1/2?",
+          "options": [
+            "1/4",
+            "3/5",
+            "2/5",
+            "5/6"
+          ],
+          "correct_index": 2,
+          "explanation": "The values 1/3, 2/5 and 1/2 are approximately 0.333, 0.4 and 0.5.",
+          "section": "Comparing and ordering"
+        },
+        {
+          "id": "frac-q8",
+          "prompt": "Which fraction is smallest?",
+          "options": [
+            "-5/8",
+            "-2/3",
+            "-1/2",
+            "-3/4"
+          ],
+          "correct_index": 3,
+          "explanation": "Negative numbers farther below zero are smaller. -3/4 = -0.75, which is below the other three.",
+          "section": "Comparing and ordering"
+        },
+        {
+          "id": "frac-q9",
+          "prompt": "Calculate 2/3 + 5/12.",
+          "options": [
+            "13/12",
+            "7/12",
+            "7/15",
+            "11/12"
+          ],
+          "correct_index": 0,
+          "explanation": "Convert 2/3 to 8/12. Then 8/12 + 5/12 = 13/12.",
+          "section": "Adding and subtracting"
+        },
+        {
+          "id": "frac-q10",
+          "prompt": "Calculate 7/10 - 1/4.",
+          "options": [
+            "3/10",
+            "9/20",
+            "6/14",
+            "11/20"
+          ],
+          "correct_index": 1,
+          "explanation": "Use denominator 20. Then 14/20 - 5/20 = 9/20.",
+          "section": "Adding and subtracting"
+        },
+        {
+          "id": "frac-q11",
+          "prompt": "Calculate -2/5 + 3/4.",
+          "options": [
+            "-7/20",
+            "1/20",
+            "7/20",
+            "11/20"
+          ],
+          "correct_index": 2,
+          "explanation": "With denominator 20, add -8/20 and 15/20 to get 7/20.",
+          "section": "Adding and subtracting"
+        },
+        {
+          "id": "frac-q12",
+          "prompt": "Calculate 5/6 - 7/9.",
+          "options": [
+            "1/15",
+            "2/3",
+            "1/9",
+            "1/18"
+          ],
+          "correct_index": 3,
+          "explanation": "Use denominator 18. Subtract 14/18 from 15/18 to get 1/18.",
+          "section": "Adding and subtracting"
+        },
+        {
+          "id": "frac-q13",
+          "prompt": "Calculate 3/5 × 10/21.",
+          "options": [
+            "2/7",
+            "3/7",
+            "6/7",
+            "2/5"
+          ],
+          "correct_index": 0,
+          "explanation": "Multiply numerators and denominators to get 30/105. Divide both by 15 to get 2/7.",
+          "section": "Multiplying and dividing"
+        },
+        {
+          "id": "frac-q14",
+          "prompt": "Calculate 4/9 ÷ 2/3.",
+          "options": [
+            "8/27",
+            "2/3",
+            "3/2",
+            "4/3"
+          ],
+          "correct_index": 1,
+          "explanation": "Multiply by the reciprocal of 2/3. Then 4/9 × 3/2 = 12/18 = 2/3.",
+          "section": "Multiplying and dividing"
+        },
+        {
+          "id": "frac-q15",
+          "prompt": "Calculate 7/8 × 4/7.",
+          "options": [
+            "1/4",
+            "7/16",
+            "1/2",
+            "11/15"
+          ],
+          "correct_index": 2,
+          "explanation": "Cancel the factor 7 and simplify 4/8. The result is 1/2.",
+          "section": "Multiplying and dividing"
+        },
+        {
+          "id": "frac-q16",
+          "prompt": "Calculate 5/12 ÷ 3/8.",
+          "options": [
+            "5/18",
+            "9/10",
+            "5/32",
+            "10/9"
+          ],
+          "correct_index": 3,
+          "explanation": "Multiply by 8/3 to get 40/36. Simplify to 10/9.",
+          "section": "Multiplying and dividing"
+        },
+        {
+          "id": "frac-q17",
+          "prompt": "What is 3/8 of 64?",
+          "options": [
+            "24",
+            "21",
+            "32",
+            "48"
+          ],
+          "correct_index": 0,
+          "explanation": "Divide 64 by 8 to get 8, then multiply by 3 to get 24.",
+          "section": "Fractions of quantities"
+        },
+        {
+          "id": "frac-q18",
+          "prompt": "What is 7/12 of 84?",
+          "options": [
+            "42",
+            "49",
+            "56",
+            "63"
+          ],
+          "correct_index": 1,
+          "explanation": "One twelfth of 84 is 7. Multiply 7 by 7 to get 49.",
+          "section": "Fractions of quantities"
+        },
+        {
+          "id": "frac-q19",
+          "prompt": "Five sixths of a number is 35. What is the number?",
+          "options": [
+            "30",
+            "40",
+            "42",
+            "45"
+          ],
+          "correct_index": 2,
+          "explanation": "One sixth is 35 ÷ 5 = 7. Six sixths are 6 × 7 = 42.",
+          "section": "Fractions of quantities"
+        },
+        {
+          "id": "frac-q20",
+          "prompt": "A tank is 2/5 full and contains 18 litres. How many litres does it hold when full?",
+          "options": [
+            "36",
+            "40",
+            "50",
+            "45"
+          ],
+          "correct_index": 3,
+          "explanation": "One fifth of the capacity is 18 ÷ 2 = 9 litres. Multiply by 5 to get 45 litres.",
+          "section": "Fractions of quantities"
+        },
+        {
+          "id": "frac-q21",
+          "prompt": "Calculate 2 3/4 + 1 2/3.",
+          "options": [
+            "4 5/12",
+            "3 5/12",
+            "4 1/12",
+            "3 5/7"
+          ],
+          "correct_index": 0,
+          "explanation": "Add the whole numbers to get 3. The fractions add to 9/12 + 8/12 = 17/12, giving 4 5/12.",
+          "section": "Mixed numbers"
+        },
+        {
+          "id": "frac-q22",
+          "prompt": "Calculate 4 1/5 - 2 3/4.",
+          "options": [
+            "2 9/20",
+            "1 9/20",
+            "1 11/20",
+            "2 11/20"
+          ],
+          "correct_index": 1,
+          "explanation": "Convert to twentieths. Then 84/20 - 55/20 = 29/20 = 1 9/20.",
+          "section": "Mixed numbers"
+        },
+        {
+          "id": "frac-q23",
+          "prompt": "Calculate 1 1/2 × 2 2/3.",
+          "options": [
+            "3 1/2",
+            "3 2/3",
+            "4",
+            "5"
+          ],
+          "correct_index": 2,
+          "explanation": "Convert to improper fractions. Then 3/2 × 8/3 = 4.",
+          "section": "Mixed numbers"
+        },
+        {
+          "id": "frac-q24",
+          "prompt": "Calculate 3 1/3 ÷ 1 1/9.",
+          "options": [
+            "2 2/3",
+            "3 1/3",
+            "4",
+            "3"
+          ],
+          "correct_index": 3,
+          "explanation": "Convert to 10/3 and 10/9. Multiply 10/3 by 9/10 to get 3.",
+          "section": "Mixed numbers"
+        }
+      ]
+    }
+  ]
+}

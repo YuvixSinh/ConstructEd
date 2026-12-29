@@ -1,0 +1,222 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "title": "AQA GCSE Mathematics 8300, algebra specification (scope reference)",
+      "url": "https://www.aqa.org.uk/subjects/mathematics/gcse/mathematics-8300/specification/subject-content/3.2-algebra"
+    },
+    {
+      "title": "Pearson Edexcel GCSE Mathematics specification (scope reference)",
+      "url": "https://qualifications.pearson.com/content/dam/pdf/GCSE/mathematics/2015/specification-and-sample-assesment/gcse-maths-2015-specification.pdf"
+    }
+  ],
+  "topics": [
+    {
+      "id": "gcse-linear-equations",
+      "title": "Linear equations",
+      "topic": "Linear equations",
+      "aliases": ["solving equations", "linear equation"],
+      "subject": "maths",
+      "level": "GCSE",
+      "level_key": "standard",
+      "source_urls": [
+        "https://www.aqa.org.uk/subjects/mathematics/gcse/mathematics-8300/specification/subject-content/3.2-algebra",
+        "https://qualifications.pearson.com/content/dam/pdf/GCSE/mathematics/2015/specification-and-sample-assesment/gcse-maths-2015-specification.pdf"
+      ],
+      "questions": [
+        {
+          "id": "q1",
+          "section": "One-step equations",
+          "prompt": "Solve x + 7 = 19.",
+          "options": ["26", "-12", "12", "10"],
+          "correct_index": 2,
+          "explanation": "Subtract 7 from both sides. Then x = 19 - 7 = 12."
+        },
+        {
+          "id": "q2",
+          "section": "One-step equations",
+          "prompt": "Solve x - 9 = -4.",
+          "options": ["5", "-13", "13", "-5"],
+          "correct_index": 0,
+          "explanation": "Add 9 to both sides. Then x = -4 + 9 = 5."
+        },
+        {
+          "id": "q3",
+          "section": "One-step equations",
+          "prompt": "Solve -6x = 42.",
+          "options": ["7", "-36", "-7", "36"],
+          "correct_index": 2,
+          "explanation": "Divide both sides by -6. A positive number divided by a negative number is negative, so x = -7."
+        },
+        {
+          "id": "q4",
+          "section": "One-step equations",
+          "prompt": "Solve x/5 = -3.",
+          "options": ["15", "-15", "-8", "2"],
+          "correct_index": 1,
+          "explanation": "Multiply both sides by 5. This gives x = -3 × 5 = -15."
+        },
+        {
+          "id": "q5",
+          "section": "Two-step equations",
+          "prompt": "Solve 4x + 3 = 31.",
+          "options": ["7", "8.5", "34", "-7"],
+          "correct_index": 0,
+          "explanation": "Subtract 3 to get 4x = 28, then divide by 4 to get x = 7."
+        },
+        {
+          "id": "q6",
+          "section": "Two-step equations",
+          "prompt": "Solve 7x - 8 = 20.",
+          "options": ["12/7", "-4", "28", "4"],
+          "correct_index": 3,
+          "explanation": "Add 8 to both sides to get 7x = 28. Divide by 7 to obtain x = 4."
+        },
+        {
+          "id": "q7",
+          "section": "Two-step equations",
+          "prompt": "Solve 5 - 3x = 17.",
+          "options": ["-4", "4", "-22/3", "22/3"],
+          "correct_index": 0,
+          "explanation": "Subtract 5 to get -3x = 12. Divide by -3, giving x = -4."
+        },
+        {
+          "id": "q8",
+          "section": "Two-step equations",
+          "prompt": "Solve x/4 + 6 = 9.",
+          "options": ["3", "12", "36", "-12"],
+          "correct_index": 1,
+          "explanation": "Subtract 6 to get x/4 = 3, then multiply both sides by 4. Thus x = 12."
+        },
+        {
+          "id": "q9",
+          "section": "Equations with brackets",
+          "prompt": "Solve 3(x + 4) = 27.",
+          "options": ["9", "5", "13", "23"],
+          "correct_index": 1,
+          "explanation": "Divide by 3 to get x + 4 = 9. Subtract 4 to obtain x = 5."
+        },
+        {
+          "id": "q10",
+          "section": "Equations with brackets",
+          "prompt": "Solve 5(x - 2) = 35.",
+          "options": ["5", "7", "33/5", "9"],
+          "correct_index": 3,
+          "explanation": "Divide by 5 to get x - 2 = 7. Add 2, giving x = 9."
+        },
+        {
+          "id": "q11",
+          "section": "Equations with brackets",
+          "prompt": "Solve -2(x - 3) = 14.",
+          "options": ["-10", "10", "4", "-4"],
+          "correct_index": 3,
+          "explanation": "Divide by -2 to get x - 3 = -7. Add 3 to get x = -4."
+        },
+        {
+          "id": "q12",
+          "section": "Equations with brackets",
+          "prompt": "Solve 4(2x - 1) = 20.",
+          "options": ["2", "6", "3", "9/2"],
+          "correct_index": 2,
+          "explanation": "Divide by 4 to get 2x - 1 = 5. Add 1 and divide by 2, giving x = 3."
+        },
+        {
+          "id": "q13",
+          "section": "Unknowns on both sides",
+          "prompt": "Solve 5x + 4 = 2x + 19.",
+          "options": ["3", "5", "23/7", "15/7"],
+          "correct_index": 1,
+          "explanation": "Subtract 2x and then 4 from both sides. This gives 3x = 15, so x = 5."
+        },
+        {
+          "id": "q14",
+          "section": "Unknowns on both sides",
+          "prompt": "Solve 7 - 2x = 3x - 8.",
+          "options": ["-3", "15", "3", "-1/5"],
+          "correct_index": 2,
+          "explanation": "Add 2x and 8 to both sides to get 15 = 5x. Divide by 5 to find x = 3."
+        },
+        {
+          "id": "q15",
+          "section": "Unknowns on both sides",
+          "prompt": "Solve 4(x + 2) = 2x + 18.",
+          "options": ["5", "13", "10", "3"],
+          "correct_index": 0,
+          "explanation": "Expand to 4x + 8 = 2x + 18. Subtract 2x and 8 to get 2x = 10, so x = 5."
+        },
+        {
+          "id": "q16",
+          "section": "Unknowns on both sides",
+          "prompt": "Solve 3(2x - 1) = 4x + 9.",
+          "options": ["3", "4", "12", "6"],
+          "correct_index": 3,
+          "explanation": "Expand to 6x - 3 = 4x + 9. Subtract 4x and add 3 to get 2x = 12, so x = 6."
+        },
+        {
+          "id": "q17",
+          "section": "Fractional equations",
+          "prompt": "Solve (x + 3)/4 = 5.",
+          "options": ["8", "17", "23", "20/3"],
+          "correct_index": 1,
+          "explanation": "Multiply both sides by 4 to get x + 3 = 20. Subtract 3 to obtain x = 17."
+        },
+        {
+          "id": "q18",
+          "section": "Fractional equations",
+          "prompt": "Solve 2x/3 - 1 = 7.",
+          "options": ["4", "7/2", "12", "16/3"],
+          "correct_index": 2,
+          "explanation": "Add 1 to get 2x/3 = 8. Multiply by 3 and divide by 2, giving x = 12."
+        },
+        {
+          "id": "q19",
+          "section": "Fractional equations",
+          "prompt": "Solve (3x - 2)/5 = (x + 4)/3.",
+          "options": ["13/2", "7/2", "14", "26"],
+          "correct_index": 0,
+          "explanation": "Multiply both sides by 15 to get 9x - 6 = 5x + 20. Then 4x = 26, so x = 13/2."
+        },
+        {
+          "id": "q20",
+          "section": "Fractional equations",
+          "prompt": "Solve x/2 + x/3 = 10.",
+          "options": ["5", "20", "6", "12"],
+          "correct_index": 3,
+          "explanation": "Multiply both sides by 6 to get 3x + 2x = 60. Thus 5x = 60 and x = 12."
+        },
+        {
+          "id": "q21",
+          "section": "Modelling and checking",
+          "prompt": "A bus fare is £4 plus £1.50 per kilometre. A journey costs £16. How many kilometres is it?",
+          "options": ["12", "8", "10 2/3", "24"],
+          "correct_index": 1,
+          "explanation": "Let x be the distance in kilometres. Then 4 + 1.5x = 16, so 1.5x = 12 and x = 8 km."
+        },
+        {
+          "id": "q22",
+          "section": "Modelling and checking",
+          "prompt": "A rectangle has width x cm and length (x + 3) cm. Its perimeter is 30 cm. What is x?",
+          "options": ["12", "3", "6", "9"],
+          "correct_index": 2,
+          "explanation": "The perimeter is 2x + 2(x + 3) = 30. Expand to 4x + 6 = 30, then divide 24 by 4 to get x = 6."
+        },
+        {
+          "id": "q23",
+          "section": "Modelling and checking",
+          "prompt": "Three consecutive integers have a sum of 72. What is the smallest integer?",
+          "options": ["24", "23", "22", "25"],
+          "correct_index": 1,
+          "explanation": "Write the integers as x, x + 1 and x + 2. Then 3x + 3 = 72, so 3x = 69 and x = 23."
+        },
+        {
+          "id": "q24",
+          "section": "Modelling and checking",
+          "prompt": "Which equation has x = -3 as its solution?",
+          "options": ["3x - 2 = -7", "x + 4 = 2", "5x = -20", "2x + 5 = -1"],
+          "correct_index": 3,
+          "explanation": "Substitute x = -3 into each equation. In 2x + 5 = -1, the left side is -6 + 5 = -1, so the equation is true."
+        }
+      ]
+    }
+  ]
+}

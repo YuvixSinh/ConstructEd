@@ -152,6 +152,7 @@ class Session(BaseModel):
     teaching_started_at: float | None = None
     teaching_deadline: float | None = None
     exam: Exam | None = None
+    initial_exam: Exam | None = None  # preserved baseline when a fresh final exam is generated
     quick_scope: CurriculumMatch | None = None
     reflection: str | None = None
     notebook: list[Belief] = Field(default_factory=list)

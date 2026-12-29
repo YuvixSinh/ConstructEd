@@ -8,6 +8,10 @@ _folder = tempfile.TemporaryDirectory(prefix="get-it-ui-")
 os.environ["LEARNER_DATABASE_URL"] = ""
 for _name in ("MEMORY_DB", "BRAINS_DB", "CURRICULUM_DB", "SPEND_PATH"):
     os.environ[_name] = str(Path(_folder.name) / (_name + ".sqlite3"))
+os.environ.update({"PILOT_COHORT": "ui-preview", "PILOT_PRICE_PENCE": "400",
+    "PILOT_OFFER_DESCRIPTION": "One month of guided pilot participation.",
+    "PILOT_PAYMENT_LINK": "https://buy.stripe.com/test_example",
+    "PILOT_TERMS_URL": "https://example.org/pilot-terms", "PILOT_SUPPORT_EMAIL": "help@example.org"})
 
 from app import main
 from app.learner_checks import CheckOutput
@@ -17,15 +21,35 @@ from app.models import ProposedChange, TeachingTurnOut
 class PreviewModel:
     available = True
 
+    def __init__(self):
+        from tests.test_engine import FakeLLM
+        self.exam_model = FakeLLM()
+
     def call(self, role, instructions, content, schema, image=None):
+        if role == "study_guide":
+            return schema.model_validate({
+                "title": "Photosynthesis",
+                "sections": [
+                    {"heading": "Inputs", "points": ["Plants use light, water and carbon dioxide."]},
+                    {"heading": "Products", "points": ["Photosynthesis produces glucose and oxygen."]},
+                ],
+                "worked_example": {"question": "Why does a plant need light?", "steps": ["Identify the energy source."],
+                                   "answer": "Light supplies energy for photosynthesis."},
+                "common_mistake": {"mistake": "Plants get their food from soil.",
+                                   "correction": "Plants make glucose by photosynthesis."},
+            })
         if role == "learner_check":
             return CheckOutput(questions=[{"question": f"Practice question {i + 1}?",
                 "options": ["First", "Second", "Third", "Fourth"], "correct_option": i % 4,
                 "quote": content[:min(100, len(content))]} for i in range(5)])
-        if role != "teaching_turn":
-            raise ValueError("The preview supports quick recall only.")
         match = re.search(r"<teacher_message>\n(.*?)\n</teacher_message>", content, re.S)
         text = match.group(1) if match else "A denominator names equal parts."
+        if role == "updater":
+            from app.models import UpdaterOut
+            return UpdaterOut(drawing_description=None, changes=[
+                ProposedChange(op="add", belief_id=None, new_text=text, evidence_type="reason", quote=text)])
+        if role != "teaching_turn":
+            return self.exam_model.call(role, instructions, content, schema, image)
         return TeachingTurnOut(reply="Could you give me an example?", drawing_description=None,
                                changes=[ProposedChange(op="add", belief_id=None, new_text=text,
                                                        evidence_type="reason", quote=text)])

@@ -1,4 +1,6 @@
 // Export a topic locally without generating new model content.
+import { referenceNotes } from "./reference-notes.js";
+import { studyGuidePath } from "./study-guide.js";
 const line = (value) => String(value ?? "").replace(/[\\`*_{}\[\]<>#|]/g, "\\$&").replace(/\r?\n/g, " ");
 
 export function notesFilename(topic) {
@@ -7,8 +9,36 @@ export function notesFilename(topic) {
   return `${slug || "topic"}-notes.md`;
 }
 
-export function formatNotesMarkdown({ selection, notes = {}, revision = {}, annotations = {}, resources = {}, curatedResources = [] }) {
+export function formatNotesMarkdown({ selection, notes = {}, revision = {}, annotations = {}, resources = {}, curatedResources = [], guide = null }) {
   const output = [`# ${line(selection.topic)}`, "", `${line(selection.subject)} · ${line(selection.level)}`, ""];
+  const reference = referenceNotes(selection);
+  if (reference) {
+    output.push("## Get It? reference notes", "");
+    for (const section of reference.sections) {
+      output.push(`### ${line(section.title)}`, "");
+      for (const point of section.points) output.push(`- ${line(point)}`);
+      output.push("");
+    }
+    output.push("### Worked example", "", line(reference.example.question), "");
+    for (const [index, step] of reference.example.steps.entries()) output.push(`${index + 1}. ${line(step)}`);
+    output.push("", `Common mistake · ${line(reference.mistake)}`, "",
+      `[Curriculum scope reference](<${reference.source}>)`, "");
+  }
+  if (guide) {
+    output.push("## Curriculum study guide", "", line(guide.title), "");
+    for (const section of guide.sections || []) {
+      output.push(`### ${line(section.heading)}`, "");
+      for (const point of section.points || []) output.push(`- ${line(point)}`);
+      output.push("");
+    }
+    if (guide.worked_example) {
+      output.push("### Worked example", "", line(guide.worked_example.question), "");
+      for (const [index, step] of (guide.worked_example.steps || []).entries()) output.push(`${index + 1}. ${line(step)}`);
+      output.push("", `Answer · ${line(guide.worked_example.answer)}`, "");
+    }
+    if (guide.common_mistake) output.push(`Common mistake · ${line(guide.common_mistake.mistake)} ${line(guide.common_mistake.correction)}`, "");
+    output.push("Generated from the curriculum scope. Check against your course materials.", "");
+  }
   const sections = revision.revision?.sections || [];
   if (sections.length) {
     for (const section of sections) {
@@ -86,15 +116,17 @@ export function createNotesExport({ api, profileId, selection }) {
     try {
       const base = `/profiles/${encodeURIComponent(profileId)}/bot`;
       const query = new URLSearchParams(selection);
-      const [notes, revision, annotations, resources, catalogue] = await Promise.all([
+      const guidePath = referenceNotes(selection) ? null : studyGuidePath(selection);
+      const [notes, revision, annotations, resources, catalogue, studyGuide] = await Promise.all([
         api(`${base}/notes?${query}`, undefined, "GET"),
         api(`${base}/notes/revision?${query}`, undefined, "GET"),
         api(`${base}/note-annotations?${query}`, undefined, "GET"),
         api(`${base}/topic-links?${query}`, undefined, "GET"),
         import("./topic-resources.js"),
+        guidePath ? api(guidePath, undefined, "GET").catch(() => null) : null,
       ]);
       const curatedResources = catalogue.topicResources(selection);
-      const url = URL.createObjectURL(new Blob([formatNotesMarkdown({ selection, notes, revision, annotations, resources, curatedResources })], { type: "text/markdown;charset=utf-8" }));
+      const url = URL.createObjectURL(new Blob([formatNotesMarkdown({ selection, notes, revision, annotations, resources, curatedResources, guide: studyGuide?.guide })], { type: "text/markdown;charset=utf-8" }));
       const link = document.createElement("a");
       link.href = url; link.download = notesFilename(selection.topic);
       document.body.append(link); link.click(); link.remove();

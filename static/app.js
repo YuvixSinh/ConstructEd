@@ -13,6 +13,7 @@ import { setupMaterials } from "./materials.js";
 import { setupStudyPlan } from "./study-plan.js";
 import { setupLearnerCheck } from "./learner-check.js";
 import { setupPilotFeedback } from "./pilot-feedback.js";
+import { setupPilotCheckout } from "./pilot-checkout.js";
 import { setupLearningProgress } from "./learning-progress.js";
 import { prepareGraph, graphSummary } from "./graph-data.js";
 import { renderTopicBests, renderLeaderboard, renderProgress, questionMark, renderRubric } from "./score-display.js";
@@ -657,7 +658,7 @@ async function sitExam() {
   busy = true;
   stopClock();
   showError();
-  const stop = waiting(botName() + " is sitting the exam", ["It can only use what's in its notebook.", "The answers are being marked.", "Nearly there."]);
+  const stop = waiting(botName() + " is sitting the exam", ["Writing a new paper on the same topic.", "It can only use what's in its notebook.", "The answers are being marked."]);
   try {
     acceptSession(await api(`/sessions/${session.id}/exam`, {}));
     await finishExam();
@@ -788,6 +789,7 @@ function showResults(r) {
   }
 
   const qs = section("The exam, answer by answer");
+  if (r.distinct_exams) qs.append(el("p", "small", "The two sittings used separately generated questions on the same topic."));
   r.questions.forEach((q, i) => {
     const d = el("details", "question"), sum = el("summary");
     const mark = questionMark(q);
@@ -796,7 +798,8 @@ function showResults(r) {
     if (q.is_transfer) sum.append(el("span", "tag", "New situation"));
     const dl = el("dl");
     const add = (k, ...v) => { const dd = el("dd"); dd.append(...v); dl.append(el("dt", "", k), dd); };
-    add("Before", `${q.before.answer}`);
+    if (q.before.text) add("Earlier test question", q.before.text);
+    add(q.before.text ? "Earlier answer" : "Before", `${q.before.answer}`);
     add("After", el("strong", "", q.after.answer));
     if (!mark.full) add("Correct answer", q.correct_answer);
     add("Belief behind it", ...(q.after.beliefs.length ? q.after.beliefs.map(belief) : [`Nothing ${botName()} was taught answers this.`]));
@@ -921,6 +924,7 @@ $("progress-back").addEventListener("click", goHome);
 setupStudyPlan({ api, profileId, show, goHome, openTopic, subjectName, levelName,
   openReview: (key, onReturn) => reviewUI.openTopic(key, onReturn) });
 setupPilotFeedback({ api, profileId, show, goHome });
+setupPilotCheckout({ api, profileId });
 notesSidebar.update(profileTopics);
 $("leaderboard-level").addEventListener("change", loadLeaderboard);
 $("begin").addEventListener("click", startTeaching);

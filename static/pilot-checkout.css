@@ -1,0 +1,5 @@
+.pilot-checkout-dialog { max-width: min(520px, calc(100vw - 32px)); overflow-wrap: anywhere; }
+.pilot-checkout-dialog .pilot-price { font-size: 1.3rem; font-weight: 700; color: var(--accent-dark); }
+.pilot-checkout-dialog .pilot-checkout-link { display: inline-block; margin: 8px 0; }
+.pilot-checkout-dialog .pilot-reference { font-family: ui-monospace, monospace; font-size: .85rem; }
+.pilot-checkout-dialog .dialog-actions { margin-top: 16px; }

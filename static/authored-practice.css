@@ -1,0 +1,9 @@
+.authored-practice-content { display: grid; gap: 10px; }
+.authored-practice-content > label { margin: 0; }
+.authored-practice-content select { width: 100%; max-width: 36rem; }
+.authored-practice-form { margin: 12px 0; }
+.authored-practice .check-question { min-width: 0; }
+.authored-practice-results, .authored-practice-history { margin-top: 12px; }
+.authored-practice-results > .check-explanation { margin: 6px 0; }
+.authored-attempt-list { padding-left: 1.4em; margin: 4px 0 12px; }
+.authored-practice > .small[role=status]:empty { display: none; }

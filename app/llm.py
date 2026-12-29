@@ -32,6 +32,7 @@ ROLES = {
     "taker": (16000, 120), "marker": (16000, 120),
     "revision": (6000, 90),
     "learner_check": (5000, 90),
+    "study_guide": (4500, 90),
 }
 TRANSIENT_HTTP = {500, 502, 503, 504}
 
@@ -140,7 +141,7 @@ class LLM:
 
     def _open(self, request: Request, timeout: int, role: str):
         """Retry temporary provider failures with a short, bounded backoff."""
-        attempts = 1 if role == "learner_check" else 3
+        attempts = 1 if role in ("learner_check", "study_guide") else 3
         for attempt in range(attempts):
             if attempt and self.spend.exhausted():
                 raise BudgetExceeded("Live teaching has reached its spending limit.")
@@ -173,7 +174,7 @@ class LLM:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{quote(model, safe='')}:generateContent"
         request = Request(url, data=json.dumps(body).encode(),
                           headers={"Content-Type": "application/json", "X-goog-api-key": self.api_key})
-        for attempt in ((1,) if role == "learner_check" else (1, 2)):
+        for attempt in ((1,) if role in ("learner_check", "study_guide") else (1, 2)):
             try:
                 with self._open(request, timeout, role) as response:
                     result = json.load(response)

@@ -13,9 +13,11 @@
 <link rel="stylesheet" href="/static/study.css">
 <link rel="stylesheet" href="/static/study-plan.css">
 <link rel="stylesheet" href="/static/learner-check.css">
+<link rel="stylesheet" href="/static/authored-practice.css">
 <link rel="stylesheet" href="/static/pilot-feedback.css">
 <link rel="stylesheet" href="/static/learning-progress.css">
 <link rel="stylesheet" href="/static/profile-data.css">
+<link rel="stylesheet" href="/static/pilot-checkout.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -174,6 +176,10 @@
     <section class="card feedback-invite" aria-labelledby="feedback-invite-title">
       <div><p class="eyebrow">Optional pilot survey</p><h2 id="feedback-invite-title">Tell us what works</h2><p class="small">Share how useful Get It? has been and what would make it worth using.</p></div>
       <button type="button" class="secondary" id="feedback-open">Give feedback</button>
+    </section>
+    <section class="card feedback-invite" id="pilot-checkout-banner" aria-labelledby="pilot-checkout-banner-title" hidden>
+      <div><p class="eyebrow">Optional paid pilot</p><h2 id="pilot-checkout-banner-title">View the pilot offer</h2><p class="small">Read the price and terms before deciding whether to continue.</p></div>
+      <button type="button" class="secondary" id="pilot-checkout-open">View offer</button>
     </section>
   </section>
 
@@ -453,6 +459,20 @@
     <button type="button" class="primary wide" id="again">Teach something else</button>
   </section>
 </main>
+<dialog id="pilot-checkout-dialog" class="profile-dialog pilot-checkout-dialog" aria-labelledby="pilot-checkout-title">
+  <h2 id="pilot-checkout-title">Paid pilot offer</h2>
+  <p id="pilot-checkout-status" class="small" role="status" aria-live="polite"></p>
+  <div id="pilot-checkout-content" hidden>
+    <p id="pilot-checkout-price" class="pilot-price"></p>
+    <p id="pilot-checkout-description"></p>
+    <p><a id="pilot-checkout-terms" target="_blank" rel="noopener noreferrer">Read the pilot terms</a></p>
+    <p class="small">Checkout opens at Stripe with a random offer reference. Payment and pilot arrangements are confirmed by the operator. Contact <a id="pilot-checkout-support"></a> with questions.</p>
+    <p class="small">Offer reference <span id="pilot-checkout-reference" class="pilot-reference"></span></p>
+    <a id="pilot-checkout-link" class="primary pilot-checkout-link" target="_blank" rel="noopener noreferrer">Continue to Stripe</a>
+  </div>
+  <button type="button" class="secondary" id="pilot-checkout-retry" hidden>Try again</button>
+  <div class="dialog-actions"><button type="button" class="secondary" id="pilot-checkout-close">Close</button></div>
+</dialog>
 <dialog id="profile-data-dialog" class="profile-dialog profile-data-dialog" aria-labelledby="profile-data-title" aria-describedby="profile-data-description">
   <h2 id="profile-data-title">Your profile data</h2>
   <p id="profile-data-description">Download the data saved for this browser profile, or permanently delete it.</p>
