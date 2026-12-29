@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 import tempfile
 import time
@@ -50,6 +51,9 @@ def main():
     args = parser.parse_args()
     if min(vars(args).values()) < 1:
         parser.error("All values must be positive.")
+    # This workload must always use the temporary SQLite files below, even
+    # when the operator's environment points at a shared learner database.
+    os.environ["LEARNER_DATABASE_URL"] = ""
     with tempfile.TemporaryDirectory(prefix="get-it-bench-") as folder:
         memory.DB_PATH = Path(folder) / "memory.sqlite3"
         brains.DB_PATH = Path(folder) / "brains.sqlite3"

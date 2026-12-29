@@ -71,6 +71,14 @@ The graph-recall benchmark runs with `python -m tests.recall_benchmark`. On nine
 
 On the development machine, 20,000 ideas across 20 profiles produced approximately 16.5 MB of database files. One run recorded graph p95 21 ms, recall p95 34 ms and write p95 84 ms, with about 160 mixed iterations per second. Results varied between runs, particularly writes. A separate 10,000-idea single-profile run recorded graph p95 22 ms, recall p95 98 ms and write p95 18 ms. Re-run after changes and on the target host.
 
+The progress overview has a separate isolated SQLite workload.
+
+```powershell
+python -m tools.benchmark_learning_progress --profiles 10 --topics 1000 --attempts 5 --requests 100 --workers 8
+```
+
+One local run with 10,000 topics, 50,000 practice attempts and 50,000 review attempts recorded 32.61 ms p95 across 100 direct overview calls with eight threads. This excludes HTTP, live model calls, concurrent writes and PostgreSQL performance. Results vary with hardware and cache state.
+
 ## Verification and remaining launch decisions
 
 - Run the Python and JavaScript tests described in the [README](../README.md).
