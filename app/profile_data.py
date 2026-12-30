@@ -81,7 +81,7 @@ def _records(db, sql: str, args=(), json_fields=()) -> list[dict]:
 
 
 def export(profile_id: str) -> dict:
-    from . import brains, memory, storage
+    from . import brains, memory, topic_snapshots
 
     assert_active(profile_id)
     memory_data = {}
@@ -93,7 +93,7 @@ def export(profile_id: str) -> dict:
         if bot_id:
             topics = _records(db, "SELECT * FROM topics WHERE bot_id=? ORDER BY topic_key", (bot_id,))
             for topic in topics:
-                topic["snapshot"] = json.loads(storage.unpack_json(topic["snapshot"]))
+                topic["snapshot"] = topic_snapshots.read(db, bot_id, topic["topic_key"], topic["snapshot"])
             memory_data["topics"] = topics
             for table, fields in (
                 ("revision_notes", ("payload",)), ("revision_drafts", ("sources", "payload")),
@@ -142,7 +142,7 @@ def _delete_memory(profile_id: str) -> None:
                 (SELECT id FROM study_materials WHERE bot_id=?)""", (bot,))
             for table in ("learner_checks", "material_terms", "study_materials", "topic_practice_attempts",
                           "topic_practice_checks", "review_attempts", "review_schedule", "note_jobs", "revision_notes",
-                          "revision_drafts", "topic_terms", "terms", "edges", "nodes", "topics", "pilot_feedback"):
+                          "revision_drafts", "topic_terms", "terms", "edges", "nodes", "topic_snapshot_parts", "topics", "pilot_feedback"):
                 db.execute(f"DELETE FROM {table} WHERE bot_id=?", (bot,))
         for table in ("note_annotations", "annotation_topics", "topic_links", "topic_link_topics",
                        "study_plan_settings", "study_plan_focus", "authored_practice_attempts", "pilot_checkout_offers", "belief_repair_checks", "belief_repair_followups",

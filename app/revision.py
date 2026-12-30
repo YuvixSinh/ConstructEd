@@ -25,7 +25,7 @@ def wake_worker() -> None:
 
 def process_pending(bot_id: str | None = None, key: str | None = None, limit: int = 50) -> int:
     """Coalesce saved turns into local note updates. Jobs survive process restarts."""
-    from . import memory, storage
+    from . import memory, storage, topic_snapshots
 
     with closing(memory.connect()) as db:
         if bot_id is not None:
@@ -42,7 +42,7 @@ def process_pending(bot_id: str | None = None, key: str | None = None, limit: in
                 continue
             saved = db.execute("SELECT snapshot FROM topics WHERE bot_id=? AND topic_key=?", (bot, topic_key)).fetchone()
             if saved:
-                ideas = snapshot_sources(saved["snapshot"])
+                ideas = snapshot_sources(topic_snapshots.read(db, bot, topic_key, saved["snapshot"]))
                 update_draft(db, bot, topic_key, ideas)
             db.execute("DELETE FROM note_jobs WHERE bot_id=? AND topic_key=?", (bot, topic_key))
             processed += 1
@@ -145,7 +145,7 @@ def snapshot_sources(snapshot) -> list[dict]:
     """Read only drawing messages needed by notes from a stored topic snapshot."""
     from . import storage
 
-    data = json.loads(storage.unpack_json(snapshot))
+    data = snapshot if isinstance(snapshot, dict) else json.loads(storage.unpack_json(snapshot))
     return sources({"notebook": [Belief.model_validate(b) for b in data["notebook"]],
                     "messages": [Message.model_validate(m) for m in data["messages"]
                                  if m.get("has_drawing") and m.get("drawing_description")]})
@@ -233,7 +233,8 @@ def update_draft(db, bot_id: str, key: str, ideas: list[dict]) -> None:
         # Upgrade existing stores using the previous topic snapshot as a baseline.
         old = db.execute("SELECT snapshot FROM topics WHERE bot_id=? AND topic_key=?", (bot_id, key)).fetchone()
         if old:
-            old_ideas = snapshot_sources(old["snapshot"])
+            from . import topic_snapshots
+            old_ideas = snapshot_sources(topic_snapshots.read(db, bot_id, key, old["snapshot"]))
             if fingerprint(old_ideas) == cached["fingerprint"]:
                 previous = _signatures(old_ideas)
                 payload = json.loads(cached["payload"])
@@ -289,7 +290,7 @@ def _snapshot(bot_id, topic, subject, level):
 
 def local(profile_id: str, request: Request) -> dict:
     """Read the incrementally maintained notes without calling a model."""
-    from . import memory
+    from . import memory, topic_snapshots
 
     key, topic, subject, level = memory.topic_key(request.topic, request.subject, request.level)
     base = {"topic": topic, "subject": subject, "level": level}
@@ -306,10 +307,9 @@ def local(profile_id: str, request: Request) -> dict:
             draft = db.execute("SELECT payload FROM revision_drafts WHERE bot_id=? AND topic_key=?",
                                (bot_id, key)).fetchone()
             if not draft and not polished:
-                from . import storage
                 saved = db.execute("SELECT snapshot FROM topics WHERE bot_id=? AND topic_key=?",
                                    (bot_id, key)).fetchone()
-                ideas = snapshot_sources(saved["snapshot"]) if saved else []
+                ideas = snapshot_sources(topic_snapshots.read(db, bot_id, key, saved["snapshot"])) if saved else []
                 if ideas:
                     update_draft(db, bot_id, key, ideas)
                     draft = db.execute("SELECT payload FROM revision_drafts WHERE bot_id=? AND topic_key=?",

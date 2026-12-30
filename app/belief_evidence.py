@@ -47,14 +47,14 @@ def _key(topic, subject, level):
 
 
 def _belief(db, profile_id, key, belief_id):
-    from . import storage
+    from . import topic_snapshots
     from .models import Belief, Message
 
-    row = db.execute("""SELECT t.snapshot FROM topics t JOIN bots b ON b.bot_id=t.bot_id
+    row = db.execute("""SELECT t.bot_id, t.snapshot FROM topics t JOIN bots b ON b.bot_id=t.bot_id
         WHERE b.profile_id=? AND t.topic_key=?""", (profile_id, key)).fetchone()
     if not row:
         raise HTTPException(404, "This taught topic was not found.")
-    saved = json.loads(storage.unpack_json(row["snapshot"]))
+    saved = topic_snapshots.read(db, row["bot_id"], key, row["snapshot"])
     beliefs = [Belief.model_validate(b) for b in saved["notebook"]]
     belief = next((b for b in beliefs if b.id == belief_id and b.origin == "taught"), None)
     if not belief:
@@ -247,17 +247,18 @@ def scheduled_followups(db, profile_id, cutoff, subject=None, limit=20):
         return []
     # A teaching event can change a belief's history without changing its text.
     # Verify fingerprints in batches so those stale reminders are not offered.
-    from . import storage
+    from . import topic_snapshots
     from .models import Belief
     keys = sorted({row["topic_key"] for row in rows})
     current = {}
     for offset in range(0, len(keys), 200):
         batch = keys[offset:offset + 200]
         slots = ",".join("?" for _ in batch)
-        snapshots = db.execute(f"""SELECT t.topic_key, t.snapshot FROM topics t JOIN bots b ON b.bot_id=t.bot_id
+        snapshots = db.execute(f"""SELECT t.bot_id, t.topic_key, t.snapshot FROM topics t JOIN bots b ON b.bot_id=t.bot_id
             WHERE b.profile_id=? AND t.topic_key IN ({slots})""", (profile_id, *batch))
         for snapshot in snapshots:
-            for item in json.loads(storage.unpack_json(snapshot["snapshot"]))["notebook"]:
+            for item in topic_snapshots.read(db, snapshot["bot_id"], snapshot["topic_key"], snapshot["snapshot"],
+                                             notebook_only=True)["notebook"]:
                 belief = Belief.model_validate(item)
                 if belief.origin == "taught" and belief.status != "replaced":
                     current[(snapshot["topic_key"], belief.id)] = fingerprint(belief)

@@ -188,6 +188,7 @@ def reset_bot(profile_id: str):
             db.execute("DELETE FROM terms WHERE bot_id=?", (bot_id,))
             db.execute("DELETE FROM edges WHERE bot_id=?", (bot_id,))
             db.execute("DELETE FROM nodes WHERE bot_id=?", (bot_id,))
+            db.execute("DELETE FROM topic_snapshot_parts WHERE bot_id=?", (bot_id,))
             db.execute("DELETE FROM topics WHERE bot_id=?", (bot_id,))
         brains.clear_leaderboard(profile_id)
         return profile_bot(profile_id)

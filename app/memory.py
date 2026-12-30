@@ -11,6 +11,7 @@ from pathlib import Path
 
 from . import authored_practice, belief_evidence, curriculum, learner_checks, learning_progress, materials, memory_graph, memory_recall, note_annotations, pilot_checkout, pilot_feedback, pilot_offers, review, revision, storage, study_guides, study_plan, topic_links, topic_practice
 from . import fraction_diagnostics, generated_outcomes, outcome_checks, pilot_trial
+from . import topic_snapshots
 from .memory_api import BotName, profile_bot, router, set_bot
 from .models import Belief, Change, Message, Session
 
@@ -61,6 +62,7 @@ def _initialize(db: sqlite3.Connection) -> None:
         CREATE INDEX IF NOT EXISTS note_jobs_age ON note_jobs(queued_at);
     """)
     memory_recall.initialize(db)
+    topic_snapshots.initialize(db)
     review.initialize(db)
     materials.initialize(db)
     study_plan.initialize(db)
@@ -100,7 +102,7 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
     with (_lock.shared() if os.getenv("LEARNER_DATABASE_URL") else _lock), \
             closing(connect()) as db, storage.bot_write(db, bot_id):
         previous_topic = db.execute("SELECT topic, snapshot FROM topics WHERE bot_id=? AND topic_key=?", (bot_id, key)).fetchone()
-        previous = json.loads(storage.unpack_json(previous_topic["snapshot"])) if previous_topic else {"notebook": [], "messages": []}
+        previous = topic_snapshots.read(db, bot_id, key, previous_topic["snapshot"]) if previous_topic else {"notebook": [], "messages": []}
         # Inline annotations are explicit teaching. Preserve them if an older open
         # lesson later saves a notebook that predates the annotation.
         notebook, messages = list(notebook), list(messages)
@@ -127,20 +129,16 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
             change = Change(message_id=aid, op="add", after=text, evidence_type="reason", quote=text)
             notebook.append(Belief(id=aid, text=text, origin="taught", source_message_id=aid, history=[change]))
             messages.append(Message(id=aid, role="teacher", text=text))
-        # Topic snapshots retain drawing descriptions and references, not image data.
-        snapshot = json.dumps({"notebook": [b.model_dump() for b in notebook],
-                               "messages": [m.model_dump(exclude={"drawing_png"}) for m in messages]},
-                              ensure_ascii=False, separators=(",", ":"))
-        if len(snapshot) >= 4096:
-            snapshot = storage.pack_json(snapshot)
-        if isinstance(db, storage.PostgresConnection) and isinstance(snapshot, str):
-            snapshot = snapshot.encode("utf-8")
         # Preserve an older polished-only record as the baseline during upgrade.
         legacy = db.execute("""SELECT 1 FROM revision_notes n WHERE n.bot_id=? AND n.topic_key=?
             AND NOT EXISTS (SELECT 1 FROM revision_drafts d WHERE d.bot_id=n.bot_id AND d.topic_key=n.topic_key)""",
             (bot_id, key)).fetchone()
         if legacy:
             revision.update_draft(db, bot_id, key, revision.sources({"notebook": notebook, "messages": messages}))
+        # The manifest and changed items are committed in the same transaction.
+        snapshot = topic_snapshots.write(db, bot_id, key, notebook, messages)
+        if isinstance(db, storage.PostgresConnection):
+            snapshot = snapshot.encode("utf-8")
         db.execute("""
             INSERT INTO topics VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(bot_id, topic_key) DO UPDATE SET
@@ -152,7 +150,8 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
             "SELECT * FROM nodes WHERE bot_id=? AND topic_key=?", (bot_id, key))}
         taught = [b for b in notebook if b.origin == "taught"]
         ids = {memory_graph._node_id(bot_id, key, b.id) for b in taught}
-        for node_id in existing.keys() - ids:
+        removed_nodes = existing.keys() - ids
+        for node_id in removed_nodes:
             db.execute("DELETE FROM terms WHERE node_id=?", (node_id,))
             db.execute("DELETE FROM edges WHERE bot_id=? AND (source=? OR target=?)",
                        (bot_id, node_id, node_id))
@@ -163,12 +162,13 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
             node_id = memory_graph._node_id(bot_id, key, b.id)
             activation = min(1.0, 0.3 + 0.12 * len(b.history))
             old = existing.get(node_id)
-            db.execute("""
+            if not old or old["text"] != b.text or old["status"] != b.status or old["activation"] != activation:
+                db.execute("""
                 INSERT INTO nodes VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET text=excluded.text, status=excluded.status,
                     activation=excluded.activation
                 WHERE nodes.text<>excluded.text OR nodes.status<>excluded.status OR nodes.activation<>excluded.activation
-            """, (node_id, bot_id, key, b.id, b.text, b.status, activation))
+                """, (node_id, bot_id, key, b.id, b.text, b.status, activation))
             if not old or old["text"] != b.text or old["status"] != b.status:
                 db.execute("DELETE FROM terms WHERE node_id=?", (node_id,))
                 db.execute("DELETE FROM edges WHERE bot_id=? AND (source=? OR target=?)",
@@ -179,10 +179,25 @@ def _store(bot_id: str, topic: str, subject: str, level: str,
             for message_id in {h.message_id for h in b.history if h.op in ("add", "strengthen", "replace")}:
                 evidence.setdefault(message_id, []).append(node_id)
 
-        memory_graph.link(db, bot_id, key, taught, changed, evidence)
+        # Replaying an unchanged notebook should not rebuild historical pairs.
+        old_evidence = {
+            (h["message_id"], b["id"])
+            for b in previous["notebook"] if b.get("origin", "starting") == "taught" and b.get("status") != "replaced"
+            for h in b.get("history", []) if h["op"] in ("add", "strengthen", "replace")
+        }
+        active_ids = {memory_graph._node_id(bot_id, key, b.id): b.id for b in taught if b.status != "replaced"}
+        new_evidence = {(message_id, active_ids[node_id]) for message_id, members in evidence.items()
+                        for node_id in members if node_id in active_ids}
+        if changed or removed_nodes or old_evidence != new_evidence:
+            memory_graph.link(db, bot_id, key, taught, changed, evidence)
         review.sync(db, bot_id, key, any(b.status == "active" for b in taught), time.time())
-        db.execute("INSERT OR IGNORE INTO note_jobs VALUES (?, ?, ?)", (bot_id, key, time.time()))
-    revision.wake_worker()
+        previous_ideas = revision.snapshot_sources(previous)
+        current_ideas = revision.sources({"notebook": notebook, "messages": messages})
+        notes_changed = revision.fingerprint(previous_ideas) != revision.fingerprint(current_ideas)
+        if notes_changed:
+            db.execute("INSERT OR IGNORE INTO note_jobs VALUES (?, ?, ?)", (bot_id, key, time.time()))
+    if notes_changed:
+        revision.wake_worker()
 
 
 def remember(s: Session) -> None:
@@ -199,11 +214,12 @@ def add_annotation(profile_id: str, topic: str, subject: str, level: str, annota
 def restore(bot_id: str, topic: str, subject: str, level: str) -> dict | None:
     key, _, _, _ = topic_key(topic, subject, level)
     with closing(connect()) as db:
+        db.execute("BEGIN")
         row = db.execute("SELECT snapshot FROM topics WHERE bot_id=? AND topic_key=?",
                          (bot_id, key)).fetchone()
-    if not row:
-        return None
-    data = json.loads(storage.unpack_json(row["snapshot"]))
+        if not row:
+            return None
+        data = topic_snapshots.read(db, bot_id, key, row["snapshot"])
     return {"notebook": [Belief.model_validate(b) for b in data["notebook"]],
             "messages": [Message.model_validate(m) for m in data["messages"]]}
 

@@ -73,14 +73,14 @@ def initialize(db) -> None:
 
 def _snapshot(db, profile_id: str, key: str) -> tuple[str | None, str | None, str, int]:
     """Read the bounded current active ideas in the caller's transaction."""
-    from . import storage
+    from . import topic_snapshots
 
     row = db.execute("""SELECT b.bot_id, t.snapshot FROM bots b
         JOIN topics t ON t.bot_id=b.bot_id WHERE b.profile_id=? AND t.topic_key=?""",
                      (profile_id, key)).fetchone()
     if not row:
         return None, None, "", 0
-    notebook = json.loads(storage.unpack_json(row["snapshot"]))["notebook"]
+    notebook = topic_snapshots.read(db, row["bot_id"], key, row["snapshot"], notebook_only=True)["notebook"]
     selected, seen, size = [], set(), 0
     # Prefer recent ideas when the notebook exceeds the generation budget.
     for belief in reversed(notebook):
