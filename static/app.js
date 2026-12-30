@@ -4,7 +4,6 @@ import { Pad } from "./canvas.js";
 import { setupProfileControls } from "./profile-controls.js";
 import { setupProfileData } from "./profile-data.js";
 import { setupTopicSearch } from "./topic-search.js";
-import { setupNotesSidebar } from "./notes-sidebar.js";
 import { buildNotesHash, parseNotesHash, buildToolsHash, parseToolsHash } from "./notes-route.js";
 import { renderNotesView, stopNotesLive } from "./notes-view.js";
 import { renderTopicTools } from "./topic-tools-view.js";
@@ -27,6 +26,8 @@ import { createLinearWorking } from "./linear-working.js";
 import { prepareGraph, graphSummary } from "./graph-data.js";
 import { renderTopicBests, renderLeaderboard, renderProgress, questionMark, renderRubric } from "./score-display.js";
 import { setupHeroDisclosure } from "./hero-disclosure.js";
+import { DESTINATIONS, shellHash, parseShellHash, screenDestination } from "./shell-routes.js";
+import { setupNotesLibrary } from "./notes-library.js";
 
 setupHeroDisclosure();
 
@@ -52,9 +53,10 @@ let savedBrainsRun = 0;
 let historySnapshot = null;
 let profileReady = false, profileName = null, profileGraph = null, profileTopics = [];
 const topicGraphs = new Map(), graphRequests = new Map();
-let notesSidebar = null, reviewUI = null, progressUI = null, materialsUI = null, learnerCheck = null, trialUI = null, leaderboardRun = 0;
+let reviewUI = null, progressUI = null, materialsUI = null, learnerCheck = null, trialUI = null, leaderboardRun = 0;
 let profileFetchRun = 0, profileLoad = null, lastProfileRefresh = "";
 let currentScreen = "welcome", notesActive = false, notesPrevious = "start";
+let libraryUI = null, lastRoute = null;
 function browserProfileId() {
   let id;
   try { id = localStorage.getItem("gotit-profile"); } catch { /* Storage is optional. */ }
@@ -77,10 +79,8 @@ const botProfilePath = () => `/profiles/${encodeURIComponent(profileId)}/bot`;
 function lockBotName(name) {
   if (!name) return;
   profileName = name;
-  $("header-bot-name").textContent = name;
-  $("global-bot").hidden = false;
-  $("notes-toggle").hidden = false;
-  $("reset-memory").hidden = false;
+  $("settings-bot-name").textContent = name;
+  $("app-nav").hidden = false;
   if (session) { session.bot_name = name; updateNames(); }
   $("setup-description").textContent = `Choose the next topic to teach ${name}.`;
 }
@@ -90,7 +90,6 @@ function applyBotProfile(data) {
   profileGraph = data.graph;
   profileTopics = Array.isArray(data.topics) ? data.topics : [];
   renderTopicBests(data.progression, subjectName, levelName, data.progression_totals);
-  notesSidebar?.update(profileTopics);
   reviewUI?.refresh();
   const ideas = profileGraph.total_nodes ?? profileGraph.nodes?.length ?? 0, topics = data.topic_count ?? profileTopics.length;
   $("profile-summary").textContent = `${profileName} has ${ideas} ${ideas === 1 ? "idea" : "ideas"} across ${topics} ${topics === 1 ? "topic" : "topics"}.`;
@@ -364,6 +363,7 @@ function renderBrain(method, host, value) {
   }
 }
 function showHeroBrain() {
+  if (!document.querySelector(".shell-disclosure")?.open) return;
   if (!brain) return;
   const host = $("brain-hero");
   const graph = profileGraph;
@@ -406,22 +406,56 @@ function show(name) {
   currentScreen = name;
   if (session) updateNames();
   for (const s of document.querySelectorAll(".screen")) s.hidden = s.id !== "screen-" + name;
+  if (name === "start") setHomePath("choose");
   window.scrollTo(0, 0);
   $("log").scrollTop = $("log").scrollHeight;
   const h = [...$("screen-" + name).querySelectorAll("h1")].find((x) => x.offsetParent);
   h?.focus({ preventScroll: true });
   if (name === "start") {
-    setHomePath("choose");
     trialUI?.refresh();
     $("active-lesson").hidden = !session;
     if (session) $("active-lesson-topic").textContent = session.focus || session.topic;
-    loadSavedBrains(); loadLeaderboard();
   }
-  if (name === "learning-progress") progressUI?.refresh();
+  if (name === "learning-progress") { progressUI?.refresh(); loadSavedBrains(); loadLeaderboard(); }
+  if (name === "library") libraryUI?.refresh();
+  updateNavigation();
 }
 
-function syncNotesRoute() {
+function updateNavigation() {
+  const destination = screenDestination(currentScreen, $("screen-start").dataset.path,
+    currentScreen === "notes" ? parseToolsHash(location.hash)?.mode : null);
+  for (const button of $("app-nav").querySelectorAll("[data-destination]")) {
+    if (button.dataset.destination === destination) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  }
+}
+
+function syncNotesRoute(force = false) {
   if (!profileName) return;
+  const routeKey = JSON.stringify([location.hash, history.state?.beliefId || null, history.state?.workspaceScreen || null]);
+  if (!force && routeKey === lastRoute) return;
+  lastRoute = routeKey;
+  const destination = parseShellHash(location.hash);
+  if (destination) {
+    notesActive = false;
+    // A topic link can be opened from a live lesson or its results. Returning
+    // through browser history should restore that view, including its drafts.
+    const previous = history.state?.workspaceScreen;
+    if (previous && ((previous === "history" && historySnapshot) ||
+        (session && ["meet", "teach", "reflect", "quick-results", "results"].includes(previous)))) {
+      show(previous);
+      if (previous === "teach") startClock();
+      if (previous === "results") placeBrain();
+      return;
+    }
+    if (currentScreen === "teach") stopClock();
+    const screen = { home: "start", teach: "start", learn: "learn", notes: "library",
+      progress: "learning-progress", settings: "settings" }[destination];
+    show(screen);
+    if (destination === "teach") { setHomePath("teach"); updateNavigation(); $("teach-setup-title").focus({ preventScroll: true }); }
+    if (destination === "home") showHeroBrain();
+    return;
+  }
   const tools = parseToolsHash(location.hash);
   const selection = tools?.selection || parseNotesHash(location.hash);
   if (selection) {
@@ -429,18 +463,32 @@ function syncNotesRoute() {
     notesActive = true;
     show("notes");
     const options = { selection, api, profileId, subjectName, levelName };
-    if (tools) renderTopicTools({ ...options, mode: tools.mode, beliefId: history.state?.beliefId });
+    if (tools) renderTopicTools({ ...options, mode: tools.mode, beliefId: history.state?.beliefId, openTools: openTopicTools });
     else renderNotesView(options);
   } else if (notesActive) {
     notesActive = false;
     show(notesPrevious);
   }
 }
+function rememberWorkspaceScreen() {
+  if (!parseShellHash(location.hash) ||
+      !["meet", "teach", "reflect", "quick-results", "results", "history"].includes(currentScreen)) return;
+  history.replaceState({ ...history.state, workspaceScreen: currentScreen }, "", location.href);
+}
+function navigateShell(destination) {
+  if (!DESTINATIONS.includes(destination) || busy || !profileName) return;
+  const hash = shellHash(destination);
+  if (location.hash !== hash) { rememberWorkspaceScreen(); history.pushState(null, "", hash); }
+  else if (history.state?.workspaceScreen) history.replaceState(null, "", hash);
+  syncNotesRoute(true);
+}
 function openTopic(topic) {
+  rememberWorkspaceScreen();
   history.pushState({ notesNavigation: true }, "", buildNotesHash(topic));
   syncNotesRoute();
 }
 function openTopicTools(topic, mode) {
+  rememberWorkspaceScreen();
   history.pushState({ notesNavigation: true, beliefId: topic.belief_id || null }, "", buildToolsHash(topic, mode));
   syncNotesRoute();
 }
@@ -449,14 +497,9 @@ function openBelief(topic) {
 }
 function goHome() {
   if (busy) return;
-  if (notesActive) {
-    history.pushState(null, "", location.pathname + location.search);
-    notesActive = false;
-  }
   historySnapshot = null;
   if (!profileName) { show("welcome"); return; }
-  show("start");
-  showHeroBrain();
+  navigateShell("home");
 }
 const remember = (id) => { try { id ? sessionStorage.setItem("gotit", id) : sessionStorage.removeItem("gotit"); } catch { /* storage is optional */ } };
 
@@ -480,6 +523,7 @@ async function begin(body) {
     await waitForLesson();
   } catch (e) {
     show("start");
+    setHomePath("teach"); updateNavigation();
     if (e.preparation) showError(e.message, "Edit topic", () => { showError(); $("topic").focus(); });
     else showError(e.message);
   } finally {
@@ -886,8 +930,7 @@ function leave() {
   remember(null);
   for (const k of Object.keys(drawings)) delete drawings[k];
   showError();
-  show("start");
-  showHeroBrain();
+  goHome();
 }
 async function closeLesson() {
   if (busy) return;
@@ -915,15 +958,24 @@ async function restoreSessionView() {
       if (session.state === "error") showError(session.error, "Try the exam again", sitExam);
     } else await waitForLesson();
 }
-async function resume() {
+async function resume(restoreView = true) {
   let id = null;
   try { id = sessionStorage.getItem("gotit"); } catch { /* storage is optional */ }
   if (!id) return;
   try {
     acceptSession(await api("/sessions/" + id));
-    if (session.state === "closed" || session.state === "archived") { leave(); return; }
-    await restoreSessionView();
-  } catch { leave(); }
+    if (session.state === "closed" || session.state === "archived") {
+      if (restoreView) leave(); else { session = null; remember(null); }
+      return;
+    }
+    if (restoreView) await restoreSessionView();
+    else {
+      $("active-lesson").hidden = false;
+      $("active-lesson-topic").textContent = session.focus || session.topic;
+    }
+  } catch {
+    if (restoreView) leave(); else { session = null; remember(null); }
+  }
 }
 
 setupProfileData({ api, profileId });
@@ -935,6 +987,13 @@ setupProfileControls({
   afterReset: () => { topicGraphs.clear(); graphRequests.clear(); if (session) leave(); loadSavedBrains(); loadLeaderboard(); },
   afterRename: loadLeaderboard,
 });
+libraryUI = setupNotesLibrary({ api, profileId, openTopic, subjectName, levelName });
+$("app-nav").querySelectorAll("[data-destination]").forEach((button) => {
+  button.addEventListener("click", () => navigateShell(button.dataset.destination));
+});
+document.querySelector(".shell-disclosure").addEventListener("toggle", (event) => {
+  if (event.currentTarget.open) showHeroBrain();
+});
 
 $("topic-form").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -943,7 +1002,7 @@ $("topic-form").addEventListener("submit", (e) => {
   begin({ topic });
 });
 setupTopicSearch(api);
-setupLearningPaths({ api, show, goHome, openTopic, openTools: openTopicTools });
+setupLearningPaths({ api, show, goHome, openTopic, openTools: openTopicTools, navigate: navigateShell });
 const drawingConfirmation = setupDrawingConfirmation({ api, getSession: () => session, onError: failed,
   onSaved: () => announceNotesUpdated(profileId),
   onComplete: (next, pending, action) => {
@@ -990,14 +1049,13 @@ window.addEventListener("teach-correction", (event) => {
   const selection = event.detail;
   if (busy || !selection?.topic) return;
   goHome();
-  setHomePath("teach");
+  navigateShell("teach");
   for (const key of ["subject", "level"]) {
     if ([...$(key).options].some((option) => option.value === selection[key])) $(key).value = selection[key];
   }
   $("topic").value = String(selection.topic).slice(0, 80);
   $("topic").focus();
 });
-notesSidebar = setupNotesSidebar({ api, profileId, subjectName, levelName, openTopic });
 materialsUI = setupMaterials({ api, profileId, show, goHome, showError,
   openCheck: (item) => learnerCheck.open(item, () => show("materials")), getLesson: () => session && ({
   topic: session.curriculum?.topic || session.topic, subject: session.subject, level: session.level
@@ -1008,12 +1066,7 @@ reviewUI = setupReview({ api, profileId, show, goHome, openTopic, subjectName, l
 progressUI = setupLearningProgress({ api, profileId, container: "learning-progress", subjectName, levelName,
   openTopic, openBelief, openOutcome: (topic) => openTopicTools(topic, "outcome"),
   openReview: (key) => reviewUI.openTopic(key, () => show("learning-progress"), "progress"),
-  openPractice: (topic) => {
-    openTopicTools(topic, "practice");
-    const details = document.querySelector(".topic-practice details");
-    if (details) { details.open = true; details.querySelector("summary")?.focus(); }
-  } });
-$("progress-open").addEventListener("click", () => show("learning-progress"));
+  openPractice: (topic) => openTopicTools(topic, "practice") });
 $("progress-back").addEventListener("click", goHome);
 setupStudyPlan({ api, profileId, show, goHome, openTopic, subjectName, levelName,
   openBelief,
@@ -1022,7 +1075,6 @@ setupStudyPlan({ api, profileId, show, goHome, openTopic, subjectName, levelName
 setupPilotFeedback({ api, profileId, show, goHome });
 setupPilotCheckout({ api, profileId });
 trialUI = setupPilotTrial({ api, profileId });
-notesSidebar.update(profileTopics);
 $("leaderboard-level").addEventListener("change", loadLeaderboard);
 $("begin").addEventListener("click", startTeaching);
 $("chat-form").addEventListener("submit", (e) => { e.preventDefault(); sendText(); });
@@ -1051,16 +1103,18 @@ document.querySelector(".skip").addEventListener("click", (event) => {
 });
 $("notes-back").addEventListener("click", () => {
   if (history.state?.notesNavigation) history.back();
-  else { history.replaceState(null, "", location.pathname + location.search); syncNotesRoute(); }
+  else { history.replaceState(null, "", shellHash("notes")); syncNotesRoute(); }
 });
 $("resume-lesson").addEventListener("click", async () => {
   if (busy || !session) return;
+  navigateShell("teach");
   busy = true;
   try { await restoreSessionView(); }
   catch (e) { showError(e.message); }
   finally { busy = false; }
 });
-window.addEventListener("hashchange", syncNotesRoute);
+window.addEventListener("hashchange", () => syncNotesRoute());
+window.addEventListener("popstate", () => syncNotesRoute());
 api("/health").then((h) => {
   if (h.live) return;
   $("live-off").hidden = false;
@@ -1084,7 +1138,7 @@ async function initialise() {
     if (!profileName) { welcome.ready(); show("welcome"); return; }
     show("start");
     syncNotesRoute();
-    await resume();
+    await resume(!location.hash);
   } catch (error) {
     console.error("Could not initialise the learner profile.", error);
     profileLoad = null;

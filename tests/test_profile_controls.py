@@ -6,7 +6,7 @@ from tests.test_landing import markup
 def test_reset_requires_a_labelled_confirmation():
     elements = markup()
     ids = {attrs["id"]: (tag, attrs) for tag, attrs in elements if "id" in attrs}
-    assert ids["reset-memory"][0] == "button"
+    assert ids["settings-reset"][0] == "button"
     assert ids["reset-memory-dialog"][0] == "dialog"
     assert ids["reset-memory-dialog"][1]["aria-labelledby"] == "reset-memory-title"
     assert ids["reset-memory-dialog"][1]["aria-describedby"] == "reset-memory-description"

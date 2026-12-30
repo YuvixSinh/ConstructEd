@@ -26,42 +26,57 @@
 <link rel="stylesheet" href="/static/belief-evidence.css">
 <link rel="stylesheet" href="/static/physics-challenge.css">
 <link rel="stylesheet" href="/static/workspace-layout.css">
+<link rel="stylesheet" href="/static/product-shell.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <button class="brand" id="home" type="button" aria-label="Get It? home"><span class="brand-mark" aria-hidden="true">?</span> Get It?</button>
-  <span class="top-note">AI teaching studio</span>
-  <button type="button" class="secondary" id="profile-data-open" aria-haspopup="dialog">Profile data</button>
-  <button type="button" class="secondary" id="notes-toggle" aria-controls="notes-sidebar" aria-expanded="false" hidden>Notes</button>
-  <div class="global-bot" aria-label="Your persistent bot" id="global-bot" hidden>
-    <details class="bot-menu">
-      <summary><span class="bot-label">Your bot </span><strong id="header-bot-name">Pip</strong> <span aria-hidden="true">⌄</span></summary>
-      <div class="bot-menu-actions">
-        <button type="button" class="secondary" id="rename-bot">Rename bot</button>
-        <button type="button" class="secondary" id="reset-memory" hidden>Reset topic memory</button>
-      </div>
-    </details>
-  </div>
-  <p class="small" id="profile-status" role="status" aria-live="polite"></p>
+  <nav class="app-nav" id="app-nav" aria-label="Main navigation" hidden>
+    <button type="button" data-destination="home">Home</button>
+    <button type="button" data-destination="teach">Teach</button>
+    <button type="button" data-destination="learn">Learn</button>
+    <button type="button" data-destination="notes">Notes</button>
+    <button type="button" data-destination="progress">Progress</button>
+    <button type="button" data-destination="settings">Settings</button>
+  </nav>
 </header>
-<div class="notes-backdrop" id="notes-backdrop" aria-hidden="true" hidden></div>
-<aside class="notes-sidebar" id="notes-sidebar" aria-labelledby="notes-title" aria-hidden="true" inert>
-  <div class="notes-header">
-    <p class="notes-kicker">Learning library</p>
-    <div class="notes-heading"><h2 id="notes-title">Bot notes</h2><button type="button" class="secondary" id="notes-close">Close</button></div>
-    <p class="small">Explore subjects, study levels and your bot's taught ideas.</p>
-  </div>
-  <div class="notes-search">
-    <label for="notes-search">Search notes topics</label>
-    <input type="search" id="notes-search" placeholder="Search all subjects" autocomplete="off">
-    <p class="small" id="notes-search-status" role="status"></p>
-  </div>
-  <nav id="notes-search-results" aria-label="Search results" hidden></nav>
-  <nav id="notes-tree" aria-label="Subjects and topics"></nav>
-</aside>
 
 <main id="main" tabindex="-1">
+  <section class="screen shell-page" id="screen-library" hidden>
+    <div class="shell-heading"><h1 tabindex="-1">Notes library</h1><p class="lead">Find notes from what you have taught your bot.</p></div>
+    <div class="library-tabs" aria-label="Library view">
+      <button type="button" data-library-mode="saved" aria-pressed="true">Your topics</button>
+      <button type="button" data-library-mode="curriculum" aria-pressed="false">Browse curriculum</button>
+    </div>
+    <div class="library-filters">
+      <div><label for="library-subject">Subject</label><select id="library-subject"></select></div>
+      <div><label for="library-level">Level</label><select id="library-level"></select></div>
+      <div><label for="library-search">Search topics</label><input id="library-search" type="search" maxlength="80" placeholder="Search topics"></div>
+    </div>
+    <p class="small" id="library-status" role="status"></p>
+    <div class="library-list" id="library-list"></div>
+    <button type="button" class="secondary" id="library-more" hidden>Load more</button>
+  </section>
+  <section class="screen shell-page" id="screen-settings" hidden>
+    <div class="shell-heading"><h1 tabindex="-1">Settings</h1><p class="lead">Manage your bot and this browser profile.</p></div>
+    <div class="settings-list">
+      <div class="settings-row"><div><h2>Bot name</h2><p class="small" id="settings-bot-name"></p></div><button type="button" class="secondary" id="settings-rename" aria-haspopup="dialog">Rename</button></div>
+      <div class="settings-row"><div><h2>Topic memory</h2><p class="small">Clear your bot's learned ideas across topics.</p></div><button type="button" class="secondary" id="settings-reset" aria-haspopup="dialog">Reset memory</button></div>
+      <div class="settings-row"><div><h2>Profile data</h2><p class="small">Download or delete data saved for this browser.</p></div><button type="button" class="secondary" id="settings-data" aria-haspopup="dialog">Manage data</button></div>
+    </div>
+    <p class="small" id="profile-status" role="status" aria-live="polite"></p>
+    <div id="settings-extras">
+    <section class="card feedback-invite" aria-labelledby="feedback-invite-title">
+      <div><p class="eyebrow">Optional pilot survey</p><h2 id="feedback-invite-title">Tell us what works</h2><p class="small">Share how useful Get It? has been and what would make it worth using.</p></div>
+      <button type="button" class="secondary" id="feedback-open">Give feedback</button>
+    </section>
+    <section class="card feedback-invite" id="pilot-checkout-banner" aria-labelledby="pilot-checkout-banner-title" hidden>
+      <div><p class="eyebrow">Optional paid pilot</p><h2 id="pilot-checkout-banner-title">View the pilot offer</h2><p class="small">Read the price and terms before deciding whether to continue.</p></div>
+      <button type="button" class="secondary" id="pilot-checkout-open">View offer</button>
+    </section>
+    </div>
+  </section>
   <section class="screen notes-page" id="screen-notes" hidden>
     <button type="button" class="secondary notes-back" id="notes-back">← Back</button>
     <div class="notes-page-heading">
@@ -103,7 +118,7 @@
       <button type="button" class="secondary" id="resume-lesson">Return to lesson</button>
     </div>
     <section class="path-picker" aria-labelledby="path-title">
-      <h1 id="path-title" tabindex="-1">What would you like to do?</h1>
+      <h1 id="path-title" tabindex="-1">Your study workspace</h1>
       <div class="path-options">
         <button type="button" class="path-option" id="hero-lesson-setup" aria-controls="topic-form" aria-expanded="false">
           <strong>Teach your bot</strong><span>Explain a topic, then see your bot take a test.</span>
@@ -113,16 +128,11 @@
         </button>
       </div>
     </section>
-    <section class="card review-banner" id="review-banner" aria-labelledby="review-banner-title" hidden>
-      <div class="review-banner-icon" aria-hidden="true">↻</div>
-      <div class="review-banner-copy"><p class="eyebrow">Recall practice</p><h2 id="review-banner-title">Your review queue</h2><p class="small" id="review-status" role="status">Checking your queue…</p></div>
-      <button type="button" class="secondary" id="review-start" disabled>Review topics</button>
-    </section>
     <div class="landing-grid" id="teaching-setup">
-      <button type="button" class="secondary path-back" id="teaching-setup-back">Back to choices</button>
+      <button type="button" class="secondary path-back" id="teaching-setup-back">Back to home</button>
       <div>
         <form id="topic-form" class="card setup-card">
-          <div class="section-heading"><span class="section-number">01</span><div><h2>Set up your lesson</h2><p class="small" id="setup-description">Choose what to teach your bot.</p></div></div>
+          <div class="section-heading"><div><h1 tabindex="-1" id="teach-setup-title">Set up your lesson</h1><p class="small" id="setup-description">Choose what to teach your bot.</p></div></div>
           <div class="setup-fields">
             <div><label for="subject">Subject</label><select id="subject" name="subject"><option value="maths">Maths</option><option value="science">Science</option><option value="biology">Biology</option><option value="chemistry">Chemistry</option><option value="physics">Physics</option><option value="computing">Computing</option><option value="english">English</option><option value="history">History</option><option value="geography">Geography</option><option value="business">Business</option><option value="economics">Economics</option><option value="psychology">Psychology</option><option value="sociology">Sociology</option><option value="religious_studies">Religious studies</option><option value="french">French</option><option value="spanish">Spanish</option><option value="german">German</option><option value="other">Other</option></select></div>
             <div><label for="level">Level</label><select id="level" name="level"><option value="foundation">KS3</option><option value="standard" selected>GCSE</option><option value="challenge">A-level</option></select></div>
@@ -150,51 +160,7 @@
         <p class="live-off" id="live-off" hidden>Live teaching is unavailable right now. Please check the Gemini configuration or try again later.</p>
         <p class="small privacy-note">In live lessons, your messages and drawings are sent to Gemini to create your bot's replies. Please don't include personal details.</p>
       </div>
-      <aside class="card leaderboard" id="sample-leaderboard" aria-labelledby="leaderboard-title">
-        <div class="section-heading"><span class="section-number">02</span><div><h2 id="leaderboard-title">Bot leaderboard</h2><p class="small">Overall points</p></div></div>
-        <p class="small" id="leaderboard-scoring-help">Each topic contributes its best completed score. Improve a topic or teach a new one to earn more points.</p>
-        <div class="leaderboard-filter"><label for="leaderboard-level">Study level</label><select id="leaderboard-level"><option value="">All levels</option><option value="foundation">KS3</option><option value="standard">GCSE</option><option value="challenge">A-level</option></select></div>
-        <ol class="rank-list" id="leaderboard-list"></ol>
-        <p class="small" id="leaderboard-status" role="status">Loading scores…</p>
-      </aside>
     </div>
-    <details class="home-tools"><summary>Study tools and account</summary>
-    <figure class="hero-art">
-      <div class="brain-stage" id="brain-hero"></div>
-      <figcaption><span id="brain-hero-label">Your bot's brain</span> <span id="brain-hero-caption"></span></figcaption>
-      <details id="brain-legend-wrap" hidden><summary>About the brain view</summary><p id="brain-legend" class="small"></p></details>
-    </figure>
-    <div class="study-shortcuts">
-    <section class="card plan-banner" aria-labelledby="plan-banner-title">
-      <div class="plan-icon" aria-hidden="true">▦</div>
-      <div class="plan-banner-copy"><p class="eyebrow">Exam preparation</p><h2 id="plan-banner-title">Revision plan</h2><p class="small">Schedule saved reviews and learning follow-ups before an exam.</p></div>
-      <button type="button" class="secondary" id="plan-open">Open plan</button>
-    </section>
-    <section class="card plan-banner" aria-labelledby="progress-banner-title">
-      <div class="plan-icon" aria-hidden="true">↗</div>
-      <div class="plan-banner-copy"><p class="eyebrow">Study activity</p><h2 id="progress-banner-title">Learning progress</h2><p class="small">See your practice, self-rated reviews and bot knowledge checks.</p></div>
-      <button type="button" class="secondary" id="progress-open">View progress</button>
-    </section>
-    </div>
-    <section class="card saved-brains" id="saved-brains" aria-labelledby="saved-brains-title" hidden>
-      <h2 id="saved-brains-title">Your bot's learning</h2>
-      <p class="small" id="profile-summary">Explore what your bot has learned by topic.</p>
-      <section class="topic-bests" id="profile-topic-bests" aria-labelledby="topic-bests-title" hidden>
-        <h3 id="topic-bests-title">Topic bests</h3>
-        <p class="small" id="profile-points"></p>
-        <ul id="topic-bests-list"></ul>
-      </section>
-      <div id="saved-brain-list" aria-live="polite"></div>
-    </section>
-    <section class="card feedback-invite" aria-labelledby="feedback-invite-title">
-      <div><p class="eyebrow">Optional pilot survey</p><h2 id="feedback-invite-title">Tell us what works</h2><p class="small">Share how useful Get It? has been and what would make it worth using.</p></div>
-      <button type="button" class="secondary" id="feedback-open">Give feedback</button>
-    </section>
-    <section class="card feedback-invite" id="pilot-checkout-banner" aria-labelledby="pilot-checkout-banner-title" hidden>
-      <div><p class="eyebrow">Optional paid pilot</p><h2 id="pilot-checkout-banner-title">View the pilot offer</h2><p class="small">Read the price and terms before deciding whether to continue.</p></div>
-      <button type="button" class="secondary" id="pilot-checkout-open">View offer</button>
-    </section>
-    </details>
   </section>
 
   <section class="screen learn-page" id="screen-learn" hidden>
@@ -416,6 +382,40 @@
       <button type="button" class="secondary" id="linear-working-open">Practise working</button>
     </section>
     <div id="learning-progress"></div>
+    <section class="card review-banner" id="review-banner" aria-labelledby="review-banner-title" hidden>
+      <div class="review-banner-icon" aria-hidden="true">↻</div>
+      <div class="review-banner-copy"><p class="eyebrow">Recall practice</p><h2 id="review-banner-title">Your review queue</h2><p class="small" id="review-status" role="status">Checking your queue…</p></div>
+      <button type="button" class="secondary" id="review-start" disabled>Review topics</button>
+    </section>
+    <section class="card plan-banner" aria-labelledby="plan-banner-title">
+      <div class="plan-icon" aria-hidden="true">▦</div>
+      <div class="plan-banner-copy"><p class="eyebrow">Exam preparation</p><h2 id="plan-banner-title">Revision plan</h2><p class="small">Schedule saved reviews and learning follow-ups before an exam.</p></div>
+      <button type="button" class="secondary" id="plan-open">Open plan</button>
+    </section>
+    <details class="shell-disclosure"><summary>Bot details</summary>
+    <figure class="hero-art">
+      <div class="brain-stage" id="brain-hero"></div>
+      <figcaption><span id="brain-hero-label">Your bot's brain</span> <span id="brain-hero-caption"></span></figcaption>
+      <details id="brain-legend-wrap" hidden><summary>About the brain view</summary><p id="brain-legend" class="small"></p></details>
+    </figure>
+    <section class="card saved-brains" id="saved-brains" aria-labelledby="saved-brains-title" hidden>
+      <h2 id="saved-brains-title">Your bot's learning</h2>
+      <p class="small" id="profile-summary">Explore what your bot has learned by topic.</p>
+      <section class="topic-bests" id="profile-topic-bests" aria-labelledby="topic-bests-title" hidden>
+        <h3 id="topic-bests-title">Topic bests</h3>
+        <p class="small" id="profile-points"></p>
+        <ul id="topic-bests-list"></ul>
+      </section>
+      <div id="saved-brain-list" aria-live="polite"></div>
+    </section>
+      <aside class="card leaderboard" id="sample-leaderboard" aria-labelledby="leaderboard-title">
+        <div class="section-heading"><span class="section-number">02</span><div><h2 id="leaderboard-title">Bot leaderboard</h2><p class="small">Overall points</p></div></div>
+        <p class="small" id="leaderboard-scoring-help">Each topic contributes its best completed score. Improve a topic or teach a new one to earn more points.</p>
+        <div class="leaderboard-filter"><label for="leaderboard-level">Study level</label><select id="leaderboard-level"><option value="">All levels</option><option value="foundation">KS3</option><option value="standard">GCSE</option><option value="challenge">A-level</option></select></div>
+        <ol class="rank-list" id="leaderboard-list"></ol>
+        <p class="small" id="leaderboard-status" role="status">Loading scores…</p>
+      </aside>
+    </details>
   </section>
   <section class="screen plan-page" id="screen-linear-working" hidden>
     <button type="button" class="secondary notes-back" id="linear-working-back">← Back</button>

@@ -93,6 +93,37 @@ def personal_topics(profile_id: str, subject: Subject, level: Level):
     return {"topics": [dict(row) for row in rows]}
 
 
+@router.get("/api/profiles/{profile_id}/bot/library")
+def topic_library(profile_id: str, subject: Subject | None = None, level: Level | None = None,
+                  q: str = Query("", max_length=80), after: str = Query("", max_length=180),
+                  limit: int = Query(30, ge=1, le=100)):
+    """Page through taught, annotated and linked topics across the whole library."""
+    from . import memory
+
+    clauses, params = ["topic_key>?"], [profile_id, profile_id, profile_id, after]
+    if subject is not None:
+        clauses.append("subject=?")
+        params.append(subject)
+    if level is not None:
+        clauses.append("level=?")
+        params.append(level)
+    term = q.strip().lower().replace("!", "!!").replace("%", "!%").replace("_", "!_")
+    if term:
+        clauses.append("LOWER(topic) LIKE ? ESCAPE '!'")
+        params.append("%" + term + "%")
+    params.append(limit + 1)
+    with closing(memory.connect()) as db:
+        rows = db.execute("""SELECT topic_key, MIN(topic) AS topic, subject, level FROM (
+            SELECT t.topic_key, t.topic, t.subject, t.level FROM topics t JOIN bots b ON b.bot_id=t.bot_id
+                WHERE b.profile_id=?
+            UNION ALL SELECT topic_key, topic, subject, level FROM annotation_topics WHERE profile_id=?
+            UNION ALL SELECT topic_key, topic, subject, level FROM topic_link_topics WHERE profile_id=?
+        ) AS personal WHERE """ + " AND ".join(clauses) +
+            " GROUP BY topic_key, subject, level ORDER BY topic_key LIMIT ?", params).fetchall()
+    return {"topics": [dict(row) for row in rows[:limit]],
+            "next": rows[limit - 1]["topic_key"] if len(rows) > limit else None}
+
+
 @router.get("/api/profiles/{profile_id}/bot/topic-search")
 def search_personal_topics(profile_id: str, q: str = Query(min_length=2, max_length=80)):
     from . import memory

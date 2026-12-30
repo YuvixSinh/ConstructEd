@@ -1,0 +1,240 @@
+/* Shared workspace styles. Loaded after the individual feature styles. */
+:root {
+  --ink: #20252d;
+  --soft: #596370;
+  --line: #dce1e7;
+  --wash: #f5f6f8;
+  --card: #fff;
+  --accent: #4149b5;
+  --accent-dark: #303890;
+  --accent-wash: #eef0ff;
+  --round: 12px;
+  --workspace-gutter: clamp(14px, 2.2vw, 32px);
+}
+
+body { font-size: 16px; line-height: 1.55; }
+main { padding: 20px var(--workspace-gutter) 48px; }
+.screen { max-width: none; margin: 0; animation: none; }
+.screen.narrow { max-width: 680px; margin: 0 auto; }
+.screen.results { max-width: 900px; margin: 0 auto; }
+.screen h1 { font-size: clamp(1.65rem, 2.6vw, 2.35rem); line-height: 1.15; letter-spacing: -.025em; }
+.screen h2 { font-size: 1.2rem; }
+.screen h3 { font-size: 1.03rem; }
+.lead { font-size: 1.05rem; }
+.small { font-size: .9rem; }
+.card, .panel { border: 1px solid var(--line); border-radius: var(--round); box-shadow: none; }
+.card { padding: clamp(15px, 2vw, 24px); }
+.screen:not([hidden]) .card, .screen:not([hidden]) .panel { animation: none; }
+
+button { border-radius: 8px; padding: .55em .95em; min-height: 42px; background: #e9edf1; }
+button:active:not(:disabled), button:not(:disabled):hover { transform: none; }
+button:hover:not(:disabled) { background: #dfe4ea; }
+.primary { background: var(--accent); color: #fff; white-space: normal; }
+.primary:hover:not(:disabled) { background: var(--accent-dark); box-shadow: none; }
+.secondary { background: var(--accent-wash); color: var(--accent-dark); }
+.secondary:hover:not(:disabled) { background: #e1e5ff; }
+.link { background: transparent; border-radius: 6px; }
+.link:hover:not(:disabled) { background: var(--wash); }
+input, textarea, select, .landing select {
+  border: 1px solid #a9b2be;
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+input, textarea { padding: .65em .8em; }
+select, .landing select { padding: .55em .75em; min-height: 42px; }
+select:focus-visible { box-shadow: none; }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible,
+summary:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The primary destinations remain visible and use the same treatment on every page. */
+.top {
+  max-width: none;
+  margin: 0;
+  padding: 8px var(--workspace-gutter);
+  gap: 16px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.top .brand { padding: 0; white-space: nowrap; font-size: 1.15rem; }
+.brand-mark { border-radius: 7px; }
+.top-note { display: none; }
+.app-nav { display: flex; align-items: center; gap: 2px; flex: 1 1 auto; }
+.app-nav[hidden] { display: none !important; }
+.app-nav [data-destination] {
+  min-height: 40px;
+  padding: .5em .8em;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--soft);
+  font-size: .93rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.app-nav [data-destination]:hover { background: var(--wash); color: var(--ink); }
+.app-nav [aria-current="page"], .app-nav [data-destination][aria-current="page"] {
+  background: var(--accent-wash);
+  color: var(--accent-dark);
+  box-shadow: none;
+}
+
+/* Home and the teaching workspace. */
+.path-picker { padding: 12px 0 20px; }
+.path-options { max-width: 900px; gap: 12px; margin-top: 16px; }
+.path-option {
+  padding: clamp(15px, 2vw, 24px);
+  border-radius: var(--round);
+  background: var(--card);
+}
+.path-option strong { font-size: 1.12rem; color: var(--ink); }
+.path-option:first-child strong { color: var(--accent-dark); }
+.path-option span { font-size: .94rem; }
+.landing-grid { max-width: 1100px; gap: 16px; margin-top: 12px; }
+.landing .card { border-radius: var(--round); box-shadow: none; }
+.section-heading { gap: 10px; margin-bottom: 14px; }
+.section-number { width: 32px; height: 32px; border-radius: 8px; }
+.setup-card .section-heading { padding-bottom: 12px; }
+.setup-fields { gap: 12px; margin-bottom: 14px; }
+.setup-topic { margin-bottom: 14px; }
+.setup-topic input { min-height: 42px; }
+.setup-actions { margin-top: 14px; padding-top: 12px; }
+.setup-card #practice-help { background: var(--wash); border-left-color: var(--line); }
+.learn-form { max-width: 760px; border-radius: var(--round); }
+.learn-page .lead { max-width: 65ch; }
+.review-banner, .plan-banner { background: var(--card); border-color: var(--line); }
+.review-banner-icon, .plan-icon { border-radius: 8px; }
+.eyebrow { color: var(--soft); font-size: .77rem; letter-spacing: .055em; }
+
+#screen-teach .work { max-width: 1200px; }
+#screen-teach .panel { border-radius: var(--round); padding: clamp(12px, 1.6vw, 20px); }
+#screen-teach .teach-head { max-width: 1200px; }
+#screen-teach .bubble { border-radius: 12px; }
+#screen-teach .bubble.pip { background: var(--wash); border-bottom-left-radius: 4px; }
+#screen-teach .bubble.teacher { border-bottom-right-radius: 4px; }
+#screen-teach .teaching-clock { border-radius: 8px; }
+.teaching-help, .teach-visualization { border-radius: 8px; }
+.canvas-frame { border-radius: 8px; }
+.canvas-frame::after { background-image: radial-gradient(#59637026 1px, transparent 1px); }
+
+/* Topic notes are a reading surface with compact links and one annotation control. */
+#screen-notes { padding-top: 0; }
+#screen-notes .notes-page-heading { margin: 0 0 16px; }
+#screen-notes .notes-back { margin-bottom: 12px; }
+#screen-notes .notes-back, .shell-page .notes-back { background: transparent; color: var(--soft); padding-inline: 0; }
+#screen-notes .notes-page-heading h1 { font-size: clamp(1.65rem, 2.6vw, 2.35rem); }
+.session-context { color: var(--soft); }
+.taught-notes, .topic-resources, .notes-annotations {
+  border-top: 1px solid var(--line);
+  padding: 15px 0;
+  margin: 0;
+}
+.notes-content { max-width: 85ch; line-height: 1.65; }
+.notes-group ul { margin: 6px 0 10px; padding-left: 1.3em; }
+.notes-group li { padding: 2px 0; }
+.topic-resources .topic-resource-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 8px;
+}
+.resource-tile {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--card);
+}
+.resource-tile:hover { border-color: var(--accent); }
+.notes-annotations > summary { color: var(--accent-dark); font-weight: 600; }
+.notes-annotations .annotation-form { max-width: 680px; }
+.revision-section, .note-empty { border-radius: var(--round); box-shadow: none; }
+
+/* Topic practice and progress use simple selectors and single-purpose panels. */
+.practice-choices { display: grid; gap: 8px; max-width: 820px; }
+.practice-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 12px 15px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
+.practice-choice:hover:not(:disabled) { background: var(--card); border-color: var(--accent); }
+.practice-choice-title { color: var(--accent-dark); font-weight: 650; }
+.practice-choice-description { color: var(--soft); font-size: .9rem; }
+.progress-view-switch { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0 18px; }
+.progress-view-button { border: 1px solid var(--line); background: var(--card); color: var(--soft); }
+.progress-view-button[aria-pressed="true"] { border-color: var(--accent); box-shadow: none; }
+.progress-view-panel { max-width: 1000px; }
+.progress-overview-metrics, .learning-progress-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: 8px;
+  margin: 12px 0 18px;
+}
+.progress-overview-metrics > div, .learning-progress-summary > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
+.progress-overview-metrics dt, .learning-progress-summary dt { color: var(--soft); font-size: .9rem; }
+.progress-overview-metrics dd, .learning-progress-summary dd { margin: 0; color: var(--ink); font-size: 1.55rem; font-weight: 650; }
+.learning-progress-content section > ul > li { padding: 10px 0; }
+.learning-progress-actions { gap: 6px; }
+
+/* Library and settings keep controls in the flow without side panels. */
+.shell-page { max-width: none; }
+.shell-heading { margin: 0 0 16px; }
+.library-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 0 0 16px; }
+.library-filters > * { flex: 1 1 155px; min-width: 0; }
+.library-filters select { width: 100%; }
+.library-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.library-tabs button { background: var(--card); border: 1px solid var(--line); color: var(--soft); }
+.library-tabs button[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent-dark); border-color: var(--accent); box-shadow: none; }
+.library-list, .settings-list { max-width: 900px; }
+.library-list > *, .settings-row {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+.library-list button { text-align: left; }
+.library-list > button, .library-list > * > button {
+  background: transparent;
+  color: var(--accent-dark);
+  font-weight: 600;
+  border-radius: 6px;
+}
+.library-list > button:hover, .library-list > * > button:hover { background: var(--wash); }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.settings-row p { margin: 0; color: var(--soft); }
+
+@media (max-width: 900px) {
+  .top { gap: 8px 12px; }
+  .app-nav { order: 3; flex: 1 0 100%; overflow-x: auto; padding: 2px 0; }
+  .app-nav [data-destination] { flex: none; }
+}
+@media (max-width: 600px) {
+  :root { --workspace-gutter: 12px; }
+  main { padding-top: 14px; }
+  .top { padding-block: 6px; gap: 4px 8px; }
+  .app-nav { gap: 2px; margin-inline: -2px; }
+  .app-nav [data-destination] { min-height: 40px; padding-inline: 9px; font-size: .88rem; }
+  .path-picker { padding-top: 4px; }
+  .path-options { gap: 8px; margin-top: 10px; }
+  .landing-grid { gap: 10px; }
+  .setup-fields { gap: 8px; }
+  .settings-row { flex-wrap: wrap; }
+  .library-filters > * { flex-basis: 125px; }
+  .progress-view-switch { gap: 4px; }
+  .progress-view-button { padding-inline: 8px; }
+}

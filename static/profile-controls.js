@@ -15,8 +15,8 @@ export function setupProfileControls({
   }
 
   for (const [dialog, opener, cancel, error] of [
-    [reset, $("reset-memory"), $("reset-memory-cancel"), $("reset-memory-error")],
-    [rename, $("rename-bot"), $("rename-bot-cancel"), $("rename-bot-error")],
+    [reset, $("settings-reset"), $("reset-memory-cancel"), $("reset-memory-error")],
+    [rename, $("settings-rename"), $("rename-bot-cancel"), $("rename-bot-error")],
   ]) {
     opener.addEventListener("click", () => {
       if (pending) return;

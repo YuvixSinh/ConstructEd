@@ -60,6 +60,38 @@ def test_postgres_personal_topic_links(postgres):
     exercise_links()
 
 
+def exercise_scoped_search():
+    profile = str(uuid4())
+    base = f"/api/profiles/{profile}/bot"
+    with TestClient(main.app) as client:
+        for subject, level in (("maths", "standard"), ("biology", "standard"), ("maths", "challenge")):
+            response = client.post(base + f"/note-annotations?topic=Cell%20models&subject={subject}&level={level}",
+                                   json={"text": "An explanation"})
+            assert response.status_code == 201
+        # The same topic can occur in several sources and must only have one cursor entry.
+        linked = client.post(base + "/topic-links?topic=Cell%20models&subject=maths&level=standard",
+                             json={"title": "Practice", "kind": "practice_questions", "url": "https://example.org/practice"})
+        assert linked.status_code == 201
+        search = base + "/library?q=Cell"
+        assert len(client.get(search).json()["topics"]) == 3
+        assert len(client.get(search + "&subject=maths").json()["topics"]) == 2
+        assert len(client.get(search + "&level=standard").json()["topics"]) == 2
+        assert client.get(search + "&subject=maths&level=standard").json()["topics"] == [
+            {"topic_key": "maths:standard:cell models", "topic": "Cell models", "subject": "maths", "level": "standard"}]
+        first = client.get(search + "&limit=1").json()
+        assert len(first["topics"]) == 1 and first["next"]
+        second = client.get(search + "&limit=1&after=" + first["next"]).json()
+        assert second["topics"][0]["topic_key"] != first["topics"][0]["topic_key"]
+
+
+def test_scoped_personal_topic_search():
+    exercise_scoped_search()
+
+
+def test_postgres_scoped_personal_topic_search(postgres):
+    exercise_scoped_search()
+
+
 def test_existing_links_are_discoverable_after_schema_upgrade():
     import sqlite3
     from app import topic_links

@@ -5,13 +5,15 @@ export function setHomePath(path) {
   byId("hero-lesson-setup").setAttribute("aria-expanded", String(path === "teach"));
 }
 
-export function setupLearningPaths({ api, show, goHome, openTopic, openTools }) {
+export function setupLearningPaths({ api, show, goHome, openTopic, openTools, navigate }) {
   byId("hero-lesson-setup").addEventListener("click", () => {
-    setHomePath("teach");
+    if (navigate) navigate("teach");
+    else setHomePath("teach");
     byId("topic").focus();
   });
   byId("teaching-setup-back").addEventListener("click", () => {
-    setHomePath("choose");
+    if (navigate) navigate("home");
+    else setHomePath("choose");
     byId("hero-lesson-setup").focus();
   });
   const subject = byId("learn-subject"), level = byId("learn-level"), topic = byId("learn-topic");
@@ -37,13 +39,13 @@ export function setupLearningPaths({ api, show, goHome, openTopic, openTools }) 
   topic.addEventListener("input", schedule);
   subject.addEventListener("change", schedule);
   level.addEventListener("change", schedule);
-  byId("learn-open").addEventListener("click", () => show("learn"));
+  byId("learn-open").addEventListener("click", () => navigate ? navigate("learn") : show("learn"));
   byId("learn-back").addEventListener("click", goHome);
   byId("learn-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const selection = { subject: subject.value, level: level.value, topic: topic.value.trim() };
     if (selection.topic.length < 3) return;
-    if (event.submitter?.value === "practice") openTools(selection, "outcome");
+    if (event.submitter?.value === "practice") openTools(selection, "practice");
     else openTopic(selection);
   });
 }

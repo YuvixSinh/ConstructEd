@@ -267,11 +267,9 @@ export function createOutcomeCheck({ api, profileId, selection }) {
   async function resolveGenerated(moveFocus = false) {
     const result = await api(`/outcome-checks/resolve?${query()}`, undefined, "GET");
     if (result.status === "unsupported") {
-      if (section.contains(document.activeElement)) {
-        const title = document.getElementById("notes-view-title");
-        if (title) { title.tabIndex = -1; title.focus(); }
-      }
-      section.hidden = true;
+      section.hidden = false;
+      content.replaceChildren(node("p", "A structured check is not available for this topic yet."));
+      status.textContent = "";
       return;
     }
     section.hidden = false;

@@ -27,8 +27,9 @@ def test_landing_has_labelled_bot_and_learning_controls():
         assert control in ids
         assert control in labels
     assert "bot-name" not in ids
-    assert ids["header-bot-name"][0] == "strong"
-    assert ids["rename-bot"][0] == "button"
+    assert ids["settings-bot-name"][0] == "p"
+    assert ids["settings-rename"][0] == "button"
+    assert ids["app-nav"][1]["aria-label"] == "Main navigation"
     assert ids["level"][0] == "select"
     assert ids["subject"][0] == "select"
 

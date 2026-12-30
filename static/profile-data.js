@@ -23,7 +23,7 @@ export function forgetBrowserProfile(profileId, local, session) {
 
 export function setupProfileData({ api, profileId }) {
   const $ = (id) => document.getElementById(id);
-  const dialog = $("profile-data-dialog"), opener = $("profile-data-open");
+  const dialog = $("profile-data-dialog"), opener = $("settings-data");
   const download = $("profile-data-export"), confirm = $("profile-data-confirm");
   const remove = $("profile-data-delete"), close = $("profile-data-close");
   const status = $("profile-data-status"), error = $("profile-data-error");

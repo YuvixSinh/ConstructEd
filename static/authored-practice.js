@@ -13,7 +13,7 @@ export function matchesAuthoredPractice(selection = {}, entry = {}) {
 }
 
 const catalogues = new WeakMap();
-function catalogueFor(api) {
+export function catalogueFor(api) {
   if (!catalogues.has(api)) {
     const request = Promise.resolve().then(() => api("/authored-practice/catalogue", undefined, "GET"))
       .catch((error) => { catalogues.delete(api); throw error; });
