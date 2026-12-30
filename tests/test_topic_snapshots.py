@@ -41,6 +41,9 @@ def test_only_changed_parts_are_written_and_notes_are_not_requeued():
     restored = memory.restore(session.bot_id, session.topic, session.subject, session.level)
     assert restored["notebook"][0].text == session.notebook[0].text
     assert [m.id for m in restored["messages"]] == ["m1", "m2"]
+    notebook = memory.restore(session.bot_id, session.topic, session.subject, session.level, notebook_only=True)
+    assert notebook["notebook"] == restored["notebook"]
+    assert notebook["messages"] == []
 
 
 def test_legacy_inline_snapshot_is_read_and_migrated_on_next_save():

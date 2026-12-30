@@ -100,7 +100,7 @@ def topic_notes(profile_id: str, subject: Subject, level: Level, topic: str = Qu
         bot = db.execute("SELECT bot_id FROM bots WHERE profile_id=?", (profile_id,)).fetchone()
     if not bot and memory._legacy(profile_id):
         bot = memory.ensure_bot(profile_id)
-    stored = memory.restore(bot["bot_id"], canonical_topic, canonical_subject, level) if bot else None
+    stored = memory.restore(bot["bot_id"], canonical_topic, canonical_subject, level, notebook_only=True) if bot else None
     notes = [b.model_dump() for b in stored["notebook"] if b.origin == "taught"] if stored else []
     return {"topic": canonical_topic, "subject": canonical_subject, "level": level, "notes": notes}
 

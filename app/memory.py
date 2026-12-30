@@ -211,7 +211,7 @@ def add_annotation(profile_id: str, topic: str, subject: str, level: str, annota
     _store(bot["bot_id"], topic, subject, level, [], [], annotation=("annotation-" + annotation_id, text))
 
 
-def restore(bot_id: str, topic: str, subject: str, level: str) -> dict | None:
+def restore(bot_id: str, topic: str, subject: str, level: str, *, notebook_only: bool = False) -> dict | None:
     key, _, _, _ = topic_key(topic, subject, level)
     with closing(connect()) as db:
         db.execute("BEGIN")
@@ -219,9 +219,9 @@ def restore(bot_id: str, topic: str, subject: str, level: str) -> dict | None:
                          (bot_id, key)).fetchone()
         if not row:
             return None
-        data = topic_snapshots.read(db, bot_id, key, row["snapshot"])
+        data = topic_snapshots.read(db, bot_id, key, row["snapshot"], notebook_only=notebook_only)
     return {"notebook": [Belief.model_validate(b) for b in data["notebook"]],
-            "messages": [Message.model_validate(m) for m in data["messages"]]}
+            "messages": [] if notebook_only else [Message.model_validate(m) for m in data["messages"]]}
 
 
 def _legacy(profile_id: str) -> list[Session]:
