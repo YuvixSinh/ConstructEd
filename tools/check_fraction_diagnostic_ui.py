@@ -42,7 +42,10 @@ def main():
             page.goto(base, wait_until="networkidle")
             page.locator("#welcome-name").fill("Diagnostic")
             page.locator("#create-bot").click()
-            page.goto(base + "#notes/maths/standard/Fractions", wait_until="networkidle")
+            # Topic notes stay focused on taught notes and links. Diagnostics
+            # are available from the independent-practice activity chooser.
+            page.goto(base + "#study-tools/practice/maths/standard/Fractions", wait_until="networkidle")
+            page.get_by_role("button", name="Fraction diagnostic").click()
             panel = page.locator(".fraction-diagnostic")
             expect(panel.get_by_role("heading", name="Fraction addition diagnostic")).to_be_visible()
             panel.get_by_role("button", name="Start diagnostic").click()

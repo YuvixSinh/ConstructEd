@@ -95,6 +95,7 @@ Run `python -m tools.usage_report` for locally recorded token and cost estimates
 ## Project map
 
 - [Original TeachBack plan](Project_Plan_v1.md)
+- [Student learning guide](docs/learning-guide.md)
 - [Product specification](docs/spec.md)
 - [Architecture](docs/architecture.md)
 - [Task board](docs/tasks.md)
