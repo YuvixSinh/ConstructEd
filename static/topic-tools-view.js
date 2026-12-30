@@ -43,7 +43,10 @@ function renderPracticeChoices(body, selection, api, openTools) {
       button.type = "button";
       button.append(element("span", title, "practice-choice-title"),
         element("span", description, "practice-choice-description"));
-      button.addEventListener("click", () => openTools(selection, mode));
+      button.addEventListener("click", () => {
+        if (mode === "working") window.dispatchEvent(new CustomEvent("linear-working", { detail: selection }));
+        else openTools(selection, mode);
+      });
       return button;
   }
   // Keep note-based practice and any local activities usable during a catalogue outage.

@@ -60,6 +60,6 @@ export function setupTeachingHelp({ api, getSession, document: doc = document })
     actions.append(button);
   }
   menu.append(actions, status, response);
-  form.before(menu);
+  form.after(menu);
   return menu;
 }

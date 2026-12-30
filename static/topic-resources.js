@@ -131,10 +131,13 @@ export function createTopicResources(selection) {
       link.rel = "noopener noreferrer";
       link.className = "resource-tile";
       const title = document.createElement("strong");
-      title.textContent = resource.title || resource.type;
+      const kinds = resourceKinds(resource);
+      const kindLabel = kinds.length === 2 ? "Notes & practice" : kinds[0] === "practice" ? "Practice questions" : "Notes";
+      title.textContent = `${resource.provider || "Resource"} · ${kindLabel}`;
       const detail = document.createElement("span");
       detail.className = "resource-tile-detail";
-      detail.textContent = [resource.provider, resource.type, resource.board, resource.levelHint, resource.scopeHint, resource.access].filter(Boolean).join(" · ");
+      detail.textContent = [resource.title, resource.board, resource.levelHint, resource.scopeHint, resource.access].filter(Boolean).join(" · ");
+      link.setAttribute("aria-label", `${title.textContent}, ${detail.textContent}. Opens in a new tab.`);
       link.append(title, detail);
       item.append(link);
       list.append(item);

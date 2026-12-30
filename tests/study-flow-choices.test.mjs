@@ -60,10 +60,9 @@ test("existing progress controls stay in their own view across refreshes", async
     closest(selector) { return this.parents?.[selector] || null; }
     click() { return this.listeners.click?.(); }
   }
-  const working = new Element("section"), brain = new Element("details");
+  const brain = new Element("details");
   const review = new Element("section"), plan = new Element("section");
   const ids = {
-    "linear-working-open": { closest: () => working },
     "brain-hero": { closest: () => brain },
     "review-banner": review,
     "plan-open": { closest: () => plan },
@@ -78,12 +77,12 @@ test("existing progress controls stay in their own view across refreshes", async
     api: async () => ({ summary: {}, topics: [], activity: [] }) });
   await ui.refresh();
   let [, learning, bot, upcoming] = host.childNodes[1].childNodes;
-  assert.deepEqual(learning.childNodes.slice(1), [working]);
+  assert.deepEqual(learning.childNodes.slice(1), []);
   assert.deepEqual(bot.childNodes.slice(1), [brain]);
   assert.deepEqual(upcoming.childNodes.slice(1), [review, plan]);
   await ui.refresh();
   [, learning, bot, upcoming] = host.childNodes[1].childNodes;
-  assert.deepEqual(learning.childNodes.slice(1), [working]);
+  assert.deepEqual(learning.childNodes.slice(1), []);
   assert.deepEqual(bot.childNodes.slice(1), [brain]);
   assert.deepEqual(upcoming.childNodes.slice(1), [review, plan]);
   plan.click();

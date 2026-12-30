@@ -8,7 +8,7 @@ import { buildNotesHash, parseNotesHash, buildToolsHash, parseToolsHash } from "
 import { renderNotesView, stopNotesLive } from "./notes-view.js";
 import { renderTopicTools } from "./topic-tools-view.js";
 import { setHomePath, setupLearningPaths } from "./learning-paths.js";
-import { announceNotesUpdated } from "./notes-updates.js";
+import { announceNotesUpdated, watchNotesUpdates } from "./notes-updates.js";
 import { createTurnDraft, randomTurnId } from "./turn-draft.js";
 import { setupWelcome } from "./welcome.js";
 import { setupReview } from "./review.js";
@@ -453,13 +453,14 @@ function syncNotesRoute(force = false) {
       progress: "learning-progress", settings: "settings" }[destination];
     show(screen);
     if (destination === "teach") { setHomePath("teach"); updateNavigation(); $("teach-setup-title").focus({ preventScroll: true }); }
-    if (destination === "home") showHeroBrain();
+    if (destination === "home") { showHeroBrain(); refreshHomeTopics(); }
     return;
   }
   const tools = parseToolsHash(location.hash);
   const selection = tools?.selection || parseNotesHash(location.hash);
   if (selection) {
-    if (!notesActive) notesPrevious = currentScreen;
+    if (!notesActive) notesPrevious = currentScreen === "linear-working" && location.hash === linearNotesHash
+      ? linearNotesPrevious : currentScreen;
     notesActive = true;
     show("notes");
     const options = { selection, api, profileId, subjectName, levelName };
@@ -984,10 +985,39 @@ setupProfileControls({
   invalidateProfile: () => { profileFetchRun++; },
   getName: botName,
   canEdit: () => !busy,
-  afterReset: () => { topicGraphs.clear(); graphRequests.clear(); if (session) leave(); loadSavedBrains(); loadLeaderboard(); },
+  afterReset: () => { homeTopicsLoaded = false; ++homeTopicsRequest; topicGraphs.clear(); graphRequests.clear(); if (session) leave(); loadSavedBrains(); loadLeaderboard(); },
   afterRename: loadLeaderboard,
 });
 libraryUI = setupNotesLibrary({ api, profileId, openTopic, subjectName, levelName });
+// Keep the home preview small and reuse it until the notebook changes.
+let homeTopicsLoaded = false, homeTopicsRequest = 0;
+async function refreshHomeTopics() {
+  if (homeTopicsLoaded) return;
+  const request = ++homeTopicsRequest;
+  try {
+    const data = await api(`/profiles/${encodeURIComponent(profileId)}/bot/library?limit=4`, undefined, "GET");
+    if (request !== homeTopicsRequest) return;
+    const list = $("home-topic-list");
+    const rows = (data.topics || []).map((topic) => {
+      const row = el("button", "home-topic-row"); row.type = "button";
+      row.append(el("strong", "", topic.topic), el("span", "small", `${subjectName(topic.subject)} · ${levelName(topic.level)}`));
+      row.addEventListener("click", () => openTopic(topic));
+      return row;
+    });
+    list.replaceChildren(...(rows.length ? rows : [$("home-empty-topics").content.cloneNode(true)]));
+    homeTopicsLoaded = true;
+  } catch {
+    if (request !== homeTopicsRequest) return;
+    const retry = el("button", "link", "Try again"); retry.type = "button";
+    retry.addEventListener("click", refreshHomeTopics);
+    $("home-topic-list").replaceChildren(el("p", "small", "Saved topics could not be loaded."), retry);
+  }
+}
+watchNotesUpdates(profileId, () => {
+  homeTopicsLoaded = false; ++homeTopicsRequest;
+  if (currentScreen === "start" && $("screen-start").dataset.path === "choose") refreshHomeTopics();
+});
+$("home-all-notes").addEventListener("click", () => navigateShell("notes"));
 $("app-nav").querySelectorAll("[data-destination]").forEach((button) => {
   button.addEventListener("click", () => navigateShell(button.dataset.destination));
 });
@@ -1033,15 +1063,15 @@ function openLinearWorking() {
   if (notesActive) {
     history.pushState(null, "", location.pathname + location.search);
     notesActive = false;
+    lastRoute = null;
   }
   renderLinearWorking(); show("linear-working");
 }
-$("linear-working-open").addEventListener("click", openLinearWorking);
 $("linear-working-example").addEventListener("change", renderLinearWorking);
 $("linear-working-back").addEventListener("click", () => {
   if (linearNotesHash) {
     history.pushState(null, "", linearNotesHash);
-    notesPrevious = linearNotesPrevious; syncNotesRoute();
+    notesPrevious = linearNotesPrevious; syncNotesRoute(true);
   } else show(linearReturn);
 });
 window.addEventListener("linear-working", openLinearWorking);
@@ -1067,7 +1097,6 @@ progressUI = setupLearningProgress({ api, profileId, container: "learning-progre
   openTopic, openBelief, openOutcome: (topic) => openTopicTools(topic, "outcome"),
   openReview: (key) => reviewUI.openTopic(key, () => show("learning-progress"), "progress"),
   openPractice: (topic) => openTopicTools(topic, "practice") });
-$("progress-back").addEventListener("click", goHome);
 setupStudyPlan({ api, profileId, show, goHome, openTopic, subjectName, levelName,
   openBelief,
   openOutcome: (item) => { openTopicTools(item, "outcome"); focusOutcomeCheck(); },

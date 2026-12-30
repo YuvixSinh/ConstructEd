@@ -31,7 +31,8 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
   const status = node("p", "", "small");
   status.setAttribute("role", "status");
   const body = node("div", undefined, "learning-progress-content");
-  const retry = button("Refresh progress", () => refresh());
+  const retry = button("Try again", () => refresh());
+  retry.hidden = true;
   host.replaceChildren(status, body, retry);
   let run = 0, selected = "learning";
   const controls = node("div", undefined, "progress-view-switch");
@@ -39,8 +40,8 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
   const panels = {}, buttons = {}, contents = {};
   for (const [key, label] of [["learning", "Your learning"], ["bot", "Your bot"], ["upcoming", "Upcoming"]]) {
     const panel = node("div", undefined, "progress-view-panel");
-    panel.setAttribute("aria-label", label); panels[key] = panel;
-    contents[key] = node("div");
+    panel.setAttribute("aria-label", label); panel.setAttribute("data-view", key); panels[key] = panel;
+    contents[key] = node("div", undefined, "progress-view-content");
     panel.append(contents[key]);
     buttons[key] = button(label, () => select(key), "progress-view-button");
     controls.append(buttons[key]);
@@ -56,7 +57,6 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
   // status updates and visibility managed by other modules remain attached.
   const byId = (id) => document.getElementById?.(id);
   const extras = {
-    learning: [byId("linear-working-open")?.closest(".working-banner")],
     bot: [byId("brain-hero")?.closest(".shell-disclosure")],
     upcoming: [byId("review-banner"), byId("plan-open")?.closest(".plan-banner")],
   };
@@ -99,6 +99,7 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
     metrics(learning, [["Saved topics", summary.saved_topics], ["Practice attempts", summary.practice_attempts],
       ["Worked attempts", summary.worked_practice_attempts], ["Self-rated reviews", summary.reviews_completed]]);
     const topics = section(learning, "Topic progress");
+    topics.className += " progress-topics";
     const list = node("ul");
     for (const topic of data.topics.filter((item) => item.taught_at != null || item.practice || item.worked_practice || item.review)) {
       const row = node("li");
@@ -206,13 +207,13 @@ export function setupLearningProgress({ api, profileId, container, openReview, o
 
   async function refresh() {
     const mine = ++run;
-    status.textContent = "Loading progress…"; retry.disabled = true;
+    status.textContent = "Loading progress…"; retry.disabled = true; retry.hidden = true;
     try {
       const data = await api(`/profiles/${encodeURIComponent(profileId)}/learning-progress`, undefined, "GET");
       if (mine !== run) return;
-      render(data); status.textContent = "Progress updated.";
+      render(data); status.textContent = "";
     } catch {
-      if (mine === run) status.textContent = "Could not load progress. Refresh to try again.";
+      if (mine === run) { status.textContent = "Could not load progress."; retry.hidden = false; }
     } finally { if (mine === run) retry.disabled = false; }
   }
   return { refresh };

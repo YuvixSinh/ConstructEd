@@ -61,8 +61,8 @@ test("progress reports failed reads and permits a retry", async (t) => {
   await ui.refresh();
   assert.match(walk(host).map((n) => n.textContent).join(" "), /Could not load progress/);
   fail = false;
-  await walk(host).find((n) => n.textContent === "Refresh progress").click();
-  assert.match(walk(host).map((n) => n.textContent).join(" "), /Progress updated/);
+  await walk(host).find((n) => n.textContent === "Try again").click();
+  assert.doesNotMatch(walk(host).map((n) => n.textContent).join(" "), /Could not load progress/);
 });
 
 test("older independent checks load on demand and can be retried", async (t) => {

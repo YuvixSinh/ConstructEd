@@ -50,9 +50,9 @@
       <button type="button" data-library-mode="curriculum" aria-pressed="false">Browse curriculum</button>
     </div>
     <div class="library-filters">
+      <div class="library-search-field"><label for="library-search">Search topics</label><input id="library-search" type="search" maxlength="80" placeholder="Search topics"></div>
       <div><label for="library-subject">Subject</label><select id="library-subject"></select></div>
       <div><label for="library-level">Level</label><select id="library-level"></select></div>
-      <div><label for="library-search">Search topics</label><input id="library-search" type="search" maxlength="80" placeholder="Search topics"></div>
     </div>
     <p class="small" id="library-status" role="status"></p>
     <div class="library-list" id="library-list"></div>
@@ -118,14 +118,41 @@
       <button type="button" class="secondary" id="resume-lesson">Return to lesson</button>
     </div>
     <section class="path-picker" aria-labelledby="path-title">
-      <h1 id="path-title" tabindex="-1">Your study workspace</h1>
-      <div class="path-options">
-        <button type="button" class="path-option" id="hero-lesson-setup" aria-controls="topic-form" aria-expanded="false">
-          <strong>Teach your bot</strong><span>Explain a topic, then see your bot take a test.</span>
-        </button>
-        <button type="button" class="path-option" id="learn-open">
-          <strong>Learn on your own</strong><span>Explore notes, resources and practice questions.</span>
-        </button>
+      <div class="home-hero">
+        <div class="home-hero-copy">
+          <p class="home-kicker">Study workspace</p>
+          <h1 id="path-title" tabindex="-1">Teach your bot</h1>
+          <p>Explain a topic in your own words, then see what your bot has learned in a fresh test.</p>
+          <button type="button" class="primary home-start" id="hero-lesson-setup" aria-controls="topic-form" aria-expanded="false">Set up a lesson <span aria-hidden="true">→</span></button>
+        </div>
+        <div class="home-hero-art" aria-hidden="true">
+          <img src="/static/home-study-illustration.svg" alt="" width="460" height="270">
+        </div>
+      </div>
+      <div class="home-lower">
+        <section class="home-learn" aria-labelledby="home-learn-title">
+          <div class="home-learn-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 6.5c-2-1.7-5-2.3-9-1.6v12c4-.7 7-.1 9 1.6 2-1.7 5-2.3 9-1.6v-12c-4-.7-7-.1-9 1.6Z"/><path d="M12 6.5v12"/>
+            </svg>
+          </div>
+          <h2 id="home-learn-title">Learn on your own</h2>
+          <p>Explore a topic, read your notes and practise independently.</p>
+          <button type="button" class="secondary" id="learn-open">Explore topics <span aria-hidden="true">→</span></button>
+        </section>
+        <section class="home-topics" aria-labelledby="home-topics-title">
+          <div class="home-topics-heading"><h2 id="home-topics-title">Saved topics</h2><button type="button" class="link" id="home-all-notes">Notes library <span aria-hidden="true">→</span></button></div>
+          <div id="home-topic-list"><p class="small">Loading saved topics…</p></div>
+          <template id="home-empty-topics">
+            <div class="home-empty">
+              <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <rect x="7" y="4" width="18" height="24" rx="3" stroke="currentColor" stroke-width="1.7"/>
+                <path d="M11 11h10m-10 5h10m-10 5h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+              </svg>
+              <div><strong>No saved topics yet</strong><p>Notes appear here when you teach your bot.</p></div>
+            </div>
+          </template>
+        </section>
       </div>
     </section>
     <div class="landing-grid" id="teaching-setup">
@@ -153,7 +180,7 @@
           <p class="small" id="practice-help">Teach your bot, then see how it does on a new test.</p>
           <div class="setup-actions">
             <button class="primary" type="submit">Start lesson <span aria-hidden="true">→</span></button>
-            <button type="button" class="secondary" id="setup-materials" aria-describedby="materials-hint">Manage course material</button>
+            <button type="button" class="link" id="setup-materials" aria-describedby="materials-hint">Course material</button>
           </div>
           <p class="small" id="materials-hint">Enter a topic first to attach your own reference text.</p>
         </form>
@@ -164,9 +191,8 @@
   </section>
 
   <section class="screen learn-page" id="screen-learn" hidden>
-    <button type="button" class="secondary notes-back" id="learn-back">Home</button>
     <h1 tabindex="-1">Learn on your own</h1>
-    <p class="lead">Choose a topic to open your notes or practise independently.</p>
+    <p class="lead">Choose a topic to see your notes and resources or practise independently.</p>
     <form id="learn-form" class="learn-form">
       <div class="setup-fields">
         <div><label for="learn-subject">Subject</label><select id="learn-subject"></select></div>
@@ -176,7 +202,7 @@
       <input id="learn-topic" list="learn-topics" maxlength="80" minlength="3" required placeholder="Enter a topic">
       <datalist id="learn-topics"></datalist>
       <div class="learn-actions">
-        <button type="submit" class="primary" value="notes">Open notes &amp; links</button>
+        <button type="submit" class="primary" value="notes">View notes &amp; resources</button>
         <button type="submit" class="secondary" value="practice">Practise independently</button>
       </div>
       <p id="learn-status" class="small" role="status"></p>
@@ -263,8 +289,8 @@
       <div class="teaching-actions">
         <div class="teaching-clock" id="teaching-clock" data-state="active"><span>Teaching time left</span><strong id="teaching-countdown" role="timer" aria-live="off" aria-label="Teaching time left">10:00</strong></div>
         <button type="button" class="primary" id="ready">Have bot take the test</button>
-        <button type="button" class="secondary" id="lesson-materials">Course material</button>
-        <button type="button" class="secondary" id="close-lesson">Save &amp; close</button>
+        <button type="button" class="link" id="lesson-materials">Course material</button>
+        <button type="button" class="link" id="close-lesson">Save &amp; close</button>
       </div>
     </div>
     <p id="teaching-time-status" class="time-status" role="status" aria-live="polite"></p>
@@ -372,15 +398,8 @@
     <button type="button" class="secondary" id="check-reload" hidden>Reload check</button>
   </section>
   <section class="screen plan-page" id="screen-learning-progress" hidden>
-    <button type="button" class="secondary notes-back" id="progress-back">← Back to home</button>
-    <p class="eyebrow">Study activity</p>
     <h1 tabindex="-1">Learning progress</h1>
     <p class="lead">Follow your own practice and recall alongside your bot's knowledge checks.</p>
-    <section class="card working-banner">
-      <p class="eyebrow">GCSE maths</p><h2>Check linear equation working</h2>
-      <p class="small">Enter your steps and review the first questionable transformation.</p>
-      <button type="button" class="secondary" id="linear-working-open">Practise working</button>
-    </section>
     <div id="learning-progress"></div>
     <section class="card review-banner" id="review-banner" aria-labelledby="review-banner-title" hidden>
       <div class="review-banner-icon" aria-hidden="true">↻</div>

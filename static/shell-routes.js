@@ -18,7 +18,8 @@ export function screenDestination(screen, homePath = "choose", tool = null) {
   if (screen === "learn") return "learn";
   if (screen === "library") return "notes";
   if (screen === "notes") return tool ? (tool === "belief" ? "progress" : "learn") : "notes";
-  if (["learning-progress", "study-plan", "review", "linear-working"].includes(screen)) return "progress";
+  if (screen === "linear-working") return "learn";
+  if (["learning-progress", "study-plan", "review"].includes(screen)) return "progress";
   if (["settings", "pilot-feedback"].includes(screen)) return "settings";
   return null;
 }

@@ -94,6 +94,20 @@ def main():
             def go(destination):
                 page.locator(f'#app-nav [data-destination="{destination}"]').click()
 
+            page.locator(".home-empty").wait_for()
+            # Every main destination should remain reachable at narrow widths.
+            for width in (320, 768, 1024, 1440):
+                page.set_viewport_size({"width": width, "height": 900})
+                for destination, screen in (("home", "start"), ("teach", "start"), ("learn", "learn"),
+                                            ("notes", "library"), ("progress", "learning-progress"),
+                                            ("settings", "settings")):
+                    go(destination)
+                    page.locator(f"#screen-{screen}").wait_for()
+                    assert page.locator(f'#app-nav [data-destination="{destination}"]').is_visible()
+                    assert not page.evaluate("document.documentElement.scrollWidth > window.innerWidth"), \
+                        f"{destination} has horizontal overflow at {width}px"
+            go("home")
+
             def home_tools():
                 # Optional profile actions live in Settings.
                 if not page.locator("#screen-settings").is_visible():
@@ -117,14 +131,17 @@ def main():
             # Shell destinations remain usable through browser history.
             go("learn")
             page.locator("#screen-learn").wait_for()
+            shot("learn")
             go("notes")
             page.locator("#screen-library").wait_for()
+            shot("library")
             page.go_back()
             page.locator("#screen-learn").wait_for()
             page.go_forward()
             page.locator("#screen-library").wait_for()
 
             home_tools()
+            shot("settings")
             page.locator("#pilot-checkout-open").click()
             page.locator("#pilot-checkout-price").get_by_text("£4.00 one-time payment").wait_for()
             offer_reference = page.locator("#pilot-checkout-reference").inner_text()
@@ -143,6 +160,7 @@ def main():
             page.locator("#settings-reset").click()
             page.locator("#reset-memory-cancel").click()
             teach_setup()
+            shot("lesson-setup")
             teach_setup()
             page.locator("#topic").fill("Adding fractions")
             page.locator("#setup-materials").click()
@@ -293,11 +311,12 @@ def main():
             page.locator("#home").click()
             go("progress")
             progress = page.locator("#learning-progress")
-            progress.get_by_text("Progress updated.").wait_for()
             progress.get_by_role("button", name="Your learning", exact=True).click()
+            progress.get_by_role("heading", name="Topic progress").wait_for()
             progress.get_by_text("Taught-note practice · 5/5", exact=False).wait_for()
             shot("progress")
-            page.locator("#linear-working-open").click()
+            page.goto(f"http://127.0.0.1:{port}/#study-tools/practice/maths/standard/Linear%20equations", wait_until="networkidle")
+            page.get_by_role("button", name="Practise working").click()
             working = page.locator(".linear-working")
             working.get_by_text("Starting equation: 3x + 5 = 17").wait_for()
             working.get_by_role("textbox", name="Line 1", exact=True).fill("3x = 12")
@@ -312,7 +331,8 @@ def main():
             working.get_by_role("button", name="Check steps").click()
             working.get_by_text("All entered lines are equivalent.", exact=False).wait_for()
             page.locator("#linear-working-back").click()
-            page.locator("#screen-learning-progress").wait_for()
+            page.locator("#screen-notes").wait_for()
+            go("progress")
             progress.get_by_role("button", name="Open practice").click()
             page.get_by_role("button", name="Practice your notes").click()
             page.locator(".topic-practice-form fieldset").first.wait_for()
@@ -326,7 +346,7 @@ def main():
             page.locator("#review-back").click()
             go("progress")
             page.locator("#screen-learning-progress").wait_for()
-            page.locator("#progress-back").click()
+            go("home")
             go("progress")
             page.get_by_role("button", name="Your bot", exact=True).click()
             page.get_by_text("Bot details", exact=True).click()
@@ -427,6 +447,7 @@ def main():
             page.locator("#send:not([disabled])").wait_for()
             page.locator("#ready").click()
             page.locator("#screen-results").wait_for()
+            shot("results")
             page.get_by_text("The two sittings used separately generated questions on the same topic.").wait_for()
             first_question = page.locator("#result-body .question").first
             first_question.locator("summary").click() if not first_question.locator("dl").is_visible() else None
@@ -441,12 +462,17 @@ def main():
             page.locator("#teaching-setup-back").click()
             page.set_viewport_size({"width": 390, "height": 844})
             page.locator("#learn-open").wait_for()
+            page.locator("#home-topic-list .home-topic-row").first.wait_for()
             if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
                 raise AssertionError("Mobile home has horizontal overflow.")
             shot("mobile")
+            page.locator("#home-topic-list .home-topic-row").first.click()
+            page.locator(".notes-content").wait_for()
+            page.locator("#notes-back").click()
+            page.locator("#learn-open").wait_for()
             page.locator("#learn-open").click()
             page.locator("#learn-topic").fill("Fractions")
-            page.get_by_role("button", name="Open notes & links").click()
+            page.get_by_role("button", name="View notes & resources").click()
             page.locator(".topic-resources").get_by_role("link", name="Basic Fractions", exact=False).wait_for()
             page.locator("#notes-back").click()
             find_topic("Fractions")
@@ -457,11 +483,12 @@ def main():
             shot("mobile-notes")
             page.locator("#notes-back").click()
             go("progress")
-            page.get_by_text("Progress updated.").wait_for()
+            page.get_by_role("button", name="Your learning", exact=True).click()
+            page.get_by_role("heading", name="Topic progress").wait_for()
             if page.evaluate("document.documentElement.scrollWidth > window.innerWidth"):
                 raise AssertionError("Mobile progress has horizontal overflow.")
             shot("mobile-progress")
-            page.locator("#progress-back").click()
+            go("home")
             go("progress")
             page.get_by_role("button", name="Upcoming", exact=True).click()
             page.locator("#plan-open").click()

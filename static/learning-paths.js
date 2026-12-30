@@ -40,7 +40,6 @@ export function setupLearningPaths({ api, show, goHome, openTopic, openTools, na
   subject.addEventListener("change", schedule);
   level.addEventListener("change", schedule);
   byId("learn-open").addEventListener("click", () => navigate ? navigate("learn") : show("learn"));
-  byId("learn-back").addEventListener("click", goHome);
   byId("learn-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const selection = { subject: subject.value, level: level.value, topic: topic.value.trim() };

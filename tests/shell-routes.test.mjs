@@ -32,5 +32,6 @@ test("workspace highlights distinguish teaching, notes and independent practice"
   assert.equal(screenDestination("notes"), "notes");
   assert.equal(screenDestination("notes", "choose", "practice"), "learn");
   assert.equal(screenDestination("notes", "choose", "belief"), "progress");
+  assert.equal(screenDestination("linear-working"), "learn");
   assert.equal(screenDestination("settings"), "settings");
 });
